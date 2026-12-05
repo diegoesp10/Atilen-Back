@@ -378,9 +378,12 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
 | GET / PUT | `/api/squads/{id}/matches/{matchId}/callup` | La convocatoria de un partido: quién va, cita y notas; `publish` la publica y avisa a toda la plantilla (al que va y al que no); después solo se avisa a quien le cambia. `…/callup/stamp` es su huella ligera, para seguirla en directo |
 | POST | `/api/squads/{id}/matches/{matchId}/callup/resend` | Reenvía la convocatoria enviada a los jugadores con cuenta que aún no la han abierto |
 | GET / POST | `/api/matches/{matchId}/reschedule[/stamp]` | **Cambio de horario** de un partido (la cuenta del club o un técnico vigente de uno de los dos equipos; el administrador solo lee): la solicitud abierta con su conversación, las anteriores y si se puede pedir una; `POST` la abre con la primera propuesta. `…/stamp`, su huella. Ver *Cambios de horario* |
-| POST | `/api/matches/{matchId}/reschedule/{rescheduleId}/proposals`, `/accept`, `/end`, `/cancel`, `/messages`, `/send`, `/presented` | Proponer otra fecha y hora, aceptar la del otro equipo (`confirmed: true`; si su ámbito tiene correo de la federación, se le manda), retirarla o rechazarla, anular el acuerdo, escribir al otro equipo, mandar el acuerdo a la federación y apuntar que se ha presentado a mano |
+| POST | `/api/matches/{matchId}/reschedule/{rescheduleId}/proposals`, `/accept`, `/end`, `/cancel`, `/messages`, `/send`, `/presented` | Proponer otra fecha y hora, aceptar la del otro equipo (`confirmed: true`; si la federación de su liga tiene correo, se le manda), retirarla o rechazarla, anular el acuerdo, escribir al otro equipo, mandar el acuerdo a la federación y apuntar que se ha presentado a mano |
 | GET | `/api/reschedules/mine` | Cambios de horario de los equipos del club o del técnico: los abiertos y los cerrados en los últimos 14 días, primero los que esperan su respuesta |
-| GET / PUT | `/api/admin/federation-contacts[/{territoryId}]` | Administración: el correo de la federación de cada ámbito, al que van los cambios de horario acordados (vacío lo quita) |
+| GET | `/api/admin/federations` | Administración: la **Federación Nacional** y la de **cada comunidad autónoma** (las 17 y Ceuta y Melilla, por orden alfabético), con el correo al que van los cambios de horario acordados y a la atención de quién |
+| PUT | `/api/admin/federations/national`, `/api/admin/federations/communities/{community}` | Administración: poner o quitar (email vacío) el correo y «A la atención de» (`attention`) de la nacional o de una comunidad (`Asturias`, `Madrid`, `PaisVasco`…); devuelve todas |
+| GET | `/api/teams/{teamId}/federations` | Con sesión: las dos federaciones de un equipo, la nacional y la de su comunidad (y de dónde sale la comunidad) |
+| GET / PUT | `/api/clubs/me/federations` | Cuenta de club: la comunidad de su federación (la elegida o la que sale sola), sus dos federaciones y la lista de comunidades; `PUT { community }` la elige (`null`: que vuelva a salir sola) |
 | GET | `/api/players/me/trainings`, `/api/players/me/trainings/attendance` | Jugador: sus próximos entrenamientos con su estado de asistencia / los que ha hecho, de una temporada o de todas |
 | PUT | `/api/players/me/trainings/{sessionId}/absence` | Jugador: contesta antes de que empiece que va (`willMiss: false`, también «al final sí») o que no podrá ir (`willMiss: true`, motivo); queda cuándo contestó. Si no va, el cuerpo técnico y el club reciben el aviso |
 | GET | `/api/players/me/callups` | Jugador: las convocatorias publicadas que le tocan (las de los partidos que quedan y la última semana) |
@@ -656,8 +659,8 @@ también club con licencia en la app (`reschedule.other_team_unavailable`).
   rechaza (`end`). Cada línea avisa con un `Alert` `MatchReschedule` (que sale también como notificación push,
   categoría «Cambios de horario»): las propuestas y los mensajes, al otro equipo; lo demás, a los dos menos a quien lo
   hizo; cada aviso nuevo resuelve el anterior de esa solicitud. Los mensajes se moderan como los comentarios.
-- **Acuerdo**: al aceptar, si el ámbito de la liga tiene correo (`FederationContact`, uno por `Territory`, desde la
-  administración) y hay envío de correo, se encola después de guardar el acuerdo para la federación
+- **Acuerdo**: al aceptar, si la federación de la liga tiene correo (ver *Federaciones*) y hay envío de correo, se
+  encola después de guardar el acuerdo para la federación
   (`RescheduleEmails.Agreement`: el partido, la fecha que tenía, la acordada y quién la propuso y la aceptó, con
   `Reply-To` a los correos de las cuentas de los dos clubes) y una copia para cada club; nunca los mensajes. Sin correo,
   `send` lo manda después (409 `reschedule.federation_unavailable` si sigue sin poder) o un club apunta que lo ha
@@ -670,6 +673,25 @@ también club con licencia en la app (`reschedule.other_team_unavailable`).
   aplicarse; al leer, `StatusFor` lo calcula sin guardar (las consultas no escriben).
 - Concurrencia: `MatchReschedules` lleva `rowversion` (dos personas contestando a la vez: la segunda recibe 409 y
   recarga).
+
+### Federaciones
+
+La **Federación Nacional** (RFEF) y la de **cada comunidad autónoma** (`Domain/Federations/Community`: las diecisiete y
+Ceuta y Melilla, que tienen la suya), lista fija que no se crea ni se borra. `FederationContact` guarda el correo y «A la
+atención de» de cada una (`Community` a `null` = la nacional; índice único sin filtro, así la nacional tampoco se repite;
+tabla de cada entorno, no de la base real). Lo pone el administrador (pestaña «Federación»). `Communities.Find` reconoce
+la comunidad por su nombre o el de cualquiera de sus provincias, en castellano o en la lengua de la comunidad, con o sin
+«Provincia de», «Principado de»… («Araba/Álava», «A Coruña», «Illes Balears»).
+
+- **La comunidad de un equipo** (`FederationDirectory.CommunityOfTeamAsync`): la que ha elegido su club en Ajustes
+  (`Club.Community`); si no, la provincia de su ficha de la federación (`TeamProfile.Province`); si no, su liga (dónde se
+  juega, `Competition.Region`: la 3.ª RFEF · Grupo 2 es asturiana, o la comunidad que la organiza); si no, **Asturias**.
+  Cada equipo ve las dos suyas, la nacional y la de su comunidad (en el cambio de horario y, el club, en Ajustes).
+- **Adonde va el acuerdo** (`ForMatchAsync`): a la nacional si la liga es del ámbito nacional; si es autonómica, a la de
+  la comunidad de su ámbito (`Territory.Name`) o, si no lo dice, a la de `Competition.Region` y, si tampoco, a la del
+  equipo de casa. Sin correo en esa federación, los clubes descargan el PDF y lo presentan ellos.
+- La migración `FederationsByCommunity` pasó los correos que había por ámbito a su sitio: el del ámbito nacional a la
+  nacional y el de cada ámbito autonómico a su comunidad por el nombre (uno que no sea de ninguna se quita).
 
 ## Ligas, grupos y proveedor de datos
 

@@ -19,6 +19,7 @@ public static class EndpointExtensions
         app.MapPassEndpoints();
         app.MapAttendanceEndpoints();
         app.MapRescheduleEndpoints();
+        app.MapFederationEndpoints();
         app.MapStatsEndpoints();
         app.MapAdminEndpoints();
         app.MapLicensingEndpoints();

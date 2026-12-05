@@ -116,21 +116,6 @@ internal static class RescheduleEndpoints
             .WithSummary("Mis cambios de horario")
             .WithDescription("Para la cuenta del club (sus equipos) o un técnico (sus plantillas vigentes), con la licencia del club de cada equipo: las solicitudes abiertas y las cerradas en los últimos 14 días, primero las que esperan su respuesta. Las demás cuentas reciben la lista vacía.");
 
-        var admin = app.MapGroup("/api/admin/federation-contacts").WithTags("Admin").RequireAuthorization(AuthClaims.AdminPolicy);
-
-        admin.MapGet("/", (IReschedulesRepository reschedules, CancellationToken ct) => reschedules.ListFederationContactsAsync(ct))
-            .WithName("ListFederationContacts")
-            .WithSummary("Correos de la federación por ámbito")
-            .WithDescription("Solo administradores. Cada ámbito con el correo al que la app manda los cambios de horario acordados de sus ligas (sin correo, los clubes imprimen el acuerdo y lo presentan ellos).");
-
-        admin.MapPut("/{territoryId:guid}", (Guid territoryId, FederationContactRequest request, IReschedulesRepository reschedules, CancellationToken ct) =>
-                reschedules.SetFederationContactAsync(territoryId, request, ct))
-            .WithName("SetFederationContact")
-            .WithSummary("Poner o quitar el correo de la federación de un ámbito")
-            .WithDescription("Solo administradores. Con email vacío se quita. Devuelve la lista entera.")
-            .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status404NotFound);
-
         return app;
     }
 }

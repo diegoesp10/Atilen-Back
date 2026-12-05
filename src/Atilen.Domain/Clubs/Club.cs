@@ -1,5 +1,6 @@
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
+using Atilen.Domain.Federations;
 
 namespace Atilen.Domain.Clubs;
 
@@ -20,6 +21,10 @@ public sealed class Club : AggregateRoot
     // Precios generales de los pases de sus partidos (acta interna y vídeo); cada partido puede tener el suyo.
     public int SheetPassPriceCents { get; private set; }
     public int VideoPassPriceCents { get; private set; }
+
+    // La comunidad autónoma de su federación, si el club la ha elegido; sin ella se saca de la provincia o la liga de sus
+    // equipos (y, si no, Asturias).
+    public Community? Community { get; private set; }
 
     public IReadOnlyCollection<ClubTeam> Teams => _teams.AsReadOnly();
 
@@ -53,6 +58,13 @@ public sealed class Club : AggregateRoot
     {
         SheetPassPriceCents = Guard.InRange(sheetPriceCents, 0, Passes.MatchPass.MaxPriceCents, "precio del acta");
         VideoPassPriceCents = Guard.InRange(videoPriceCents, 0, Passes.MatchPass.MaxPriceCents, "precio del vídeo");
+    }
+
+    public void SetCommunity(Community? community)
+    {
+        if (community is { } c && !Communities.IsDefined(c))
+            throw new DomainException(ErrorCode.FederationCommunityNotFound);
+        Community = community;
     }
 
     public bool Manages(Guid teamId) => _teams.Any(t => t.TeamId == teamId);

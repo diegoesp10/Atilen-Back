@@ -2,6 +2,7 @@ using System.ComponentModel;
 using FluentValidation;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
+using Atilen.Application.Federations;
 using Atilen.Application.Matches;
 using Atilen.Application.Moderation;
 using Atilen.Domain.Common.Errors;
@@ -86,6 +87,10 @@ public sealed record MatchRescheduleViewDto(
     bool FederationConfigured,
     [property: Description("A quién va el acuerdo en la federación (nombre o la dirección), si está configurado.")]
     string? FederationName,
+    [property: Description("La federación a la que va el acuerdo de este partido: la nacional para las ligas nacionales y la de la comunidad para las autonómicas, con su correo si lo tiene; null si el partido no es de ninguna liga.")]
+    FederationDto? AgreementFederation,
+    [property: Description("Las dos federaciones del equipo de quien mira, la nacional y la de su comunidad; null para el administrador.")]
+    TeamFederationsDto? MyFederations,
     [property: Description("La solicitud abierta (en negociación o con acuerdo sin aplicar), si la hay.")]
     MatchRescheduleDto? Active,
     [property: Description("Las anteriores, de la más reciente a la más antigua.")]
@@ -115,8 +120,6 @@ public sealed record MyReschedulesDto(
     [property: Description("Cuántas esperan respuesta del equipo de quien mira.")]
     int AwaitingMe);
 
-public sealed record FederationContactDto(Guid TerritoryId, string TerritoryName, string? Email, string? Name, DateTimeOffset? UpdatedAt);
-
 public sealed record GetMatchRescheduleQuery(Guid MatchId) : IQuery<MatchRescheduleViewDto>;
 
 public sealed record GetMatchRescheduleStampQuery(Guid MatchId) : IQuery<RescheduleStampDto>;
@@ -142,10 +145,6 @@ public sealed record MarkReschedulePresentedCommand(Guid MatchId, Guid Reschedul
 public sealed record RefreshReschedulesCommand : ICommand<ReschedulesRefreshed>;
 
 public sealed record ReschedulesRefreshed(int Checked, int Applied, int Expired);
-
-public sealed record ListFederationContactsQuery : IQuery<IReadOnlyList<FederationContactDto>>;
-
-public sealed record SetFederationContactCommand(Guid TerritoryId, string? Email, string? Name) : ICommand<IReadOnlyList<FederationContactDto>>;
 
 // Lo que se escribe al otro equipo: con límite y sin palabrotas ni insultos (tabla PalabrasProhibidas).
 internal static class RescheduleText
@@ -217,15 +216,5 @@ internal sealed class SayRescheduleValidator : AbstractValidator<SayRescheduleCo
         RuleFor(x => x.RescheduleId).NotEmpty();
         RuleFor(x => x.Text).NotEmpty().WithName("text");
         RescheduleText.Rules(this, x => x.Text, "text", moderation);
-    }
-}
-
-internal sealed class SetFederationContactValidator : AbstractValidator<SetFederationContactCommand>
-{
-    public SetFederationContactValidator()
-    {
-        RuleFor(x => x.TerritoryId).NotEmpty();
-        RuleFor(x => x.Email).EmailAddress().MaximumLength(FederationContact.MaxEmailLength).When(x => !string.IsNullOrWhiteSpace(x.Email));
-        RuleFor(x => x.Name).MaximumLength(FederationContact.MaxNameLength);
     }
 }

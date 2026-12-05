@@ -464,7 +464,7 @@ public static class ErrorCatalog
         (ErrorCode.RescheduleFederationUnavailable, "La app no puede mandar ahora el acuerdo a la federación (sin correo de la federación para esta liga o sin envío de correo): imprímelo y preséntalo tú."),
         (ErrorCode.RescheduleNotConfirmed, "Confirma que lo aceptas: el acuerdo se manda a la federación."),
         (ErrorCode.RescheduleTextNotAllowed, "No se permiten palabras malsonantes ni insultos ({0}): escribe con respeto al otro equipo."),
-        (ErrorCode.FederationContactTerritoryNotFound, "Ese ámbito no existe."),
+        (ErrorCode.FederationCommunityNotFound, "Esa comunidad autónoma no existe."),
     ];
 
     private static readonly Dictionary<string, string> Defaults = Spanish.ToDictionary(e => e.Code, e => e.Message);

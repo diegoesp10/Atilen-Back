@@ -17,9 +17,6 @@ public interface IReschedulesRepository
     Task<MatchRescheduleViewDto> SayAsync(Guid matchId, Guid rescheduleId, RescheduleTextRequest request, CancellationToken cancellationToken = default);
     Task<MatchRescheduleViewDto> SendAsync(Guid matchId, Guid rescheduleId, CancellationToken cancellationToken = default);
     Task<MatchRescheduleViewDto> MarkPresentedAsync(Guid matchId, Guid rescheduleId, CancellationToken cancellationToken = default);
-
-    Task<IReadOnlyList<FederationContactDto>> ListFederationContactsAsync(CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<FederationContactDto>> SetFederationContactAsync(Guid territoryId, FederationContactRequest request, CancellationToken cancellationToken = default);
 }
 
 public sealed record RescheduleProposalRequest(
@@ -48,12 +45,6 @@ public sealed record RescheduleTextRequest(
     [property: Description("El mensaje (hasta 1000 caracteres, sin palabras malsonantes ni insultos).")]
     string Text);
 
-public sealed record FederationContactRequest(
-    [property: Description("El correo de la federación para los cambios de horario de las ligas de ese ámbito; vacío lo quita.")]
-    string? Email,
-    [property: Description("A quién va dirigido («Comité de Competición…»), opcional.")]
-    string? Name);
-
 internal sealed class ReschedulesRepository(
     IQueryHandler<GetMatchRescheduleQuery, MatchRescheduleViewDto> get,
     IQueryHandler<GetMatchRescheduleStampQuery, RescheduleStampDto> stamp,
@@ -65,9 +56,7 @@ internal sealed class ReschedulesRepository(
     ICommandHandler<CancelRescheduleCommand, MatchRescheduleViewDto> cancel,
     ICommandHandler<SayRescheduleCommand, MatchRescheduleViewDto> say,
     ICommandHandler<SendRescheduleCommand, MatchRescheduleViewDto> send,
-    ICommandHandler<MarkReschedulePresentedCommand, MatchRescheduleViewDto> presented,
-    IQueryHandler<ListFederationContactsQuery, IReadOnlyList<FederationContactDto>> contacts,
-    ICommandHandler<SetFederationContactCommand, IReadOnlyList<FederationContactDto>> setContact) : IReschedulesRepository
+    ICommandHandler<MarkReschedulePresentedCommand, MatchRescheduleViewDto> presented) : IReschedulesRepository
 {
     public Task<MatchRescheduleViewDto> GetAsync(Guid matchId, CancellationToken cancellationToken = default) =>
         get.Handle(new GetMatchRescheduleQuery(matchId), cancellationToken);
@@ -101,10 +90,4 @@ internal sealed class ReschedulesRepository(
 
     public Task<MatchRescheduleViewDto> MarkPresentedAsync(Guid matchId, Guid rescheduleId, CancellationToken cancellationToken = default) =>
         presented.Handle(new MarkReschedulePresentedCommand(matchId, rescheduleId), cancellationToken);
-
-    public Task<IReadOnlyList<FederationContactDto>> ListFederationContactsAsync(CancellationToken cancellationToken = default) =>
-        contacts.Handle(new ListFederationContactsQuery(), cancellationToken);
-
-    public Task<IReadOnlyList<FederationContactDto>> SetFederationContactAsync(Guid territoryId, FederationContactRequest request, CancellationToken cancellationToken = default) =>
-        setContact.Handle(new SetFederationContactCommand(territoryId, request.Email, request.Name), cancellationToken);
 }

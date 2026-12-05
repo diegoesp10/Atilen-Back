@@ -44,18 +44,3 @@ internal sealed class MatchRescheduleStore(AppDbContext db) : IMatchRescheduleSt
 
     public void Add(MatchReschedule reschedule) => Reschedules.Add(reschedule);
 }
-
-internal sealed class FederationContactStore(AppDbContext db) : IFederationContactStore
-{
-    private DbSet<FederationContact> Contacts => db.Set<FederationContact>();
-
-    public Task<FederationContact?> GetByTerritoryAsync(Guid territoryId, CancellationToken cancellationToken = default) =>
-        Contacts.FirstOrDefaultAsync(c => c.TerritoryId == territoryId, cancellationToken);
-
-    public async Task<IReadOnlyList<FederationContact>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        await Contacts.ToListAsync(cancellationToken);
-
-    public void Add(FederationContact contact) => Contacts.Add(contact);
-
-    public void Remove(FederationContact contact) => Contacts.Remove(contact);
-}

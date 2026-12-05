@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Atilen.Domain.Competitions;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Reschedules;
 using Atilen.Domain.Teams;
@@ -52,19 +51,5 @@ internal sealed class RescheduleEntryConfiguration : IEntityTypeConfiguration<Re
         builder.Property(e => e.Text).HasMaxLength(MatchReschedule.MaxTextLength);
 
         builder.HasIndex(e => new { e.RescheduleId, e.Sequence }).IsUnique();
-    }
-}
-
-internal sealed class FederationContactConfiguration : IEntityTypeConfiguration<FederationContact>
-{
-    public void Configure(EntityTypeBuilder<FederationContact> builder)
-    {
-        builder.ToTable("FederationContacts");
-        builder.ConfigureAggregate();
-        builder.Property(c => c.Email).HasMaxLength(FederationContact.MaxEmailLength).IsRequired();
-        builder.Property(c => c.Name).HasMaxLength(FederationContact.MaxNameLength);
-
-        builder.HasOne<Territory>().WithMany().HasForeignKey(c => c.TerritoryId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasIndex(c => c.TerritoryId).IsUnique();
     }
 }

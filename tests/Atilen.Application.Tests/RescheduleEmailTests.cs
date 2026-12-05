@@ -1,4 +1,6 @@
+using Atilen.Application.Federations;
 using Atilen.Application.Reschedules;
+using Atilen.Domain.Federations;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Reschedules;
 using Atilen.Domain.Squads;
@@ -24,8 +26,8 @@ public class RescheduleEmailTests
         reschedule.Say(awayCoach, "Mensaje privado entre los clubes", Now.AddMinutes(5));
         reschedule.Accept(awayCoach, reschedule.CurrentProposal!.Id, Now.AddHours(1));
 
-        var contact = FederationContact.Create(Guid.NewGuid(), "competicion@federacion.test", federationName, Now);
-        var federation = new RescheduleFederation(null, null, contact);
+        var contact = FederationContact.Create(Community.Asturias, "competicion@federacion.test", federationName, Now);
+        var federation = new MatchFederation(null, Community.Asturias, contact);
         var teamMap = new Dictionary<Guid, Team> { [home.Id] = home, [away.Id] = away };
         string[] replyTo = ["club@vallobin.test", "club@llanera.test"];
 
