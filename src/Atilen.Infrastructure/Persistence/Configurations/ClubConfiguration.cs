@@ -17,6 +17,7 @@ internal sealed class ClubConfiguration : IEntityTypeConfiguration<Club>
 
         builder.Property(c => c.Name).HasMaxLength(120).IsRequired();
         builder.Property(c => c.NormalizedName).HasMaxLength(120).IsRequired();
+        builder.Property(c => c.Community).HasConversion<string>().HasMaxLength(FederationContactConfiguration.CommunityLength);
 
         builder.HasIndex(c => c.UserId).IsUnique();
 

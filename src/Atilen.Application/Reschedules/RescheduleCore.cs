@@ -5,6 +5,7 @@ using Atilen.Application.Abstractions.Email;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Common;
 using Atilen.Application.Common.Email;
+using Atilen.Application.Federations;
 using Atilen.Application.Licensing;
 using Atilen.Application.Matches;
 using Atilen.Domain.Alerts;
@@ -12,7 +13,7 @@ using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
-using Atilen.Domain.Competitions;
+using Atilen.Domain.Federations;
 using Atilen.Domain.Licensing;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Reschedules;
@@ -75,29 +76,9 @@ internal sealed class RescheduleAccess(
     }
 }
 
-// La federación de la liga del partido: su correo (el del ámbito, si el administrador lo ha puesto) y el nombre de la liga.
-internal sealed record RescheduleFederation(Competition? Competition, Territory? Territory, FederationContact? Contact)
-{
-    public string? CompetitionName => Competition?.Name;
-    public bool Configured => Contact is not null;
-    public string? Addressee => Contact is null ? null : Contact.Name ?? Contact.Email;
-}
-
-internal sealed class RescheduleFederations(ICompetitionStore competitions, ITerritoryStore territories, IFederationContactStore contacts)
-{
-    public async Task<RescheduleFederation> ForAsync(Match match, CancellationToken cancellationToken)
-    {
-        var competition = await competitions.GetBySeasonAsync(match.SeasonId, cancellationToken);
-        if (competition is null) return new(null, null, null);
-        var territory = (await territories.GetAllAsync(cancellationToken)).FirstOrDefault(t => t.Id == competition.TerritoryId);
-        var contact = await contacts.GetByTerritoryAsync(competition.TerritoryId, cancellationToken);
-        return new(competition, territory, contact);
-    }
-}
-
 // Lo que se ve del cambio de horario de un partido, con lo que quien mira puede hacer ahora.
 internal sealed class RescheduleView(
-    RescheduleAccess access, RescheduleFederations federations, IMatchRescheduleStore reschedules, ITeamStore teams,
+    RescheduleAccess access, FederationDirectory federations, IMatchRescheduleStore reschedules, ITeamStore teams,
     IEmailOutbox outbox, TimeProvider clock)
 {
     private const int PastShown = 10;
@@ -107,7 +88,7 @@ internal sealed class RescheduleView(
         var now = clock.GetUtcNow();
         var all = await reschedules.GetByMatchAsync(match.Id, cancellationToken);
         var teamMap = (await teams.GetByIdsAsync([match.HomeTeamId, match.AwayTeamId], cancellationToken)).ToDictionary(t => t.Id);
-        var federation = await federations.ForAsync(match, cancellationToken);
+        var federation = await federations.ForMatchAsync(match, cancellationToken);
         var licensed = viewerTeam is { } mine && await access.IsLicensedAsync(mine, cancellationToken);
 
         var active = all.FirstOrDefault(r => IsOpenNow(r, match, now));
@@ -127,6 +108,9 @@ internal sealed class RescheduleView(
                 : ErrorCatalog.Format(cannotCode);
 
         var canSend = federation.Configured && outbox.Available;
+        var myFederations = viewerTeam is { } own && teamMap.GetValueOrDefault(own) is { } ownTeam
+            ? await federations.ForTeamAsync(ownTeam, cancellationToken)
+            : null;
         return new MatchRescheduleViewDto(
             match.Id,
             MatchMapper.ToDto(match, teamMap),
@@ -138,6 +122,8 @@ internal sealed class RescheduleView(
             cannotMessage,
             federation.Configured,
             federation.Addressee,
+            federation.Target,
+            myFederations,
             active is null ? null : ToDto(active, match, teamMap, viewerTeam, licensed, canSend, now),
             past.Select(r => ToDto(r, match, teamMap, viewerTeam, false, false, now)).ToList(),
             StampOf(match, all.Count, all.Sum(r => r.Entries.Count), all.Select(r => (DateTimeOffset?)r.UpdatedAt).Max(), now));
@@ -193,7 +179,7 @@ public sealed record FederationMail(string To, IReadOnlyList<EmailMessage> Messa
 
 // Los avisos de la campanita (que salen también como notificación push) y el correo a la federación.
 internal sealed class RescheduleNotices(
-    IAlertStore alerts, IClubStore clubs, ISquadStore squads, ITeamStore teams, RescheduleFederations federations,
+    IAlertStore alerts, IClubStore clubs, ISquadStore squads, ITeamStore teams, FederationDirectory federations,
     IAccountEmails emails, IEmailOutbox outbox, TimeProvider clock)
 {
     public static string KeyPrefix(Guid rescheduleId) => $"reschedule:{rescheduleId}:";
@@ -238,7 +224,7 @@ internal sealed class RescheduleNotices(
     public async Task<FederationMail?> PrepareFederationMailAsync(MatchReschedule reschedule, Match match, CancellationToken cancellationToken)
     {
         if (!outbox.Available || reschedule.Status != RescheduleStatus.Agreed || reschedule.FederationSentAt is not null) return null;
-        var federation = await federations.ForAsync(match, cancellationToken);
+        var federation = await federations.ForMatchAsync(match, cancellationToken);
         if (federation.Contact is not { } contact) return null;
 
         var teamMap = (await teams.GetByIdsAsync([match.HomeTeamId, match.AwayTeamId], cancellationToken)).ToDictionary(t => t.Id);
@@ -324,7 +310,7 @@ internal static class RescheduleEmails
     public static string When(DateTimeOffset at) => SpainTime.Local(at).ToString("dddd d 'de' MMMM 'a las' HH:mm", Spanish);
 
     public static EmailMessage Agreement(
-        MatchReschedule r, Match match, IReadOnlyDictionary<Guid, Team> teamMap, RescheduleFederation federation, FederationContact contact,
+        MatchReschedule r, Match match, IReadOnlyDictionary<Guid, Team> teamMap, MatchFederation federation, FederationContact contact,
         IReadOnlyList<string> replyTo)
     {
         var home = RescheduleView.Name(match.HomeTeamId, teamMap);

@@ -35,7 +35,7 @@ public static class DependencyInjection
         services.AddScoped<Attendance.HomeFixtures>();
         services.AddScoped<Attendance.BoxOfficeView>();
         services.AddScoped<Reschedules.RescheduleAccess>();
-        services.AddScoped<Reschedules.RescheduleFederations>();
+        services.AddScoped<Federations.FederationDirectory>();
         services.AddScoped<Reschedules.RescheduleView>();
         services.AddScoped<Reschedules.RescheduleNotices>();
         services.AddScoped<Reschedules.RescheduleWork>();

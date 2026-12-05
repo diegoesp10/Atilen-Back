@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<Passes.IPassesRepository, Passes.PassesRepository>();
         services.AddScoped<Attendance.IAttendanceRepository, Attendance.AttendanceRepository>();
         services.AddScoped<Reschedules.IReschedulesRepository, Reschedules.ReschedulesRepository>();
+        services.AddScoped<Federations.IFederationsRepository, Federations.FederationsRepository>();
         services.AddScoped<IStatsRepository, StatsRepository>();
         services.AddScoped<IAdminRepository, AdminRepository>();
         services.AddScoped<Privacy.IPrivacyRepository, Privacy.PrivacyRepository>();

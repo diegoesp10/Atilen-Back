@@ -912,7 +912,7 @@ Content-Type: application/json
   "message": "Mejor por la tarde"
 }
 
-### Cambio de horario: aceptar la propuesta del otro equipo (si el ámbito tiene correo de la federación, se le manda)
+### Cambio de horario: aceptar la propuesta del otro equipo (si la federación de su liga tiene correo, se le manda)
 POST {{baseUrl}}/api/matches/{{matchId}}/reschedule/{{rescheduleId}}/accept
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -962,16 +962,43 @@ Authorization: Bearer {{token}}
 GET {{baseUrl}}/api/reschedules/mine
 Authorization: Bearer {{token}}
 
-### Administrador: correos de la federación por ámbito
-GET {{baseUrl}}/api/admin/federation-contacts
+### Administrador: la Federación Nacional y la de cada comunidad autónoma, con sus correos
+GET {{baseUrl}}/api/admin/federations
 Authorization: Bearer {{adminToken}}
 
-### Administrador: poner (o, con email vacío, quitar) el correo de la federación de un ámbito
-PUT {{baseUrl}}/api/admin/federation-contacts/{{territoryId}}
+### Administrador: poner (o, con email vacío, quitar) el correo de la Federación Nacional
+PUT {{baseUrl}}/api/admin/federations/national
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "email": "competiciones@federacion.example",
+  "attention": "Comité de Competición"
+}
+
+### Administrador: poner (o, con email vacío, quitar) el correo de la federación de una comunidad (Asturias, Madrid, PaisVasco…)
+PUT {{baseUrl}}/api/admin/federations/communities/Asturias
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
   "email": "competicion@federacion.example",
-  "name": "Comité de Competición"
+  "attention": "Comité de Competición"
+}
+
+### Las federaciones de un equipo: la nacional y la de su comunidad
+GET {{baseUrl}}/api/teams/{{teamId}}/federations
+Authorization: Bearer {{token}}
+
+### Club: la comunidad de su federación y sus dos federaciones
+GET {{baseUrl}}/api/clubs/me/federations
+Authorization: Bearer {{token}}
+
+### Club: elegir la comunidad de su federación (null: que salga sola por la provincia o la liga de sus equipos)
+PUT {{baseUrl}}/api/clubs/me/federations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "community": "Asturias"
 }

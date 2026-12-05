@@ -235,7 +235,7 @@ public static class DependencyInjection
         services.AddScoped<Atilen.Domain.Attendance.IMatchAttendanceStore, MatchAttendanceStore>();
         services.AddScoped<Atilen.Domain.Attendance.IOwnMatchStore, OwnMatchStore>();
         services.AddScoped<Atilen.Domain.Reschedules.IMatchRescheduleStore, MatchRescheduleStore>();
-        services.AddScoped<Atilen.Domain.Reschedules.IFederationContactStore, FederationContactStore>();
+        services.AddScoped<Atilen.Domain.Federations.IFederationContactStore, FederationContactStore>();
         services.AddScoped<ILicenseStore, LicenseStore>();
         services.AddScoped<Atilen.Domain.Alerts.IAlertStore, Atilen.Infrastructure.Alerts.AlertStore>();
         services.AddScoped<Atilen.Domain.Referees.IRefereeStore, Atilen.Infrastructure.Referees.RefereeStore>();

@@ -283,6 +283,10 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Community")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -3205,9 +3209,9 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Code = "federation_contact.territory_not_found",
+                            Code = "federation.community_not_found",
                             Language = "es",
-                            Message = "Ese ámbito no existe."
+                            Message = "Esa comunidad autónoma no existe."
                         });
                 });
 
@@ -3438,6 +3442,35 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                             Kind = "Regional",
                             Name = "Asturias"
                         });
+                });
+
+            modelBuilder.Entity("Atilen.Domain.Federations.FederationContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Community")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Community")
+                        .IsUnique();
+
+                    b.ToTable("FederationContacts", (string)null);
                 });
 
             modelBuilder.Entity("Atilen.Domain.Follows.Follow", b =>
@@ -8043,34 +8076,6 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.ToTable("RefereeRatings", (string)null);
                 });
 
-            modelBuilder.Entity("Atilen.Domain.Reschedules.FederationContact", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("Name")
-                        .HasMaxLength(120)
-                        .HasColumnType("nvarchar(120)");
-
-                    b.Property<Guid>("TerritoryId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TerritoryId")
-                        .IsUnique();
-
-                    b.ToTable("FederationContacts", (string)null);
-                });
-
             modelBuilder.Entity("Atilen.Domain.Reschedules.MatchReschedule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -11216,15 +11221,6 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TeamId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Atilen.Domain.Reschedules.FederationContact", b =>
-                {
-                    b.HasOne("Atilen.Domain.Competitions.Territory", null)
-                        .WithMany()
-                        .HasForeignKey("TerritoryId")
-                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

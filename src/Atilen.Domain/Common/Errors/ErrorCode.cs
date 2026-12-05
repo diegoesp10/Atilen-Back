@@ -484,5 +484,5 @@ public static class ErrorCode
     public const string RescheduleFederationUnavailable = "reschedule.federation_unavailable";
     public const string RescheduleNotConfirmed = "reschedule.not_confirmed";
     public const string RescheduleTextNotAllowed = "reschedule.text_not_allowed";
-    public const string FederationContactTerritoryNotFound = "federation_contact.territory_not_found";
+    public const string FederationCommunityNotFound = "federation.community_not_found";
 }
