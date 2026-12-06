@@ -39,6 +39,8 @@ public sealed record HighlightDto(
     bool CanSend,
     [property: Description("Puede cambiar los protagonistas: solo el técnico (en las del jugador, el protagonista es él).")]
     bool CanEditPlayers,
+    [property: Description("Club que la cubre: cuenta en su espacio y, en las de un jugador, en las que el club le cubre. null si la cubre la licencia del jugador o, después de dejar el club, ninguno.")]
+    string? CoveredBy,
     DateTimeOffset CreatedAt);
 
 public sealed record HighlightTicketDto(Guid HighlightId, string Ticket, DateTimeOffset ExpiresAt);
@@ -54,12 +56,14 @@ public sealed record HighlightRecipientDto(
     [property: Description("Ya tiene esta jugada en «Mis jugadas».")]
     bool AlreadyHas,
     [property: Description("Es protagonista de la jugada.")]
-    bool Protagonist);
+    bool Protagonist,
+    [property: Description("Le queda sitio: su club le cubre alguna más o tiene su licencia (sin llegar al máximo por cuenta).")]
+    bool HasRoom = true);
 
 public sealed record HighlightRecipientsDto(Guid HighlightId, IReadOnlyList<HighlightRecipientDto> Players);
 
 public sealed record HighlightSendResultDto(
     [property: Description("Jugadores a los que les ha llegado.")]
     IReadOnlyList<string> Sent,
-    [property: Description("Jugadores elegidos a los que no les llega: sin cuenta, ya la tenían o tienen la biblioteca llena.")]
+    [property: Description("Jugadores elegidos a los que no les llega: sin cuenta, ya la tenían o no les queda sitio.")]
     IReadOnlyList<string> Skipped);

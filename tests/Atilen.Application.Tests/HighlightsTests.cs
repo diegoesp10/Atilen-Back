@@ -101,7 +101,7 @@ public class HighlightsTests
     [Fact]
     public async Task A_full_library_saves_no_more()
     {
-        var f = new Fixture(maxPerAccount: 1);
+        var f = new Fixture(perPlayer: 1, perAccount: 1);
         await f.Create(f.CoachUser);
 
         var error = await Assert.ThrowsAsync<ConflictException>(() => f.Create(f.CoachUser, start: 100, end: 110));
@@ -284,6 +284,136 @@ public class HighlightsTests
         Assert.Equal(StorageUnits.Gb(11), summary.UsedBytes);
     }
 
+    [Fact]
+    public async Task The_club_covers_a_few_plays_per_player_and_his_own_license_the_rest()
+    {
+        var f = new Fixture(perPlayer: 2);
+        await f.Create(f.PelayoUser, start: 100, end: 110);
+        await f.Create(f.PelayoUser, start: 200, end: 210);
+
+        var full = await Assert.ThrowsAsync<ConflictException>(() => f.Create(f.PelayoUser, start: 300, end: 310));
+        Assert.Equal(ErrorCode.HighlightClubQuotaFull, full.Code);
+        Assert.Equal(new HighlightQuotaDto(2, 200, "CD Vallobín", 2, 2, false, false), await f.Quota(f.PelayoUser));
+
+        f.GiveOwnLicense(f.PelayoAccount);
+        var own = await f.Create(f.PelayoUser, start: 300, end: 310);
+
+        Assert.Null(own.CoveredBy);
+        Assert.All(f.Highlights.Items.Where(h => h.Id != own.Id), h => Assert.Equal(f.Club.Id, h.CoveredByClubId));
+        Assert.Equal(new HighlightQuotaDto(3, 200, "CD Vallobín", 2, 2, true, true), await f.Quota(f.PelayoUser));
+    }
+
+    [Fact]
+    public async Task What_his_own_license_covers_does_not_take_club_space()
+    {
+        var f = new Fixture(perPlayer: 0) { Stored = StorageUnits.Gb(50) };
+        f.GiveOwnLicense(f.PelayoAccount);
+
+        await f.Create(f.PelayoUser);
+        f.Render(f.Clips.Items.Single(), "clubs/cd-vallobin/jugadas/golazo.mp4", sizeBytes: StorageUnits.Gb(1));
+
+        Assert.Equal(StorageUnits.Gb(50), (await f.Space.DescribeAsync(f.Club, f.License, default)).UsedBytes);
+
+        // En cuanto lo guarda alguien a quien se lo cubre el club, el recorte cuenta y tiene que caber.
+        var coach = await Assert.ThrowsAsync<ConflictException>(() => f.Create(f.CoachUser));
+        Assert.Equal(ErrorCode.VideoClubStorageFull, coach.Code);
+    }
+
+    [Fact]
+    public async Task The_coach_sends_only_to_whoever_has_room()
+    {
+        var f = new Fixture(perPlayer: 1);
+        await f.Create(f.PelayoUser, start: 100, end: 110);
+        var card = await f.Create(f.CoachUser);
+
+        var recipients = await f.Recipients(f.CoachUser).Handle(new(card.Id), default);
+        var result = await f.Send(f.CoachUser).Handle(new(card.Id, [f.Pelayo.Id, f.Iyan.Id]), default);
+
+        Assert.False(recipients.Players.Single(p => p.SquadPlayerId == f.Pelayo.Id).HasRoom);
+        Assert.True(recipients.Players.Single(p => p.SquadPlayerId == f.Iyan.Id).HasRoom);
+        Assert.Equal(["Iyán Suárez"], result.Sent);
+        Assert.Equal(["Pelayo Fernández"], result.Skipped);
+        Assert.Equal(f.Club.Id, f.Highlights.Items.Single(h => h.OwnerPlayerId == f.IyanAccount.Id).CoveredByClubId);
+    }
+
+    [Fact]
+    public async Task A_play_that_could_not_be_cut_is_not_sent()
+    {
+        var f = new Fixture();
+        var card = await f.Create(f.CoachUser);
+        var clip = f.Clips.Items.Single();
+        clip.StartRendering(f.Clock.GetUtcNow());
+        clip.Fail("ffmpeg salió con 1", 1, f.Clock.GetUtcNow());
+
+        var error = await Assert.ThrowsAsync<ConflictException>(() => f.Send(f.CoachUser).Handle(new(card.Id, [f.Iyan.Id]), default));
+
+        Assert.Equal(ErrorCode.HighlightNotSendable, error.Code);
+    }
+
+    [Fact]
+    public async Task When_the_player_leaves_the_club_his_plays_pass_to_his_account()
+    {
+        var f = new Fixture { Stored = StorageUnits.Gb(10) };
+        await f.Create(f.PelayoUser);
+        f.Render(f.Clips.Items.Single(), "clubs/cd-vallobin/jugadas/golazo.mp4", sizeBytes: StorageUnits.Gb(1));
+        Assert.Equal(StorageUnits.Gb(11), (await f.Space.DescribeAsync(f.Club, f.License, default)).UsedBytes);
+
+        f.Squad.RemovePlayer(f.Pelayo.Id, f.Clock.GetUtcNow());
+        await f.Release().ReleaseAsync(f.Squad, f.PelayoAccount.Id, f.Clock.GetUtcNow(), default);
+
+        var kept = Assert.Single(await f.List(f.PelayoUser).Handle(new(), default));
+        Assert.Null(kept.CoveredBy);
+        Assert.Equal(StorageUnits.Gb(10), (await f.Space.DescribeAsync(f.Club, f.License, default)).UsedBytes);
+        var alert = Assert.Single(f.Alerts, a => a.Kind == AlertKind.HighlightCoverEnded);
+        Assert.Equal((f.PelayoAccount.Id, "/mis-jugadas"), (alert.PlayerId!.Value, alert.Link));
+    }
+
+    [Fact]
+    public async Task Moving_to_another_team_of_the_club_keeps_the_cover()
+    {
+        var f = new Fixture();
+        await f.Create(f.PelayoUser);
+        var filial = Team.Create("CD Vallobín B", "VAB", null);
+        f.Club.AddTeam(filial.Id, f.Clock.GetUtcNow());
+        var other = Squad.Create(filial.Id, f.Squad.SeasonId, f.Uploader.Id, f.Clock.GetUtcNow());
+        other.LinkPlayer(other.AddPlayer("Pelayo Fernández", Position.Forward, null, null, f.Clock.GetUtcNow()).Id, f.PelayoAccount.Id);
+        f.OtherSquads.Add(other);
+
+        f.Squad.RemovePlayer(f.Pelayo.Id, f.Clock.GetUtcNow());
+        await f.Release().ReleaseAsync(f.Squad, f.PelayoAccount.Id, f.Clock.GetUtcNow(), default);
+
+        Assert.Equal(f.Club.Id, f.Highlights.Items.Single().CoveredByClubId);
+        Assert.DoesNotContain(f.Alerts, a => a.Kind == AlertKind.HighlightCoverEnded);
+    }
+
+    [Fact]
+    public async Task The_club_sees_the_plays_of_its_players_and_who_already_left()
+    {
+        var f = new Fixture();
+        var pelayos = await f.Create(f.PelayoUser);
+        var coachs = await f.Create(f.CoachUser, start: 100, end: 110);
+        foreach (var clip in f.Clips.Items) f.Render(clip, $"clubs/cd-vallobin/jugadas/{clip.Id:N}.mp4");
+
+        var before = await f.ClubView().Handle(new(), default);
+        var team = Assert.Single(before.Teams);
+        Assert.Equal((10, 1), (before.PerPlayer, before.Covered));
+        Assert.Equal(["Pelayo Fernández", "Iyán Suárez"], team.Players.Select(p => p.Name));
+        Assert.Equal(pelayos.Id, Assert.Single(team.Players[0].Highlights).Id);
+        Assert.Empty(before.Former);
+
+        // Las ve como su dueño; las del cuerpo técnico no son de esta página.
+        Assert.NotNull(await f.IssueTicket(f.ClubUser).Handle(new(pelayos.Id), default));
+        await Assert.ThrowsAsync<NotFoundException>(() => f.IssueTicket(f.ClubUser).Handle(new(coachs.Id), default));
+
+        f.Squad.RemovePlayer(f.Pelayo.Id, f.Clock.GetUtcNow());
+        await f.Release().ReleaseAsync(f.Squad, f.PelayoAccount.Id, f.Clock.GetUtcNow(), default);
+        var after = await f.ClubView().Handle(new(), default);
+
+        Assert.Equal(["Iyán Suárez"], Assert.Single(after.Teams).Players.Select(p => p.Name));
+        var former = Assert.Single(after.Former);
+        Assert.Equal(("Pelayo Fernández", false, 0, 1), (former.Name, former.InClub, former.Covered, former.Highlights.Count));
+    }
+
     private sealed record User(Guid? UserId, Guid? PlayerId = null, Guid? CoachId = null, Guid? ClubId = null) : ICurrentUser
     {
         public bool IsAuthenticated => true;
@@ -312,6 +442,9 @@ public class HighlightsTests
         public MemoryClips Clips { get; } = new();
         public MemoryHighlights Highlights { get; } = new();
         public List<Alert> Alerts { get; } = [];
+        public List<Squad> OtherSquads { get; } = [];
+        public List<AccountLicense> OwnLicenses { get; } = [];
+        public LicensingSettings Settings { get; }
         public List<string> DeletedFiles { get; } = [];
         public List<string> Published { get; } = [];
         public FakeClipper Clipper { get; } = new();
@@ -323,14 +456,21 @@ public class HighlightsTests
         public User CoachUser => new(Uploader.UserId, CoachId: Uploader.Id);
         public User AssistantUser => new(Assistant.UserId, CoachId: Assistant.Id);
         public User PelayoUser => new(PelayoAccount.UserId, PlayerId: PelayoAccount.Id);
+        public User ClubUser => new(Club.UserId, ClubId: Club.Id);
 
         private readonly IOptions<HighlightOptions> _options;
         private readonly string _work = Path.Combine(Path.GetTempPath(), "tt-jugadas-" + Guid.NewGuid().ToString("N"));
 
-        public Fixture(int maxPerAccount = 200)
+        public Fixture(int perPlayer = LicensingSettings.DefaultHighlightsPerPlayer, int perAccount = LicensingSettings.DefaultHighlightsPerAccount)
         {
             var now = Clock.GetUtcNow();
-            _options = Options.Create(new HighlightOptions { MaxPerAccount = maxPerAccount, MaxAttempts = 2 });
+            _options = Options.Create(new HighlightOptions { MaxAttempts = 2 });
+            Clips.Holders = Highlights;
+            Highlights.Clips = Clips;
+            Settings = LicensingSettings.CreateDefault(now);
+            Settings.Update(Settings.Currency, Settings.TrialDays, Settings.TrialStaffSeats, Settings.MaxStaffSeats, Settings.ExpiryAlertDays,
+                Settings.Prices.Select(p => new LicensePriceTerms(p.Item, p.MonthlyPriceCents, p.YearlyPriceCents, null, null)).ToList(), now,
+                highlightsPerPlayer: perPlayer, highlightsPerAccount: perAccount);
             Club = Club.Register(Guid.NewGuid(), "CD Vallobín", now);
             Club.AddTeam(Team.Id, now);
             License = AccountLicense.StartForClub(Club.Id, DateOnly.FromDateTime(now.UtcDateTime), 30, now);
@@ -361,14 +501,26 @@ public class HighlightsTests
 
         public Task<HighlightDto> Create(User user, IReadOnlyList<Guid>? players = null, decimal start = 754.34m, decimal end = 769m, bool send = false) =>
             new CreateHighlightHandler(user, VideoStore, SquadStore, ClubStore, CoachStore, Clips, Highlights, Sending, Cards(user), Gate, Space,
-                    StorageAlerts, Signal, _options, Unit, Clock)
+                    StorageAlerts, Signal, Allowances, Unit, Clock)
                 .Handle(new CreateHighlightCommand(Video.Id, start, end, "Golazo de Pelayo", HighlightKind.Goal, HighlightOrigin.Manual, players ?? [], send), default);
 
-        public SendHighlightHandler Send(User user) => new(user, Highlights, Clips, SquadStore, CoachStore, Sending, _options, Unit, Clock);
+        public SendHighlightHandler Send(User user) => new(user, Highlights, Clips, SquadStore, ClubStore, CoachStore, Sending, Unit, Clock);
+
+        public GetHighlightRecipientsHandler Recipients(User user) => new(user, Highlights, Clips, SquadStore, ClubStore, PlayerStore, Allowances, Clock);
+
+        public Task<HighlightQuotaDto> Quota(User user) =>
+            new GetMyHighlightQuotaHandler(user, SquadStore, ClubStore, Gate, Allowances).Handle(new(), default);
+
+        public HighlightCoverRelease Release() => new(Highlights, ClubStore, SquadStore, AlertStore, Catalog);
+
+        public GetClubHighlightsHandler ClubView() => new(ClubUser, ClubStore, SquadStore, TeamStore, PlayerStore, Highlights, Cards(ClubUser), Catalog);
+
+        public void GiveOwnLicense(Player player) =>
+            OwnLicenses.Add(AccountLicense.StartForPlayer(player.Id, DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime), 30, Clock.GetUtcNow()));
 
         public DeleteHighlightHandler Delete(User user) => new(user, Highlights, Clips, Storage, Unit);
 
-        public IssueHighlightTicketHandler IssueTicket(User user) => new(user, Highlights, Clips, Tickets);
+        public IssueHighlightTicketHandler IssueTicket(User user) => new(user, Highlights, Clips, ClubStore, Tickets);
 
         public OpenHighlightStreamHandler OpenStream() => new(Tickets, Highlights, Clips, Storage);
 
@@ -384,9 +536,18 @@ public class HighlightsTests
             clip.Rendered(key, sizeBytes, 720, Clock.GetUtcNow());
         }
 
-        private HighlightCards Cards(User user) => new(Clips, MatchStore, TeamStore, SquadStore, user, Clock);
+        private HighlightCards Cards(User user) => new(Clips, MatchStore, TeamStore, SquadStore, ClubStore, user, Clock);
 
-        private HighlightSending Sending => new(Highlights, PlayerStore, AlertStore, TeamStore, MatchStore);
+        private HighlightSending Sending => new(Highlights, PlayerStore, AlertStore, TeamStore, MatchStore, Allowances);
+
+        private HighlightAllowances Allowances => new(Highlights, LicenseStore, Catalog, Clock);
+
+        private ILicenseStore LicenseStore => Stub<ILicenseStore>((method, args) => method switch
+        {
+            nameof(ILicenseStore.GetByPlayersAsync) => Task.FromResult<IReadOnlyList<AccountLicense>>(
+                OwnLicenses.Where(l => ((IReadOnlyCollection<Guid>)args![0]!).Contains(l.PlayerId!.Value)).ToList()),
+            _ => throw new NotSupportedException(method),
+        });
 
         private VideoStorageAlerts StorageAlerts => new(AlertStore, Space, ClubStore,
             Stub<ILicenseStore>((method, _) => throw new NotSupportedException(method)), Clock);
@@ -410,14 +571,22 @@ public class HighlightsTests
         {
             nameof(ISquadStore.GetByIdAsync) => Task.FromResult((Guid)args![0]! == Squad.Id ? Squad : null),
             nameof(ISquadStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Squad>>(((IEnumerable<Guid>)args![0]!).Contains(Squad.Id) ? [Squad] : []),
+            nameof(ISquadStore.GetByPlayerAsync) => Task.FromResult(AllSquads.FirstOrDefault(s => s.IsMember((Guid)args![0]!))),
+            nameof(ISquadStore.GetAllByPlayerAsync) => Task.FromResult<IReadOnlyList<Squad>>(
+                AllSquads.Where(s => s.Players.Any(p => p.PlayerId == (Guid)args![0]!)).ToList()),
+            nameof(ISquadStore.GetByTeamIdsAsync) => Task.FromResult<IReadOnlyList<Squad>>(
+                AllSquads.Where(s => ((IEnumerable<Guid>)args![0]!).Contains(s.TeamId)).ToList()),
             _ => throw new NotSupportedException(method),
         });
+
+        private IEnumerable<Squad> AllSquads => OtherSquads.Prepend(Squad);
 
         private IClubStore ClubStore => Stub<IClubStore>((method, args) => method switch
         {
             nameof(IClubStore.GetByTeamAsync) => Task.FromResult((Guid)args![0]! == Team.Id ? Club : null),
             nameof(IClubStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Club>>([Club]),
             nameof(IClubStore.GetByIdAsync) => Task.FromResult((Guid)args![0]! == Club.Id ? Club : null),
+            nameof(IClubStore.GetByUserIdAsync) => Task.FromResult((Guid)args![0]! == Club.UserId ? Club : null),
             _ => throw new NotSupportedException(method),
         });
 
@@ -454,12 +623,15 @@ public class HighlightsTests
             _ => throw new NotSupportedException(method),
         });
 
-        private ILicenseGate Gate => Stub<ILicenseGate>((method, _) => method == nameof(ILicenseGate.EnsureForClubAsync)
-            ? Task.FromResult(License)
-            : throw new NotSupportedException(method));
+        private ILicenseGate Gate => Stub<ILicenseGate>((method, _) => method switch
+        {
+            nameof(ILicenseGate.EnsureForClubAsync) => Task.FromResult(License),
+            nameof(ILicenseGate.StatusForTeamAsync) => Task.FromResult(License.StatusOn(SquadAccess.Today(Clock))),
+            _ => throw new NotSupportedException(method),
+        });
 
         private ILicensingCatalog Catalog => Stub<ILicensingCatalog>((method, _) => method == nameof(ILicensingCatalog.GetAsync)
-            ? Task.FromResult(LicensingSettings.CreateDefault(Clock.GetUtcNow()))
+            ? Task.FromResult(Settings)
             : throw new NotSupportedException(method));
 
         // Un almacén de mentira: el archivo de trabajo es un archivo temporal y lo publicado sale con un enlace firmado.
@@ -538,6 +710,7 @@ public class HighlightsTests
     public sealed class MemoryClips : IHighlightClipStore
     {
         public List<HighlightClip> Items { get; } = [];
+        public MemoryHighlights Holders { get; set; } = null!;
         public Dictionary<Guid, HighlightPoster> Posters { get; } = [];
 
         public Task<HighlightClip?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(Items.FirstOrDefault(c => c.Id == id));
@@ -558,13 +731,16 @@ public class HighlightsTests
             Task.FromResult<IReadOnlyList<HighlightClip>>(Items.Where(c => c.CreatedAt < olderThan && c.Status != HighlightClipStatus.Rendering).Take(take).ToList());
 
         public Task<IReadOnlyDictionary<Guid, long>> SizeByTeamAsync(IReadOnlyCollection<Guid>? teamIds, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyDictionary<Guid, long>>(Items
-                .Where(c => c.IsReady && (teamIds is null || teamIds.Contains(c.TeamId)))
+            Task.FromResult<IReadOnlyDictionary<Guid, long>>(Counted
+                .Where(c => teamIds is null || teamIds.Contains(c.TeamId))
                 .GroupBy(c => c.TeamId)
                 .ToDictionary(g => g.Key, g => g.Sum(c => c.SizeBytes)));
 
         public Task<int> CountByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Items.Count(c => c.IsReady && teamIds.Contains(c.TeamId)));
+            Task.FromResult(Counted.Count(c => teamIds.Contains(c.TeamId)));
+
+        private IEnumerable<HighlightClip> Counted =>
+            Items.Where(c => c.IsReady && Holders.Items.Any(h => h.ClipId == c.Id && h.CoveredByClubId is not null));
 
         public Task<IReadOnlyList<string>> GetStorageKeysAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<string>>(Items.Where(c => c.StorageKey is not null).Select(c => c.StorageKey!).ToList());
@@ -582,6 +758,7 @@ public class HighlightsTests
     public sealed class MemoryHighlights : IHighlightStore
     {
         public List<Highlight> Items { get; } = [];
+        public MemoryClips Clips { get; set; } = null!;
 
         public Task<Highlight?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(Items.FirstOrDefault(h => h.Id == id));
 
@@ -591,8 +768,18 @@ public class HighlightsTests
         public Task<IReadOnlyList<Highlight>> GetByClipAsync(Guid clipId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Highlight>>(Items.Where(h => h.ClipId == clipId).ToList());
 
-        public Task<int> CountByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Items.Count(h => h.OwnerUserId == ownerUserId));
+        public Task<IReadOnlyDictionary<Guid, HighlightCount>> CountAsync(
+            IReadOnlyCollection<Guid> ownerUserIds, Guid? clubId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, HighlightCount>>(ownerUserIds.Distinct().ToDictionary(id => id, id => new HighlightCount(
+                Items.Count(h => h.OwnerUserId == id), Items.Count(h => h.OwnerUserId == id && clubId is not null && h.CoveredByClubId == clubId))));
+
+        public Task<IReadOnlyList<Highlight>> GetCoveredByClubAsync(Guid ownerPlayerId, Guid clubId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Highlight>>(Items.Where(h => h.OwnerPlayerId == ownerPlayerId && h.CoveredByClubId == clubId).ToList());
+
+        public Task<IReadOnlyList<Highlight>> GetOfPlayersByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Highlight>>(Items
+                .Where(h => h.OwnerPlayerId is not null && Clips.Items.Any(c => c.Id == h.ClipId && teamIds.Contains(c.TeamId)))
+                .ToList());
 
         public Task<bool> AnyForClipAsync(Guid clipId, CancellationToken cancellationToken = default) => Task.FromResult(Items.Any(h => h.ClipId == clipId));
 

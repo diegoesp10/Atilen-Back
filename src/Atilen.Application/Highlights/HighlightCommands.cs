@@ -56,7 +56,7 @@ internal sealed class CreateHighlightHandler(
     ClubVideoSpace space,
     VideoStorageAlerts storageAlerts,
     IHighlightRenderSignal rendering,
-    IOptions<HighlightOptions> options,
+    HighlightAllowances allowances,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<CreateHighlightCommand, HighlightDto>
 {
@@ -77,30 +77,39 @@ internal sealed class CreateHighlightHandler(
             throw new ForbiddenException(ErrorCode.HighlightNotAllowed);
 
         var protagonists = HighlightProtagonists.For(squad, currentUser, command.PlayerIds);
-        var settings = options.Value;
-        await HighlightOwners.EnsureRoomAsync(highlights, owner.UserId, settings.MaxPerAccount, cancellationToken);
+        var club = await clubs.GetByTeamAsync(squad.TeamId, cancellationToken)
+            ?? throw new ConflictException(ErrorCode.VideoClubRequired);
+        var allowance = await allowances.ForAsync(owner, club, cancellationToken);
+        allowance.EnsureCanSave();
 
         var (start, end) = HighlightClip.Range(command.StartSeconds, command.EndSeconds, video.DurationSeconds);
         var now = clock.GetUtcNow();
         var clip = await clips.FindAsync(video.Id, start, end, cancellationToken);
-        if (clip is not null && (await highlights.GetByClipAsync(clip.Id, cancellationToken)).Any(h => h.IsOwnedBy(owner.UserId)))
+        var holders = clip is null ? [] : await highlights.GetByClipAsync(clip.Id, cancellationToken);
+        if (holders.Any(h => h.IsOwnedBy(owner.UserId)))
             throw new ConflictException(ErrorCode.HighlightAlreadySaved);
+
+        // Un recorte ocupa espacio del club desde que lo tiene alguien a quien se lo cubre el club: si para el club es nuevo,
+        // tiene que caber (lo que ocupará, por lo que ocupa el vídeo por segundo). Los que cubre la licencia del jugador, no.
+        var cover = allowance.NextCover;
+        if (cover is not null && holders.All(h => h.CoveredByClubId is null))
+        {
+            var size = clip is { IsReady: true } ? clip.SizeBytes : Estimate(video, end - start);
+            var room = await ClubVideoSpaceGuard.EnsureRoomAsync(club, size, gate, space, storageAlerts, unitOfWork, cancellationToken);
+            await storageAlerts.SyncAsync(room.Club, room.SpaceAfter, cancellationToken);
+        }
 
         if (clip is null)
         {
-            // Un tramo nuevo ocupa espacio del club del vídeo: tiene que caber (lo que ocupará, calculado por lo que ocupa el
-            // vídeo por segundo).
-            var room = await ClubVideoSpaceGuard.EnsureRoomAsync(squad, Estimate(video, end - start), clubs, gate, space, storageAlerts, unitOfWork, cancellationToken);
             clip = HighlightClip.Cut(video, start, end, now);
             clips.Add(clip);
-            await storageAlerts.SyncAsync(room.Club, room.SpaceAfter, cancellationToken);
         }
         else
         {
             clip.Retry();
         }
 
-        var highlight = Highlight.Save(clip.Id, owner, command.Title, command.Kind, command.Origin, protagonists, now);
+        var highlight = Highlight.Save(clip.Id, owner, command.Title, command.Kind, command.Origin, protagonists, cover, now);
         highlights.Add(highlight);
 
         if (command.SendToPlayers && staff && protagonists.Count > 0)
@@ -108,11 +117,11 @@ internal sealed class CreateHighlightHandler(
             var coach = await Resolvers.CurrentCoachAsync(currentUser, coaches, cancellationToken);
             try
             {
-                await sending.SendAsync(highlight, clip, squad, protagonists, coach.DisplayName, settings.MaxPerAccount, now, cancellationToken);
+                await sending.SendAsync(highlight, clip, squad, club, protagonists, coach.DisplayName, now, cancellationToken);
             }
             catch (ConflictException)
             {
-                // Ninguno tiene cuenta todavía: la jugada se guarda igual en la biblioteca del técnico.
+                // No le llega a ninguno (sin cuenta o sin sitio): la jugada se guarda igual en la biblioteca del técnico.
             }
         }
 
@@ -232,9 +241,9 @@ internal sealed class SendHighlightHandler(
     IHighlightStore highlights,
     IHighlightClipStore clips,
     ISquadStore squads,
+    IClubStore clubs,
     ICoachStore coaches,
     HighlightSending sending,
-    IOptions<HighlightOptions> options,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<SendHighlightCommand, HighlightSendResultDto>
 {
@@ -246,10 +255,14 @@ internal sealed class SendHighlightHandler(
         var squad = await squads.GetByIdAsync(clip.SquadId, cancellationToken);
         if (highlight.OwnerCoachId is null || squad is null || !SquadAccess.IsStaff(squad, currentUser, clock))
             throw new ForbiddenException(ErrorCode.HighlightSendNotAllowed);
+        if (clip.Status == HighlightClipStatus.Failed)
+            throw new ConflictException(ErrorCode.HighlightNotSendable);
 
+        var club = await clubs.GetByTeamAsync(squad.TeamId, cancellationToken)
+            ?? throw new ForbiddenException(ErrorCode.HighlightSendNotAllowed);
         var coach = await Resolvers.CurrentCoachAsync(currentUser, coaches, cancellationToken);
-        var result = await sending.SendAsync(highlight, clip, squad, command.SquadPlayerIds.ToHashSet(), coach.DisplayName,
-            options.Value.MaxPerAccount, clock.GetUtcNow(), cancellationToken);
+        var result = await sending.SendAsync(highlight, clip, squad, club, command.SquadPlayerIds.ToHashSet(), coach.DisplayName,
+            clock.GetUtcNow(), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return result;
     }

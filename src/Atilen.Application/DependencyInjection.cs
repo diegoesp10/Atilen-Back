@@ -62,6 +62,8 @@ public static class DependencyInjection
         services.AddScoped<Highlights.HighlightRenderer>();
         services.AddScoped<Highlights.HighlightCards>();
         services.AddScoped<Highlights.HighlightSending>();
+        services.AddScoped<Highlights.HighlightAllowances>();
+        services.AddScoped<Highlights.HighlightCoverRelease>();
         services.AddScoped<Videos.Analysis.VideoAnalysisQueue>();
         services.AddScoped<Videos.Analysis.VideoAnalysisProcessor>();
         services.AddScoped<Videos.Analysis.VideoAnalysisReader>();

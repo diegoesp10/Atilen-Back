@@ -11,7 +11,20 @@ internal static class HighlightEndpoints
     {
         MapFromVideo(app);
         MapLibrary(app);
+        MapClub(app);
         return app;
+    }
+
+    // Las de los jugadores del club, para la cuenta del club: las ve aunque la licencia haya caducado, como su espacio.
+    private static void MapClub(IEndpointRouteBuilder app)
+    {
+        app.MapGet("/media/clubs/me/highlights", (IHighlightsRepository highlights, CancellationToken ct) => highlights.GetClubAsync(ct))
+            .WithTags("Jugadas destacadas")
+            .RequireAuthorization()
+            .WithName("GetClubHighlights")
+            .WithSummary("Jugadas destacadas de los jugadores del club")
+            .WithDescription("Solo la cuenta del club. Las jugadas que la licencia del club cubre a cada jugador a la vez (LicensingSettings.HighlightsPerPlayer) y, por equipo, cada jugador con cuenta en la app: cuántas le cubre ahora el club y sus jugadas de vídeos del club (también las que cubre su licencia). Aparte, quienes ya no están en el club y siguen teniendo jugadas de sus vídeos: pasaron a su cuenta al irse y ya no le cuentan. Las ve con POST /media/highlights/{id}/ticket y GET …/poster, como su dueño. Las del cuerpo técnico no salen aquí.")
+            .ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
     // Guardar una jugada de un vídeo pasa por la puerta de licencias del equipo que lo subió, como verlo.
@@ -22,14 +35,14 @@ internal static class HighlightEndpoints
         group.MapGet("/highlight-editor", (Guid videoId, IHighlightsRepository highlights, CancellationToken ct) => highlights.GetEditorAsync(videoId, ct))
             .WithName("GetHighlightEditor")
             .WithSummary("Lo que necesita el editor de jugadas de un vídeo")
-            .WithDescription("Si la cuenta puede guardar jugadas de este vídeo (el cuerpo técnico vigente y los jugadores en activo de la plantilla que lo subió; nunca el club ni quien lo ve con un pase), la duración mínima y máxima de una jugada, cuántas tiene guardadas y el máximo por cuenta (Highlights:MaxPerAccount), y los protagonistas posibles: los jugadores en activo de la plantilla para el cuerpo técnico; para el jugador, solo él.")
+            .WithDescription("Si la cuenta puede guardar jugadas de este vídeo (el cuerpo técnico vigente y los jugadores en activo de la plantilla que lo subió; nunca el club ni quien lo ve con un pase), la duración mínima y máxima de una jugada, su cupo (quota: cuántas tiene, las que le cubre el club del vídeo, si tiene su licencia y si puede guardar otra) y los protagonistas posibles: los jugadores en activo de la plantilla para el cuerpo técnico; para el jugador, solo él.")
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPost("/highlights", (Guid videoId, CreateHighlightRequest request, IHighlightsRepository highlights, CancellationToken ct) => highlights.CreateAsync(videoId, request, ct))
             .WithName("CreateHighlight")
             .WithSummary("Guardar una jugada del vídeo en la biblioteca propia")
-            .WithDescription("Cuerpo técnico vigente o jugador en activo de la plantilla del vídeo. Un tramo de 3 a 60 s (segundos del archivo, a la décima, como los momentos del Ojeador), título, tipo y protagonistas (el jugador es siempre el protagonista de las suyas). Queda en cola para recortarse (status Pending → Rendering → Ready, en segundos): el recorte es un MP4 propio que cuenta en el espacio de vídeo del club (409 video.club_storage_full si no cabe) y sigue aunque se borre el vídeo. El mismo tramo guardado por varias cuentas es un solo recorte. Con sendToPlayers, el cuerpo técnico se la manda también a los protagonistas que tienen cuenta (aviso HighlightReceived). 409 highlight.already_saved si ya tiene ese tramo; 409 highlight.limit_reached con la biblioteca llena.")
+            .WithDescription("Cuerpo técnico vigente o jugador en activo de la plantilla del vídeo. Un tramo de 3 a 60 s (segundos del archivo, a la décima, como los momentos del Ojeador), título, tipo y protagonistas (el jugador es siempre el protagonista de las suyas). Queda en cola para recortarse (status Pending → Rendering → Ready, en segundos): el recorte es un MP4 propio y sigue aunque se borre el vídeo; el mismo tramo guardado por varias cuentas es un solo recorte. La jugada la cubre el club del vídeo (al cuerpo técnico, siempre; al jugador, mientras no tenga todas las que le cubre a la vez, LicensingSettings.HighlightsPerPlayer) y entonces su recorte cuenta en el espacio de vídeo del club (409 video.club_storage_full si no cabe); si no, la cubre la licencia individual del jugador y no cuenta en el club. Con sendToPlayers, el cuerpo técnico se la manda también a los protagonistas que tienen cuenta y sitio (aviso HighlightReceived). 409 highlight.already_saved si ya tiene ese tramo; 409 highlight.club_quota_full si el jugador ya tiene todas las que le cubre el club y no tiene licencia propia; 409 highlight.limit_reached en el máximo por cuenta.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -45,7 +58,14 @@ internal static class HighlightEndpoints
             .RequireAuthorization()
             .WithName("ListMyHighlights")
             .WithSummary("Mis jugadas")
-            .WithDescription("La biblioteca de jugadas de la cuenta (técnico o jugador), de la más nueva a la más antigua: título, tipo, origen (y quién la mandó), partido, tramo, estado del recorte y protagonistas. Se conservan aunque la cuenta deje el club o la plantilla y aunque se borre el vídeo del partido. Solo las ve su dueña.")
+            .WithDescription("La biblioteca de jugadas de la cuenta (técnico o jugador), de la más nueva a la más antigua: título, tipo, origen (y quién la mandó), partido, tramo, estado del recorte, protagonistas y qué club la cubre (coveredBy). Se conservan aunque la cuenta deje el club o la plantilla y aunque se borre el vídeo del partido. Las ve su dueña y, las de un jugador, el club del vídeo.")
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        group.MapGet("/quota", (IHighlightsRepository highlights, CancellationToken ct) => highlights.GetMyQuotaAsync(ct))
+            .RequireAuthorization()
+            .WithName("GetMyHighlightQuota")
+            .WithSummary("Cuántas jugadas puede tener la cuenta")
+            .WithDescription("Cuántas tiene y el máximo por cuenta; al jugador, además, cuántas le cubre a la vez el club de su plantilla (si tiene licencia vigente), cuántas de las suyas cubre ahora y si tiene su licencia individual, con la que puede tener más.")
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         group.MapPut("/{highlightId:guid}", (Guid highlightId, UpdateHighlightRequest request, IHighlightsRepository highlights, CancellationToken ct) => highlights.UpdateAsync(highlightId, request, ct))
@@ -68,7 +88,7 @@ internal static class HighlightEndpoints
             .RequireAuthorization()
             .WithName("GetHighlightRecipients")
             .WithSummary("A quién se puede mandar una jugada")
-            .WithDescription("Solo en las del cuerpo técnico vigente de la plantilla del vídeo: sus jugadores en activo, primero los protagonistas, con si tienen cuenta y si ya la tienen.")
+            .WithDescription("Solo en las del cuerpo técnico vigente de la plantilla del vídeo: sus jugadores en activo, primero los protagonistas, con si tienen cuenta, si ya la tienen y si les queda sitio (hasRoom: el club les cubre alguna más o tienen su licencia).")
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -76,7 +96,7 @@ internal static class HighlightEndpoints
             .RequireAuthorization()
             .WithName("SendHighlight")
             .WithSummary("Mandar una jugada a jugadores de la plantilla")
-            .WithDescription("Solo el cuerpo técnico vigente. A cada jugador elegido con cuenta le llega su copia en «Mis jugadas» (el mismo recorte, sin ocupar más) y el aviso HighlightReceived; se salta a quien ya la tiene o tiene la biblioteca llena. 409 highlight.no_recipients si no le llega a nadie.")
+            .WithDescription("Solo el cuerpo técnico vigente. A cada jugador elegido con cuenta le llega su copia en «Mis jugadas» (el mismo recorte, sin ocupar más) y el aviso HighlightReceived; la cubre su club mientras le queden plazas y, si no, su licencia. Se salta a quien ya la tiene o no tiene sitio. 409 highlight.not_sendable si el recorte no se pudo preparar; 409 highlight.no_recipients si no le llega a nadie.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -86,7 +106,7 @@ internal static class HighlightEndpoints
             .RequireAuthorization()
             .WithName("IssueHighlightTicket")
             .WithSummary("Ticket de reproducción de una jugada")
-            .WithDescription("Solo la cuenta dueña y con el recorte listo (409 highlight.not_ready mientras se prepara). Para GET /media/highlights/{highlightId}/stream?ticket=..., como el de los vídeos.")
+            .WithDescription("La cuenta dueña o, en las de un jugador, la cuenta del club del vídeo; con el recorte listo (409 highlight.not_ready mientras se prepara). Para GET /media/highlights/{highlightId}/stream?ticket=..., como el de los vídeos.")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
@@ -113,7 +133,7 @@ internal static class HighlightEndpoints
             .RequireAuthorization()
             .WithName("GetHighlightPoster")
             .WithSummary("Portada de una jugada")
-            .WithDescription("JPEG de 360 px de alto del fotograma central del recorte; solo la cuenta dueña y cuando el recorte está listo (hasPoster).")
+            .WithDescription("JPEG de 360 px de alto del fotograma central del recorte, cuando está listo (hasPoster); la cuenta dueña o, en las de un jugador, la del club del vídeo.")
             .Produces(StatusCodes.Status200OK, contentType: "image/jpeg")
             .ProducesProblem(StatusCodes.Status404NotFound);
     }

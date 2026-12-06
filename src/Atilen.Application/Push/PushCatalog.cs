@@ -72,10 +72,12 @@ public static class PushKinds
 
     private static readonly Entry HighlightReceived = new(AlertKind.HighlightReceived, "Jugadas recibidas",
         "Cuando tu cuerpo técnico te manda una jugada del vídeo de un partido.");
+    private static readonly Entry HighlightCoverEnded = new(AlertKind.HighlightCoverEnded, "Jugadas al dejar el club",
+        "Cuando dejas la plantilla y las jugadas que te cubría el club pasan a tu cuenta.");
 
     public static IReadOnlyList<Entry> For(AccountType? type) => type switch
     {
-        AccountType.Player => [MatchCallUp, MatchNotCalledUp, TrainingCall, LeagueSuspension, HighlightReceived, PassReceived, PassRequestAnswered, LicenseExpiring],
+        AccountType.Player => [MatchCallUp, MatchNotCalledUp, TrainingCall, LeagueSuspension, HighlightReceived, HighlightCoverEnded, PassReceived, PassRequestAnswered, LicenseExpiring],
         AccountType.Coach => [TrainingAbsence, CallUpDue, CallUpShort, MatchReschedule, InjuryProposal, LeagueSuspension, PassReceived, PassRequestAnswered, LicenseExpiring],
         AccountType.Club => [PassRequest, TrainingAbsence, CallUpDue, CallUpShort, MatchReschedule, InjuryProposal, LeagueSuspension, PassReceived, PassRequestAnswered, LicenseExpiring, VideoStorageLow],
         _ => [],

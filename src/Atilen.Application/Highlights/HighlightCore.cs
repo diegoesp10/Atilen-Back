@@ -2,6 +2,7 @@ using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
 using Atilen.Domain.Alerts;
+using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Highlights;
@@ -39,10 +40,19 @@ internal static class HighlightOwners
         return highlight;
     }
 
-    public static async Task EnsureRoomAsync(IHighlightStore highlights, Guid ownerUserId, int max, CancellationToken cancellationToken)
+    // Para verla: su dueña o, en las de un jugador, el club del equipo del vídeo (sale de su propio vídeo). A cualquier otro,
+    // como si no existiera.
+    public static async Task<Highlight> ViewableAsync(
+        IHighlightStore highlights, IHighlightClipStore clips, IClubStore clubs, Guid id, ICurrentUser user, CancellationToken cancellationToken)
     {
-        if (await highlights.CountByOwnerAsync(ownerUserId, cancellationToken) >= max)
-            throw new ConflictException(ErrorCode.HighlightLimitReached, max);
+        if (user.ClubId is null) return await OwnedAsync(highlights, id, user, cancellationToken);
+
+        var club = await Resolvers.CurrentClubAsync(user, clubs, cancellationToken);
+        var highlight = await highlights.GetByIdAsync(id, cancellationToken);
+        var clip = highlight?.OwnerPlayerId is null ? null : await clips.GetByIdAsync(highlight.ClipId, cancellationToken);
+        if (clip is null || club.Teams.All(t => t.TeamId != clip.TeamId))
+            throw new NotFoundException(ErrorCode.HighlightNotFound, id);
+        return highlight!;
     }
 }
 
@@ -90,11 +100,13 @@ internal static class HighlightClipRelease
 }
 
 // Mandar una jugada a jugadores de la plantilla: a cada uno con cuenta le llega su propia copia (el mismo recorte) en «Mis
-// jugadas», con un aviso. Se salta a quien ya la tiene o tiene la biblioteca llena.
-internal sealed class HighlightSending(IHighlightStore highlights, IPlayerStore players, IAlertStore alerts, ITeamStore teams, IMatchStore matches)
+// jugadas», con un aviso; la cubre su club mientras le queden plazas y, si no, su licencia. Se salta a quien ya la tiene o
+// no tiene sitio.
+internal sealed class HighlightSending(
+    IHighlightStore highlights, IPlayerStore players, IAlertStore alerts, ITeamStore teams, IMatchStore matches, HighlightAllowances allowances)
 {
     public async Task<HighlightSendResultDto> SendAsync(
-        Highlight source, HighlightClip clip, Squad squad, IReadOnlyCollection<Guid> squadPlayerIds, string sender, int maxPerAccount,
+        Highlight source, HighlightClip clip, Squad squad, Club club, IReadOnlyCollection<Guid> squadPlayerIds, string sender,
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         var chosen = squad.ActivePlayers.Where(p => squadPlayerIds.Contains(p.Id)).ToList();
@@ -104,6 +116,7 @@ internal sealed class HighlightSending(IHighlightStore highlights, IPlayerStore 
         var accounts = (await players.GetByIdsAsync(chosen.Select(p => p.PlayerId).OfType<Guid>().Distinct().ToList(), cancellationToken))
             .ToDictionary(p => p.Id);
         var holders = (await highlights.GetByClipAsync(clip.Id, cancellationToken)).Select(h => h.OwnerUserId).ToHashSet();
+        var room = await allowances.ForAsync(accounts.Values.Select(a => HighlightOwner.Player(a.UserId, a.Id)).ToList(), club, cancellationToken);
         var fixture = await FixtureAsync(clip.MatchId, cancellationToken);
         var protagonists = source.Players.Select(p => p.SquadPlayerId).ToList();
 
@@ -112,14 +125,14 @@ internal sealed class HighlightSending(IHighlightStore highlights, IPlayerStore 
         foreach (var entry in chosen.OrderBy(p => p.FullName, StringComparer.CurrentCulture))
         {
             if (entry.PlayerId is not { } playerId || !accounts.TryGetValue(playerId, out var account) || holders.Contains(account.UserId)
-                || await highlights.CountByOwnerAsync(account.UserId, cancellationToken) >= maxPerAccount)
+                || !room[account.UserId].CanSave)
             {
                 skipped.Add(entry.FullName);
                 continue;
             }
 
             var copy = Highlight.Save(clip.Id, HighlightOwner.Player(account.UserId, account.Id), source.Title, source.Kind,
-                HighlightOrigin.Sent, protagonists, now, sender);
+                HighlightOrigin.Sent, protagonists, room[account.UserId].NextCover, now, sender);
             highlights.Add(copy);
             holders.Add(account.UserId);
             alerts.Add(Alert.ForPlayer(account.Id, AlertKind.HighlightReceived, $"highlight:{copy.Id}", "Te han mandado una jugada",

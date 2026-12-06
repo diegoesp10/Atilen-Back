@@ -46,6 +46,8 @@ public interface IHighlightsRepository
     Task<HighlightEditorDto> GetEditorAsync(Guid videoId, CancellationToken cancellationToken = default);
     Task<HighlightDto> CreateAsync(Guid videoId, CreateHighlightRequest request, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<HighlightDto>> ListMineAsync(CancellationToken cancellationToken = default);
+    Task<HighlightQuotaDto> GetMyQuotaAsync(CancellationToken cancellationToken = default);
+    Task<ClubHighlightsDto> GetClubAsync(CancellationToken cancellationToken = default);
     Task<HighlightDto> UpdateAsync(Guid highlightId, UpdateHighlightRequest request, CancellationToken cancellationToken = default);
     Task<bool> DeleteAsync(Guid highlightId, CancellationToken cancellationToken = default);
     Task<HighlightRecipientsDto> GetRecipientsAsync(Guid highlightId, CancellationToken cancellationToken = default);
@@ -59,6 +61,8 @@ internal sealed class HighlightsRepository(
     IQueryHandler<GetHighlightEditorQuery, HighlightEditorDto> editor,
     ICommandHandler<CreateHighlightCommand, HighlightDto> create,
     IQueryHandler<ListMyHighlightsQuery, IReadOnlyList<HighlightDto>> listMine,
+    IQueryHandler<GetMyHighlightQuotaQuery, HighlightQuotaDto> quota,
+    IQueryHandler<GetClubHighlightsQuery, ClubHighlightsDto> club,
     ICommandHandler<UpdateHighlightCommand, HighlightDto> update,
     ICommandHandler<DeleteHighlightCommand, bool> delete,
     IQueryHandler<GetHighlightRecipientsQuery, HighlightRecipientsDto> recipients,
@@ -75,6 +79,12 @@ internal sealed class HighlightsRepository(
 
     public Task<IReadOnlyList<HighlightDto>> ListMineAsync(CancellationToken cancellationToken = default) =>
         listMine.Handle(new ListMyHighlightsQuery(), cancellationToken);
+
+    public Task<HighlightQuotaDto> GetMyQuotaAsync(CancellationToken cancellationToken = default) =>
+        quota.Handle(new GetMyHighlightQuotaQuery(), cancellationToken);
+
+    public Task<ClubHighlightsDto> GetClubAsync(CancellationToken cancellationToken = default) =>
+        club.Handle(new GetClubHighlightsQuery(), cancellationToken);
 
     public Task<HighlightDto> UpdateAsync(Guid highlightId, UpdateHighlightRequest request, CancellationToken cancellationToken = default) =>
         update.Handle(request.ToCommand(highlightId), cancellationToken);

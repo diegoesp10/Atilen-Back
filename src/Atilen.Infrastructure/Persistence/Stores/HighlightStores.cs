@@ -34,9 +34,14 @@ internal sealed class HighlightClipStore(AppDbContext db) : IHighlightClipStore
             .Take(take)
             .ToListAsync(cancellationToken);
 
+    // Solo los que cubre algún club: los tiene alguien de su cuerpo técnico o un jugador dentro de las que le cubre.
+    private IQueryable<HighlightClip> Counted() =>
+        db.HighlightClips.AsNoTracking()
+            .Where(c => c.Status == HighlightClipStatus.Ready && db.Highlights.Any(h => h.ClipId == c.Id && h.CoveredByClubId != null));
+
     public async Task<IReadOnlyDictionary<Guid, long>> SizeByTeamAsync(IReadOnlyCollection<Guid>? teamIds, CancellationToken cancellationToken = default)
     {
-        var query = db.HighlightClips.AsNoTracking().Where(c => c.Status == HighlightClipStatus.Ready);
+        var query = Counted();
         if (teamIds is not null)
         {
             var list = teamIds.Distinct().ToList();
@@ -53,7 +58,7 @@ internal sealed class HighlightClipStore(AppDbContext db) : IHighlightClipStore
     {
         var list = teamIds.Distinct().ToList();
         if (list.Count == 0) return 0;
-        return await db.HighlightClips.CountAsync(c => c.Status == HighlightClipStatus.Ready && list.Contains(c.TeamId), cancellationToken);
+        return await Counted().CountAsync(c => list.Contains(c.TeamId), cancellationToken);
     }
 
     public async Task<IReadOnlyList<string>> GetStorageKeysAsync(CancellationToken cancellationToken = default) =>
@@ -80,8 +85,31 @@ internal sealed class HighlightStore(AppDbContext db) : IHighlightStore
     public async Task<IReadOnlyList<Highlight>> GetByClipAsync(Guid clipId, CancellationToken cancellationToken = default) =>
         await db.Highlights.Where(h => h.ClipId == clipId).ToListAsync(cancellationToken);
 
-    public Task<int> CountByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default) =>
-        db.Highlights.CountAsync(h => h.OwnerUserId == ownerUserId, cancellationToken);
+    public async Task<IReadOnlyDictionary<Guid, HighlightCount>> CountAsync(
+        IReadOnlyCollection<Guid> ownerUserIds, Guid? clubId, CancellationToken cancellationToken = default)
+    {
+        var ids = ownerUserIds.Distinct().ToList();
+        if (ids.Count == 0) return new Dictionary<Guid, HighlightCount>();
+
+        var rows = await db.Highlights.AsNoTracking()
+            .Where(h => ids.Contains(h.OwnerUserId))
+            .GroupBy(h => h.OwnerUserId)
+            .Select(g => new { UserId = g.Key, Total = g.Count(), Covered = g.Count(h => clubId != null && h.CoveredByClubId == clubId) })
+            .ToDictionaryAsync(x => x.UserId, x => new HighlightCount(x.Total, x.Covered), cancellationToken);
+        return ids.ToDictionary(id => id, id => rows.GetValueOrDefault(id));
+    }
+
+    public async Task<IReadOnlyList<Highlight>> GetCoveredByClubAsync(Guid ownerPlayerId, Guid clubId, CancellationToken cancellationToken = default) =>
+        await db.Highlights.Where(h => h.OwnerPlayerId == ownerPlayerId && h.CoveredByClubId == clubId).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Highlight>> GetOfPlayersByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default)
+    {
+        var list = teamIds.Distinct().ToList();
+        if (list.Count == 0) return [];
+        return await db.Highlights.AsNoTracking()
+            .Where(h => h.OwnerPlayerId != null && db.HighlightClips.Any(c => c.Id == h.ClipId && list.Contains(c.TeamId)))
+            .ToListAsync(cancellationToken);
+    }
 
     public Task<bool> AnyForClipAsync(Guid clipId, CancellationToken cancellationToken = default) =>
         db.Highlights.AnyAsync(h => h.ClipId == clipId, cancellationToken);

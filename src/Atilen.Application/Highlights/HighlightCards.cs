@@ -1,5 +1,6 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Common;
+using Atilen.Domain.Clubs;
 using Atilen.Domain.Highlights;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Squads;
@@ -13,6 +14,7 @@ internal sealed class HighlightCards(
     IMatchStore matches,
     ITeamStore teams,
     ISquadStore squads,
+    IClubStore clubs,
     ICurrentUser currentUser,
     TimeProvider clock)
 {
@@ -30,6 +32,10 @@ internal sealed class HighlightCards(
             .Distinct();
         var teamNames = (await teams.GetByIdsAsync(teamIds, cancellationToken)).ToDictionary(t => t.Id, t => t.Name);
         var squadMap = (await squads.GetByIdsAsync(clipMap.Values.Select(c => c.SquadId).Distinct(), cancellationToken)).ToDictionary(s => s.Id);
+        var coverIds = list.Select(h => h.CoveredByClubId).OfType<Guid>().Distinct().ToList();
+        var clubNames = coverIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : (await clubs.GetByIdsAsync(coverIds, cancellationToken)).ToDictionary(c => c.Id, c => c.Name);
 
         string Team(Guid id) => teamNames.GetValueOrDefault(id) ?? "Equipo";
 
@@ -53,6 +59,7 @@ internal sealed class HighlightCards(
                         .ToList(),
                     isCoach && squad is not null && SquadAccess.IsStaff(squad, currentUser, clock),
                     isCoach && squad is not null,
+                    h.CoveredByClubId is { } club ? clubNames.GetValueOrDefault(club) : null,
                     h.CreatedAt);
             })
             .ToList();

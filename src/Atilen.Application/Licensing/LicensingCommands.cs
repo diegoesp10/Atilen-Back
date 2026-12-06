@@ -107,7 +107,7 @@ public sealed record LicensingCatalogDto(
     int RenewalGraceDays,
     [property: Description("Pasarela de pago en uso; «mock» = pago simulado, sin cobro real.")]
     string Provider,
-    [property: Description("Licencia individual de un jugador sin club: su seguimiento de equipos y jugadores.")]
+    [property: Description("Licencia individual de un jugador: sin club, su seguimiento de equipos y jugadores; con club o sin él, más jugadas destacadas (HighlightsPerAccount).")]
     LicensePriceDto IndividualPlayer,
     [property: Description("Licencia individual de un entrenador sin club: su biblioteca, su planificación, su seguimiento y la previa de los partidos.")]
     LicensePriceDto IndividualCoach,
@@ -118,7 +118,11 @@ public sealed record LicensingCatalogDto(
     [property: Description("GB de cada ampliación del espacio.")]
     int StoragePackGb,
     [property: Description("Ampliaciones de espacio que puede tener un club como mucho.")]
-    int MaxStoragePacks);
+    int MaxStoragePacks,
+    [property: Description("Jugadas destacadas que la licencia de club cubre a cada uno de sus jugadores a la vez.")]
+    int HighlightsPerPlayer,
+    [property: Description("Jugadas destacadas que puede tener el jugador con su licencia individual (y el cuerpo técnico).")]
+    int HighlightsPerAccount);
 
 public sealed record LicensingStatusDto(
     [property: Description("true si la cuenta pertenece a algún equipo con licencia vigente (prueba o pagada).")]
@@ -274,7 +278,7 @@ internal sealed class LicenseDescriber(
         var o = await catalog.GetAsync(cancellationToken);
         return new(Price(o, LicenseItem.Club), Price(o, LicenseItem.StaffSeat), o.Currency, o.TrialDays, o.TrialStaffSeats, o.MaxStaffSeats,
             AccountLicense.RenewalGraceDays, options.Value.Provider, Price(o, LicenseItem.IndividualPlayer), Price(o, LicenseItem.IndividualCoach),
-            Price(o, LicenseItem.StoragePack), o.IncludedStorageGb, o.StoragePackGb, o.MaxStoragePacks);
+            Price(o, LicenseItem.StoragePack), o.IncludedStorageGb, o.StoragePackGb, o.MaxStoragePacks, o.HighlightsPerPlayer, o.HighlightsPerAccount);
     }
 
     private static LicensePriceDto Price(LicensingSettings settings, LicenseItem item) =>
@@ -768,14 +772,16 @@ internal sealed class GetMyLicenseHandler(LicenseAccounts accounts, LicenseDescr
     }
 }
 
-// Contratar la individual: no hace falta (ni se cobra) mientras le cubre la licencia de su club.
+// Contratar la individual. Al entrenador no le hace falta (ni se le cobra) mientras le cubre la licencia de su club; el
+// jugador sí puede, para guardar más jugadas destacadas de las que le cubre su club (decidido por Diego el 06-12-2026).
 internal sealed class BeginMyLicenseCheckoutHandler(LicenseAccounts accounts, LicenseSubscriptions subscriptions)
     : ICommandHandler<BeginMyLicenseCheckoutCommand, LicenseCheckoutDto>
 {
     public async Task<LicenseCheckoutDto> Handle(BeginMyLicenseCheckoutCommand command, CancellationToken cancellationToken)
     {
         var license = await accounts.CurrentIndividualAsync(cancellationToken);
-        if (await accounts.CoveredByClubAsync(cancellationToken)) throw new ConflictException(ErrorCode.LicenseCoveredByClub);
+        if (license.Holder == LicenseHolder.Coach && await accounts.CoveredByClubAsync(cancellationToken))
+            throw new ConflictException(ErrorCode.LicenseCoveredByClub);
         return await subscriptions.BeginCheckoutAsync(license, command.Interval, 0, cancellationToken);
     }
 }

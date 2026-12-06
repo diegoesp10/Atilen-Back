@@ -1,11 +1,11 @@
 using System.ComponentModel;
 using FluentValidation;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
 using Atilen.Application.Videos;
+using Atilen.Domain.Clubs;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Highlights;
 using Atilen.Domain.Squads;
@@ -34,9 +34,8 @@ public sealed record HighlightEditorDto(
     bool CanChoosePlayers,
     decimal MinSeconds,
     decimal MaxSeconds,
-    [property: Description("Jugadas que ya tiene guardadas y cuántas puede tener como mucho.")]
-    int Saved,
-    int MaxPerAccount,
+    [property: Description("Las jugadas que tiene, las que le cubre el club del vídeo y si puede guardar otra.")]
+    HighlightQuotaDto Quota,
     [property: Description("Jugadores en activo de la plantilla del vídeo (al jugador, solo él).")]
     IReadOnlyList<HighlightRecipientDto> Players);
 
@@ -47,8 +46,8 @@ internal sealed class GetHighlightEditorHandler(
     ICurrentUser currentUser,
     IMatchVideoStore videos,
     ISquadStore squads,
-    IHighlightStore highlights,
-    IOptions<HighlightOptions> options,
+    IClubStore clubs,
+    HighlightAllowances allowances,
     TimeProvider clock) : IQueryHandler<GetHighlightEditorQuery, HighlightEditorDto>
 {
     public async Task<HighlightEditorDto> Handle(GetHighlightEditorQuery query, CancellationToken cancellationToken)
@@ -61,10 +60,10 @@ internal sealed class GetHighlightEditorHandler(
         var squad = await squads.GetByIdAsync(video.SquadId, cancellationToken);
         var staff = squad is not null && SquadAccess.IsStaff(squad, currentUser, clock);
         var member = squad is not null && SquadAccess.IsMember(squad, currentUser);
-        var max = options.Value.MaxPerAccount;
-        var saved = await highlights.CountByOwnerAsync(owner.UserId, cancellationToken);
-        if (squad is null || (!staff && !member))
-            return new HighlightEditorDto(false, false, HighlightClip.MinSeconds, HighlightClip.MaxSeconds, saved, max, []);
+        var club = squad is null || (!staff && !member) ? null : await clubs.GetByTeamAsync(squad.TeamId, cancellationToken);
+        var quota = (await allowances.ForAsync(owner, club, cancellationToken)).ToDto();
+        if (squad is null || club is null)
+            return new HighlightEditorDto(false, false, HighlightClip.MinSeconds, HighlightClip.MaxSeconds, quota, []);
 
         var candidates = staff
             ? squad.ActivePlayers
@@ -73,11 +72,12 @@ internal sealed class GetHighlightEditorHandler(
             .OrderBy(p => p.FullName, StringComparer.CurrentCulture)
             .Select(p => new HighlightRecipientDto(p.Id, p.FullName, p.Position, p.IsLinked, false, false))
             .ToList();
-        return new HighlightEditorDto(true, staff, HighlightClip.MinSeconds, HighlightClip.MaxSeconds, saved, max, players);
+        return new HighlightEditorDto(true, staff, HighlightClip.MinSeconds, HighlightClip.MaxSeconds, quota, players);
     }
 }
 
-// A quién se le puede mandar una jugada del técnico: los jugadores en activo de la plantilla del vídeo.
+// A quién se le puede mandar una jugada del técnico: los jugadores en activo de la plantilla del vídeo, con si tienen cuenta,
+// si ya la tienen y si les queda sitio.
 public sealed record GetHighlightRecipientsQuery(Guid HighlightId) : IQuery<HighlightRecipientsDto>;
 
 internal sealed class GetHighlightRecipientsHandler(
@@ -85,7 +85,9 @@ internal sealed class GetHighlightRecipientsHandler(
     IHighlightStore highlights,
     IHighlightClipStore clips,
     ISquadStore squads,
+    IClubStore clubs,
     Atilen.Domain.Players.IPlayerStore players,
+    HighlightAllowances allowances,
     TimeProvider clock) : IQueryHandler<GetHighlightRecipientsQuery, HighlightRecipientsDto>
 {
     public async Task<HighlightRecipientsDto> Handle(GetHighlightRecipientsQuery query, CancellationToken cancellationToken)
@@ -100,6 +102,8 @@ internal sealed class GetHighlightRecipientsHandler(
         var holders = (await highlights.GetByClipAsync(clip.Id, cancellationToken)).Select(h => h.OwnerUserId).ToHashSet();
         var linked = squad.ActivePlayers.Select(p => p.PlayerId).OfType<Guid>().Distinct().ToList();
         var userOf = (await players.GetByIdsAsync(linked, cancellationToken)).ToDictionary(p => p.Id, p => p.UserId);
+        var club = await clubs.GetByTeamAsync(squad.TeamId, cancellationToken);
+        var room = await allowances.ForAsync(userOf.Select(a => HighlightOwner.Player(a.Value, a.Key)).ToList(), club, cancellationToken);
         var protagonists = highlight.Players.Select(p => p.SquadPlayerId).ToHashSet();
 
         var rows = squad.ActivePlayers
@@ -107,7 +111,8 @@ internal sealed class GetHighlightRecipientsHandler(
             {
                 var account = p.PlayerId is { } id && userOf.TryGetValue(id, out var userId) ? userId : (Guid?)null;
                 return new HighlightRecipientDto(p.Id, p.FullName, p.Position, account is not null,
-                    account is { } user && holders.Contains(user), protagonists.Contains(p.Id));
+                    account is { } user && holders.Contains(user), protagonists.Contains(p.Id),
+                    account is not { } owner || room[owner].CanSave);
             })
             .OrderByDescending(r => r.Protagonist)
             .ThenBy(r => r.Name, StringComparer.CurrentCulture)
@@ -116,7 +121,8 @@ internal sealed class GetHighlightRecipientsHandler(
     }
 }
 
-// El reproductor no puede mandar el JWT: pide el recorte con un ticket, como los vídeos. Solo la cuenta dueña.
+// El reproductor no puede mandar el JWT: pide el recorte con un ticket, como los vídeos. La cuenta dueña o, en las de un
+// jugador, el club del vídeo.
 public sealed record IssueHighlightTicketCommand(Guid HighlightId) : ICommand<HighlightTicketDto>;
 
 internal sealed class IssueHighlightTicketValidator : AbstractValidator<IssueHighlightTicketCommand>
@@ -128,15 +134,17 @@ internal sealed class IssueHighlightTicketHandler(
     ICurrentUser currentUser,
     IHighlightStore highlights,
     IHighlightClipStore clips,
+    IClubStore clubs,
     IVideoTickets tickets) : ICommandHandler<IssueHighlightTicketCommand, HighlightTicketDto>
 {
     public async Task<HighlightTicketDto> Handle(IssueHighlightTicketCommand command, CancellationToken cancellationToken)
     {
-        var highlight = await HighlightOwners.OwnedAsync(highlights, command.HighlightId, currentUser, cancellationToken);
+        var highlight = await HighlightOwners.ViewableAsync(highlights, clips, clubs, command.HighlightId, currentUser, cancellationToken);
         var clip = await clips.GetByIdAsync(highlight.ClipId, cancellationToken);
         if (clip is null || !clip.IsReady)
             throw new ConflictException(ErrorCode.HighlightNotReady);
 
+        // Va a nombre de la dueña: el enlace deja de valer si la jugada se borra (también cuando lo pide el club).
         var (ticket, expiresAt) = tickets.Issue(highlight.Id, highlight.OwnerUserId);
         return new HighlightTicketDto(highlight.Id, ticket, expiresAt);
     }
@@ -177,12 +185,12 @@ internal sealed class OpenHighlightStreamHandler(
 
 public sealed record GetHighlightPosterQuery(Guid HighlightId) : IQuery<HighlightPosterDto>;
 
-internal sealed class GetHighlightPosterHandler(ICurrentUser currentUser, IHighlightStore highlights, IHighlightClipStore clips)
+internal sealed class GetHighlightPosterHandler(ICurrentUser currentUser, IHighlightStore highlights, IHighlightClipStore clips, IClubStore clubs)
     : IQueryHandler<GetHighlightPosterQuery, HighlightPosterDto>
 {
     public async Task<HighlightPosterDto> Handle(GetHighlightPosterQuery query, CancellationToken cancellationToken)
     {
-        var highlight = await HighlightOwners.OwnedAsync(highlights, query.HighlightId, currentUser, cancellationToken);
+        var highlight = await HighlightOwners.ViewableAsync(highlights, clips, clubs, query.HighlightId, currentUser, cancellationToken);
         var poster = await clips.GetPosterAsync(highlight.ClipId, cancellationToken)
             ?? throw new NotFoundException(ErrorCode.HighlightNotFound, query.HighlightId);
         return new HighlightPosterDto(poster.Content);

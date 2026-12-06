@@ -27,6 +27,8 @@ internal sealed class LicensingSettingsConfiguration : IEntityTypeConfiguration<
         builder.Property(s => s.IncludedStorageGb).HasDefaultValue(LicensingSettings.DefaultIncludedStorageGb);
         builder.Property(s => s.StoragePackGb).HasDefaultValue(LicensingSettings.DefaultStoragePackGb);
         builder.Property(s => s.MaxStoragePacks).HasDefaultValue(LicensingSettings.DefaultMaxStoragePacks);
+        builder.Property(s => s.HighlightsPerPlayer).HasDefaultValue(LicensingSettings.DefaultHighlightsPerPlayer);
+        builder.Property(s => s.HighlightsPerAccount).HasDefaultValue(LicensingSettings.DefaultHighlightsPerAccount);
 
         builder.HasMany(s => s.Prices).WithOne().HasForeignKey(p => p.SettingsId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(s => s.Prices).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
@@ -44,6 +46,9 @@ internal sealed class LicensingSettingsConfiguration : IEntityTypeConfiguration<
             IncludedStorageGb = LicensingSettings.DefaultIncludedStorageGb,
             StoragePackGb = LicensingSettings.DefaultStoragePackGb,
             MaxStoragePacks = LicensingSettings.DefaultMaxStoragePacks,
+            // Jugadas destacadas (06-12-2026).
+            HighlightsPerPlayer = LicensingSettings.DefaultHighlightsPerPlayer,
+            HighlightsPerAccount = LicensingSettings.DefaultHighlightsPerAccount,
             UpdatedAt = new DateTimeOffset(2026, 10, 27, 0, 0, 0, TimeSpan.Zero),
         });
     }

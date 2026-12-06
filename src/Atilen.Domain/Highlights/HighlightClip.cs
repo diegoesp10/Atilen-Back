@@ -188,7 +188,9 @@ public interface IHighlightClipStore
     // Recortes que ya no tiene ninguna cuenta (se borraron todas sus jugadas), creados antes de olderThan.
     Task<IReadOnlyList<HighlightClip>> GetUnusedAsync(DateTimeOffset olderThan, int take, CancellationToken cancellationToken = default);
 
-    // Lo que ocupan los recortes de cada equipo (null = de todos), sin cargarlos: cuentan en el espacio del club.
+    // Lo que ocupan los recortes listos de cada equipo (null = de todos) que tiene alguien a quien se los cubre el club, sin
+    // cargarlos: esos cuentan en el espacio del club. Los que solo tienen jugadores con su licencia o que ya dejaron el club,
+    // no.
     Task<IReadOnlyDictionary<Guid, long>> SizeByTeamAsync(IReadOnlyCollection<Guid>? teamIds, CancellationToken cancellationToken = default);
     Task<int> CountByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default);
 

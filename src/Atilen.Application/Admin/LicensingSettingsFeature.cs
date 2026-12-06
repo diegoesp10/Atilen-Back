@@ -34,7 +34,11 @@ public sealed record LicensingSettingsDto(
     [property: Description("GB de cada ampliación del espacio de vídeo.")]
     int StoragePackGb,
     [property: Description("Ampliaciones del espacio que puede tener un club como mucho.")]
-    int MaxStoragePacks);
+    int MaxStoragePacks,
+    [property: Description("Jugadas destacadas que la licencia de club cubre a cada jugador a la vez.")]
+    int HighlightsPerPlayer,
+    [property: Description("Jugadas destacadas que puede tener una cuenta como mucho: el cuerpo técnico, o el jugador con su licencia individual.")]
+    int HighlightsPerAccount);
 
 internal static class LicensingSettingsMapper
 {
@@ -51,7 +55,9 @@ internal static class LicensingSettingsMapper
         settings.UpdatedAt,
         settings.IncludedStorageGb,
         settings.StoragePackGb,
-        settings.MaxStoragePacks);
+        settings.MaxStoragePacks,
+        settings.HighlightsPerPlayer,
+        settings.HighlightsPerAccount);
 }
 
 public sealed record GetLicensingSettingsQuery : IQuery<LicensingSettingsDto>;
@@ -81,7 +87,11 @@ public sealed record UpdateLicensingSettingsCommand(
     [property: Description("GB de cada ampliación del espacio (1-100.000).")]
     int StoragePackGb = LicensingSettings.DefaultStoragePackGb,
     [property: Description("Ampliaciones del espacio por club como mucho (0-1.000).")]
-    int MaxStoragePacks = LicensingSettings.DefaultMaxStoragePacks) : ICommand<LicensingSettingsDto>;
+    int MaxStoragePacks = LicensingSettings.DefaultMaxStoragePacks,
+    [property: Description("Jugadas destacadas que la licencia de club cubre a cada jugador a la vez (0 hasta las de una cuenta).")]
+    int HighlightsPerPlayer = LicensingSettings.DefaultHighlightsPerPlayer,
+    [property: Description("Jugadas destacadas por cuenta como mucho (1-10.000).")]
+    int HighlightsPerAccount = LicensingSettings.DefaultHighlightsPerAccount) : ICommand<LicensingSettingsDto>;
 
 internal sealed class UpdateLicensingSettingsValidator : AbstractValidator<UpdateLicensingSettingsCommand>
 {
@@ -96,6 +106,9 @@ internal sealed class UpdateLicensingSettingsValidator : AbstractValidator<Updat
         RuleFor(x => x.IncludedStorageGb).InclusiveBetween(0, 100_000).WithName("GB de vídeo incluidos");
         RuleFor(x => x.StoragePackGb).InclusiveBetween(1, 100_000).WithName("GB de cada ampliación");
         RuleFor(x => x.MaxStoragePacks).InclusiveBetween(0, 1_000).WithName("Ampliaciones de espacio por club");
+        RuleFor(x => x.HighlightsPerAccount).InclusiveBetween(1, 10_000).WithName("Jugadas por cuenta");
+        RuleFor(x => x.HighlightsPerPlayer).InclusiveBetween(0, 10_000).LessThanOrEqualTo(x => x.HighlightsPerAccount)
+            .WithName("Jugadas que cubre el club a cada jugador");
         RuleFor(x => x.Prices).NotEmpty();
         RuleForEach(x => x.Prices).ChildRules(price =>
         {
@@ -135,7 +148,9 @@ internal sealed class UpdateLicensingSettingsHandler(
             now,
             command.IncludedStorageGb,
             command.StoragePackGb,
-            command.MaxStoragePacks);
+            command.MaxStoragePacks,
+            command.HighlightsPerPlayer,
+            command.HighlightsPerAccount);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         catalog.Invalidate();
 

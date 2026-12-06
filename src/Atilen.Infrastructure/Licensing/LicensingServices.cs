@@ -21,6 +21,13 @@ internal sealed class LicenseStore(AppDbContext db) : ILicenseStore
     public Task<AccountLicense?> GetByPlayerAsync(Guid playerId, CancellationToken cancellationToken = default) =>
         db.AccountLicenses.FirstOrDefaultAsync(l => l.PlayerId == playerId, cancellationToken);
 
+    public async Task<IReadOnlyList<AccountLicense>> GetByPlayersAsync(IReadOnlyCollection<Guid> playerIds, CancellationToken cancellationToken = default)
+    {
+        var ids = playerIds.Distinct().ToList();
+        if (ids.Count == 0) return [];
+        return await db.AccountLicenses.AsNoTracking().Where(l => l.PlayerId != null && ids.Contains(l.PlayerId.Value)).ToListAsync(cancellationToken);
+    }
+
     public Task<AccountLicense?> GetByCoachAsync(Guid coachId, CancellationToken cancellationToken = default) =>
         db.AccountLicenses.FirstOrDefaultAsync(l => l.CoachId == coachId, cancellationToken);
 

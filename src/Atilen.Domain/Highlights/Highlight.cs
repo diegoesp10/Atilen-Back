@@ -34,7 +34,12 @@ public readonly record struct HighlightOwner(Guid UserId, Guid? CoachId, Guid? P
 
 // Una jugada en la biblioteca de una cuenta: su título, su tipo, quiénes la protagonizan (fichas de la plantilla del vídeo)
 // y el recorte que se ve. Es de la cuenta que la guardó: la conserva aunque deje el club o la plantilla, y aunque se borre
-// el vídeo del partido. Por ahora solo la ve ella.
+// el vídeo del partido. La ve ella y, si es de un jugador, el club del vídeo.
+//
+// La cubre el club del vídeo (su licencia y su espacio) o la licencia propia del jugador (decidido por Diego el 06-12-2026):
+// al cuerpo técnico se las cubre el club; a cada jugador, el club le cubre unas pocas a la vez y, con su licencia individual,
+// puede tener más. Cuando el jugador deja el club, las que le cubría pasan a su cuenta: las sigue teniendo y el club deja de
+// contarlas.
 public sealed class Highlight : AggregateRoot
 {
     public const int MaxTitleLength = 100;
@@ -53,6 +58,10 @@ public sealed class Highlight : AggregateRoot
 
     // Quién se la mandó (solo en las mandadas): su nombre de entonces, que sigue valiendo aunque cambie o deje el equipo.
     public string? SentByName { get; private set; }
+
+    // El club que la cubre (cuenta en su espacio y, en las de un jugador, en las que le cubre); null si la cubre la licencia
+    // del jugador o, después de dejar el club, nadie (la sigue teniendo igual).
+    public Guid? CoveredByClubId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
@@ -62,9 +71,13 @@ public sealed class Highlight : AggregateRoot
 
     public static Highlight Save(
         Guid clipId, HighlightOwner owner, string title, HighlightKind kind, HighlightOrigin origin,
-        IEnumerable<Guid> squadPlayerIds, DateTimeOffset now, string? sentByName = null)
+        IEnumerable<Guid> squadPlayerIds, Guid? coveredByClubId, DateTimeOffset now, string? sentByName = null)
     {
         if ((owner.CoachId is null) == (owner.PlayerId is null) || owner.CoachId == Guid.Empty || owner.PlayerId == Guid.Empty)
+            throw new DomainException(ErrorCode.HighlightOwnerInvalid);
+
+        // Las del cuerpo técnico son material de trabajo del club: siempre las cubre él.
+        if (coveredByClubId == Guid.Empty || (owner.CoachId is not null && coveredByClubId is null))
             throw new DomainException(ErrorCode.HighlightOwnerInvalid);
 
         if (!Enum.IsDefined(origin))
@@ -82,6 +95,7 @@ public sealed class Highlight : AggregateRoot
             OwnerPlayerId = owner.PlayerId,
             Origin = origin,
             SentByName = origin == HighlightOrigin.Sent ? Guard.NotEmpty(sentByName, "quién la manda", MaxSenderNameLength) : null,
+            CoveredByClubId = coveredByClubId,
             CreatedAt = now,
         };
         highlight.Describe(title, kind, now);
@@ -90,6 +104,15 @@ public sealed class Highlight : AggregateRoot
     }
 
     public bool IsOwnedBy(Guid userId) => OwnerUserId == userId;
+
+    // El jugador ya no está en ese club: la jugada pasa a su cuenta. false si no la cubría ese club.
+    public bool ReleaseClubCover(Guid clubId, DateTimeOffset now)
+    {
+        if (OwnerPlayerId is null || CoveredByClubId != clubId) return false;
+        CoveredByClubId = null;
+        UpdatedAt = now;
+        return true;
+    }
 
     public void Describe(string title, HighlightKind kind, DateTimeOffset now)
     {
@@ -125,12 +148,24 @@ public sealed class HighlightPlayer
     internal HighlightPlayer(Guid squadPlayerId) => SquadPlayerId = squadPlayerId;
 }
 
+// Las jugadas de una cuenta: todas las de su biblioteca y cuántas de ellas le cubre un club.
+public readonly record struct HighlightCount(int Total, int CoveredByClub);
+
 public interface IHighlightStore
 {
     Task<Highlight?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Highlight>> GetByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Highlight>> GetByClipAsync(Guid clipId, CancellationToken cancellationToken = default);
-    Task<int> CountByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default);
+
+    // Cuántas tiene cada cuenta y cuántas de ellas le cubre ese club (sin club, 0), sin cargarlas. Las cuentas sin
+    // ninguna salen con (0, 0).
+    Task<IReadOnlyDictionary<Guid, HighlightCount>> CountAsync(IReadOnlyCollection<Guid> ownerUserIds, Guid? clubId, CancellationToken cancellationToken = default);
+
+    // Las de un jugador que le cubre un club, para pasarlas a su cuenta cuando lo deja.
+    Task<IReadOnlyList<Highlight>> GetCoveredByClubAsync(Guid ownerPlayerId, Guid clubId, CancellationToken cancellationToken = default);
+
+    // Las de jugadores recortadas de vídeos de esos equipos (las que ve el club), sin seguimiento de cambios.
+    Task<IReadOnlyList<Highlight>> GetOfPlayersByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default);
     Task<bool> AnyForClipAsync(Guid clipId, CancellationToken cancellationToken = default);
     void Add(Highlight highlight);
     void Remove(Highlight highlight);

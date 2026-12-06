@@ -583,7 +583,7 @@ Content-Type: application/json
 GET {{mediaUrl}}/media/videos/{{videoId}}/views
 Authorization: Bearer {{token}}
 
-### Jugadas destacadas: qué deja hacer el editor bajo el vídeo (límites, cuántas llevas y los jugadores de la plantilla)
+### Jugadas destacadas: qué deja hacer el editor bajo el vídeo (límites, tu cupo y los jugadores de la plantilla)
 GET {{mediaUrl}}/media/videos/{{videoId}}/highlight-editor
 Authorization: Bearer {{token}}
 
@@ -604,6 +604,14 @@ Content-Type: application/json
 
 ### Jugadas destacadas: tu biblioteca (después, POST /media/highlights/{id}/ticket y GET …/stream?ticket=)
 GET {{mediaUrl}}/media/highlights
+Authorization: Bearer {{token}}
+
+### Jugadas destacadas: tu cupo (cuántas tienes, cuántas te cubre tu club, si tienes tu licencia y si puedes guardar otra)
+GET {{mediaUrl}}/media/highlights/quota
+Authorization: Bearer {{token}}
+
+### Jugadas destacadas, con el token de la cuenta del club: las de sus jugadores por equipo, con las que les cubre, y las de quien se fue
+GET {{mediaUrl}}/media/clubs/me/highlights
 Authorization: Bearer {{token}}
 
 ### Administrador, servicio de vídeo: todos los vídeos con club, quién lo subió, estado, tamaño, vistas y archivo, y

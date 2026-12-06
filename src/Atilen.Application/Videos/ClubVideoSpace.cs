@@ -31,7 +31,7 @@ public sealed record ClubStorageDto(
     int PacksInEffect,
     [property: Description("Espacio que vale ahora, en bytes: lo incluido más las ampliaciones.")]
     long LimitBytes,
-    [property: Description("Lo que ocupan los vídeos de todos los equipos del club (todas las temporadas), sus jugadas destacadas y las subidas en curso, en bytes.")]
+    [property: Description("Lo que ocupan los vídeos de todos los equipos del club (todas las temporadas), las jugadas destacadas que cubre el club y las subidas en curso, en bytes.")]
     long UsedBytes,
     [property: Description("Lo que queda libre, en bytes (0 si ya está lleno).")]
     long FreeBytes,
@@ -47,7 +47,7 @@ public sealed record ClubStorageTeamDto(
     long SizeBytes,
     [property: Description("Lo que tienen reservado sus subidas en curso, en bytes.")]
     long UploadingBytes,
-    [property: Description("Lo que ocupan las jugadas destacadas recortadas de sus vídeos, en bytes.")]
+    [property: Description("Lo que ocupan las jugadas destacadas recortadas de sus vídeos que cubre el club, en bytes.")]
     long HighlightBytes = 0);
 
 public sealed record ClubStorageVideoDto(
@@ -88,9 +88,9 @@ public sealed record ClubStorageReportDto(
     IReadOnlyList<ClubStorageVideoDto> Videos,
     [property: Description("Subidas sin terminar: su tamaño ya está reservado.")]
     IReadOnlyList<ClubStorageUploadDto> Uploads,
-    [property: Description("Jugadas destacadas recortadas de los vídeos del club (las guardan el cuerpo técnico y los jugadores): cuántas hay.")]
+    [property: Description("Recortes de jugadas destacadas de los vídeos del club que cubre el club (los tiene alguien de su cuerpo técnico o un jugador dentro de las que le cubre): cuántos hay. Los que solo cubre la licencia de un jugador, o de quien ya dejó el club, no cuentan.")]
     int Highlights = 0,
-    [property: Description("Lo que ocupan esas jugadas, en bytes: cuentan en el espacio del club aunque se borre el vídeo del que salen.")]
+    [property: Description("Lo que ocupan esos recortes, en bytes: cuentan en el espacio del club aunque se borre el vídeo del que salen.")]
     long HighlightBytes = 0);
 
 public sealed record ClubStorageCheckTeamDto(
@@ -128,8 +128,8 @@ public sealed record ClubStorageCheckDto(
     DateTimeOffset CheckedAt);
 
 // Espacio de vídeo de un club: lo que incluye su licencia más las ampliaciones, y lo que ocupan los vídeos de todos sus
-// equipos (todas las temporadas) y las jugadas destacadas recortadas de ellos, más lo que reservan las subidas que siguen
-// abiertas. La app es la única que escribe en el almacén, así que la cuenta sale de la base; la comprobación con R2 está
+// equipos (todas las temporadas) y las jugadas destacadas recortadas de ellos que cubre el club, más lo que reservan las
+// subidas que siguen abiertas. La app es la única que escribe en el almacén, así que la cuenta sale de la base; la comprobación con R2 está
 // aparte (CheckClubStorageHandler).
 internal sealed class ClubVideoSpace(
     IMatchVideoStore videos, IVideoUploadStore uploads, IHighlightClipStore clips, ILicensingCatalog catalog, TimeProvider clock)
@@ -197,6 +197,13 @@ internal static class ClubVideoSpaceGuard
     {
         var club = await clubs.GetByTeamAsync(squad.TeamId, cancellationToken)
             ?? throw new ConflictException(ErrorCode.VideoClubRequired);
+        return await EnsureRoomAsync(club, sizeBytes, gate, space, storageAlerts, unitOfWork, cancellationToken);
+    }
+
+    public static async Task<ClubVideoRoom> EnsureRoomAsync(
+        Club club, long sizeBytes, ILicenseGate gate, ClubVideoSpace space, VideoStorageAlerts storageAlerts, IUnitOfWork unitOfWork,
+        CancellationToken cancellationToken)
+    {
         var license = await gate.EnsureForClubAsync(club, cancellationToken);
         var summary = await space.DescribeAsync(club, license, cancellationToken);
         if (sizeBytes > summary.FreeBytes)

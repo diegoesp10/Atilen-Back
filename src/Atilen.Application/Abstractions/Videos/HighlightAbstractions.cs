@@ -6,8 +6,6 @@ public sealed class HighlightOptions
 {
     public const string SectionName = "Highlights";
 
-    public int MaxPerAccount { get; set; } = 200;
-
     public int MaxAttempts { get; set; } = 3;
 
     public int PollSeconds { get; set; } = 30;

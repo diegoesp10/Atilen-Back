@@ -76,6 +76,9 @@ internal sealed class HighlightConfiguration : IEntityTypeConfiguration<Highligh
         // Una cuenta no guarda dos veces el mismo tramo.
         builder.HasIndex(h => new { h.ClipId, h.OwnerUserId }).IsUnique();
         builder.HasIndex(h => h.OwnerCoachId);
-        builder.HasIndex(h => h.OwnerPlayerId);
+        // Las que le cubre un club a cada jugador (y las que pasan a su cuenta cuando lo deja).
+        builder.HasIndex(h => new { h.OwnerPlayerId, h.CoveredByClubId });
+        // Sin clave ajena al club, como el recorte: si el club desaparece, la jugada sigue.
+        builder.HasIndex(h => new { h.ClipId, h.CoveredByClubId });
     }
 }

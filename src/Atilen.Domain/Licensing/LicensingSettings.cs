@@ -4,7 +4,8 @@ namespace Atilen.Domain.Licensing;
 
 // Condiciones comerciales de las licencias, editables por el administrador: moneda, prueba (días, los mismos para clubes y
 // para la licencia individual, y técnicos incluidos), tope de técnicos por club, espacio de vídeo (lo que incluye la
-// licencia de club, el tamaño de cada ampliación y cuántas como mucho), días de antelación de los avisos de caducidad y los
+// licencia de club, el tamaño de cada ampliación y cuántas como mucho), jugadas destacadas (las que el club cubre a cada
+// jugador y las que puede tener una cuenta como mucho), días de antelación de los avisos de caducidad y los
 // precios de la licencia de club, de cada licencia de técnico, de cada ampliación de espacio y de las individuales de
 // jugador y de entrenador, con sus precios de Stripe. Una sola fila; sus cambios valen para las altas, pruebas y renovaciones nuevas
 // (lo ya contratado en Stripe sigue con su precio hasta que se cambie su renovación).
@@ -31,6 +32,11 @@ public sealed class LicensingSettings : AggregateRoot
     public int StoragePackGb { get; private set; }
     public int MaxStoragePacks { get; private set; }
 
+    // Jugadas destacadas que la licencia de club cubre a cada jugador a la vez, y las que puede tener una cuenta como mucho:
+    // el cuerpo técnico (se las cubre el club) o el jugador con su licencia individual.
+    public int HighlightsPerPlayer { get; private set; }
+    public int HighlightsPerAccount { get; private set; }
+
     // Días antes del fin de una licencia que no se renueva en los que se avisa al club, de más a menos (vacío = sin avisos).
     public int[] ExpiryAlertDays { get; private set; } = [];
 
@@ -47,6 +53,7 @@ public sealed class LicensingSettings : AggregateRoot
         {
             Id = SingletonId, Currency = DefaultCurrency, TrialDays = 30, TrialStaffSeats = 2, MaxStaffSeats = 30, ExpiryAlertDays = [15, 5],
             IncludedStorageGb = DefaultIncludedStorageGb, StoragePackGb = DefaultStoragePackGb, MaxStoragePacks = DefaultMaxStoragePacks,
+            HighlightsPerPlayer = DefaultHighlightsPerPlayer, HighlightsPerAccount = DefaultHighlightsPerAccount,
             UpdatedAt = now,
         };
         settings._prices.Add(LicensePriceSettings.Create(SingletonId, LicenseItem.Club, 990, 9900, null, null));
@@ -63,6 +70,10 @@ public sealed class LicensingSettings : AggregateRoot
     public const int DefaultMaxStoragePacks = 40;
     public const int DefaultStoragePackMonthlyCents = 150;
     public const int DefaultStoragePackYearlyCents = 1500;
+
+    // Jugadas destacadas (06-12-2026): 10 por jugador las cubre el club; hasta 200 con la licencia individual.
+    public const int DefaultHighlightsPerPlayer = 10;
+    public const int DefaultHighlightsPerAccount = 200;
 
     public LicensePriceSettings For(LicenseItem item) =>
         _prices.FirstOrDefault(p => p.Item == item) ?? throw new DomainException(Common.Errors.ErrorCode.LicensePlanInvalid);
@@ -90,7 +101,8 @@ public sealed class LicensingSettings : AggregateRoot
     public void Update(
         string currency, int trialDays, int trialStaffSeats, int maxStaffSeats, IReadOnlyCollection<int> expiryAlertDays,
         IReadOnlyCollection<LicensePriceTerms> prices, DateTimeOffset now,
-        int includedStorageGb = DefaultIncludedStorageGb, int storagePackGb = DefaultStoragePackGb, int maxStoragePacks = DefaultMaxStoragePacks)
+        int includedStorageGb = DefaultIncludedStorageGb, int storagePackGb = DefaultStoragePackGb, int maxStoragePacks = DefaultMaxStoragePacks,
+        int highlightsPerPlayer = DefaultHighlightsPerPlayer, int highlightsPerAccount = DefaultHighlightsPerAccount)
     {
         var code = Guard.NotEmpty(currency, "moneda", 3).ToUpperInvariant();
         if (code.Length != 3 || !code.All(char.IsAsciiLetterUpper))
@@ -102,6 +114,8 @@ public sealed class LicensingSettings : AggregateRoot
         Guard.InRange(includedStorageGb, 0, 100_000, "GB de vídeo incluidos");
         Guard.InRange(storagePackGb, 1, 100_000, "GB de cada ampliación");
         Guard.InRange(maxStoragePacks, 0, 1_000, "ampliaciones de espacio por club");
+        Guard.InRange(highlightsPerAccount, 1, 10_000, "jugadas por cuenta");
+        Guard.InRange(highlightsPerPlayer, 0, highlightsPerAccount, "jugadas que cubre el club a cada jugador");
         var alertDays = expiryAlertDays.Distinct().OrderByDescending(d => d).ToArray();
         Guard.InRange(alertDays.Length, 0, 5, "avisos de caducidad");
         foreach (var days in alertDays)
@@ -121,6 +135,8 @@ public sealed class LicensingSettings : AggregateRoot
         IncludedStorageGb = includedStorageGb;
         StoragePackGb = storagePackGb;
         MaxStoragePacks = maxStoragePacks;
+        HighlightsPerPlayer = highlightsPerPlayer;
+        HighlightsPerAccount = highlightsPerAccount;
         ExpiryAlertDays = alertDays;
         UpdatedAt = now;
     }

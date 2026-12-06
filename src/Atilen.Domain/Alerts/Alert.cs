@@ -62,6 +62,10 @@ public enum AlertKind
     // Para el jugador: su cuerpo técnico le manda una jugada del vídeo de un partido; ya la tiene en «Mis jugadas». No se
     // resuelve: se queda como cualquier aviso leído.
     HighlightReceived = 16,
+
+    // Para el jugador que deja la plantilla (baja o se va él) sin seguir en otro equipo del club: las jugadas que le cubría
+    // el club pasan a su cuenta. No se resuelve.
+    HighlightCoverEnded = 17,
 }
 
 // Aviso dentro de la app: la campanita del panel. Cada aviso tiene un solo destinatario: una cuenta de club, un jugador

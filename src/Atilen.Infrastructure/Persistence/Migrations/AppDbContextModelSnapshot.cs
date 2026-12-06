@@ -3287,6 +3287,18 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Code = "highlight.club_quota_full",
+                            Language = "es",
+                            Message = "Ya tienes las {0} jugadas que te cubre tu club: quita alguna o activa tu licencia para guardar hasta {1}."
+                        },
+                        new
+                        {
+                            Code = "highlight.not_sendable",
+                            Language = "es",
+                            Message = "Esa jugada no se pudo preparar: no se puede mandar."
+                        },
+                        new
+                        {
                             Code = "highlight.already_saved",
                             Language = "es",
                             Message = "Ya tienes guardado ese mismo tramo del vídeo."
@@ -3307,7 +3319,7 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         {
                             Code = "highlight.no_recipients",
                             Language = "es",
-                            Message = "Ninguno de esos jugadores tiene cuenta en la app o ya tiene esta jugada."
+                            Message = "No le llega a ninguno de esos jugadores: no tienen cuenta en la app, ya la tienen o no les queda sitio."
                         },
                         new
                         {
@@ -3707,6 +3719,9 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ClipId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CoveredByClubId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -3745,12 +3760,14 @@ namespace Atilen.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OwnerCoachId");
 
-                    b.HasIndex("OwnerPlayerId");
-
                     b.HasIndex("OwnerUserId");
+
+                    b.HasIndex("ClipId", "CoveredByClubId");
 
                     b.HasIndex("ClipId", "OwnerUserId")
                         .IsUnique();
+
+                    b.HasIndex("OwnerPlayerId", "CoveredByClubId");
 
                     b.ToTable("Highlights", null, t =>
                         {
@@ -4091,6 +4108,16 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("HighlightsPerAccount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(200);
+
+                    b.Property<int>("HighlightsPerPlayer")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(10);
+
                     b.Property<int>("IncludedStorageGb")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -4128,6 +4155,8 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                             Id = new Guid("01a16f00-0000-7000-8000-000000000001"),
                             Currency = "EUR",
                             ExpiryAlertDays = "[15,5]",
+                            HighlightsPerAccount = 200,
+                            HighlightsPerPlayer = 10,
                             IncludedStorageGb = 50,
                             MaxStaffSeats = 30,
                             MaxStoragePacks = 40,

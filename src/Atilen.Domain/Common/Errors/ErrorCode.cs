@@ -499,6 +499,8 @@ public static class ErrorCode
     public const string HighlightTooManyPlayers = "highlight.too_many_players";
     public const string HighlightPlayerNotInSquad = "highlight.player_not_in_squad";
     public const string HighlightLimitReached = "highlight.limit_reached";
+    public const string HighlightClubQuotaFull = "highlight.club_quota_full";
+    public const string HighlightNotSendable = "highlight.not_sendable";
     public const string HighlightAlreadySaved = "highlight.already_saved";
     public const string HighlightNotReady = "highlight.not_ready";
     public const string HighlightSendNotAllowed = "highlight.send_not_allowed";

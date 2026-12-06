@@ -240,7 +240,10 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
   `MatchVideo` que se recorta una sola vez aunque lo guarden varias cuentas (`Pending` → `Rendering` → `Ready` o
   `Failed`, con su portada en `HighlightPoster`); `Highlight` es la jugada en la biblioteca de una cuenta
   (`HighlightOwner`: técnico o jugador), con título, tipo (`HighlightKind`), origen (`Manual`, `Ojeador` o `Sent`, con
-  quién la mandó) y hasta 11 protagonistas de la plantilla (`HighlightPlayer`). Ver *Vídeos de partido*.
+  quién la mandó) y hasta 11 protagonistas de la plantilla (`HighlightPlayer`). `CoveredByClubId` dice qué club la
+  cubre (cuenta en su espacio y, en las de un jugador, en las que le cubre a la vez); null si la cubre la licencia del
+  jugador o ya no la cubre nadie. `ReleaseClubCover` la pasa a la cuenta del jugador cuando deja el club (nunca las del
+  técnico). Ver *Vídeos de partido*.
 - **PlayerMatchPerformance**: una línea del acta por ficha y partido, registrada por un miembro del cuerpo técnico
   (`RecordedByCoachId`). `PerformancePolicy` decide quién puede registrarla (staff de la plantilla, partido de su
   temporada en el que juega su equipo, ya disputado) y `PerformanceStats.EnsureValid()` las reglas de los datos
@@ -441,7 +444,7 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
 | GET | `/api/matches/{id}/official-sheet` | Acta oficial de la federación (o `NotPlayed` / `Pending` / `Provisional` / `Fetching` / `Unavailable`); con `Provisional` (sin cerrar por el árbitro), `nextCheckAt`: desde cuándo se vuelve a pedir; público |
 | GET | `/api/matches/{id}/videos`, `/api/matches/{id}/videos/progress?id=` | Vídeos del partido con el acceso del usuario a cada uno y su estado de compresión (`status`, `progress`, tamaño original) / solo el estado y el avance de unos vídeos, en una consulta |
 | — | `/media/squads/{id}/matches/{matchId}/video/uploads`, `/media/squads/{id}/video-uploads/{uploadId}/…`, `/media/videos/{id}/ticket`, `/media/videos/{id}/stream?ticket=`, `/media/videos/{id}/download-ticket`, `/media/videos/{id}/download?ticket=`, `DELETE /media/videos/{id}`, `POST`/`GET /media/videos/{id}/views`, `/media/squads/{id}/video-space`, `/media/clubs/me/storage[/check]` | **Servicio de vídeo** (otro proceso, mismo token): subida por trozos, tickets, reproducción y descarga por rangos (206), borrado, visualizaciones (apuntar una y quién lo ha visto) y espacio de vídeo del club. Ver *Vídeos de partido* |
-| — | `GET /media/videos/{id}/highlight-editor`, `POST /media/videos/{id}/highlights`, `GET /media/highlights`, `PUT`/`DELETE /media/highlights/{id}`, `GET /media/highlights/{id}/recipients`, `POST /media/highlights/{id}/send`, `POST /media/highlights/{id}/ticket`, `GET /media/highlights/{id}/stream?ticket=`, `GET /media/highlights/{id}/poster` | **Jugadas destacadas** (servicio de vídeo): lo que deja hacer el editor bajo el vídeo, guardar un tramo, la biblioteca de la cuenta, renombrar o quitar una jugada, a quién se puede mandar y mandarla, y verla (ticket y 302 al enlace firmado) con su portada. Ver *Vídeos de partido* |
+| — | `GET /media/videos/{id}/highlight-editor`, `POST /media/videos/{id}/highlights`, `GET /media/highlights`, `PUT`/`DELETE /media/highlights/{id}`, `GET /media/highlights/{id}/recipients`, `POST /media/highlights/{id}/send`, `POST /media/highlights/{id}/ticket`, `GET /media/highlights/{id}/stream?ticket=`, `GET /media/highlights/{id}/poster`, `GET /media/highlights/quota`, `GET /media/clubs/me/highlights` | **Jugadas destacadas** (servicio de vídeo): lo que deja hacer el editor bajo el vídeo, guardar un tramo, la biblioteca de la cuenta, renombrar o quitar una jugada, a quién se puede mandar y mandarla, y verla (ticket y 302 al enlace firmado) con su portada; cuántas le cubre su club y, al club, las de sus jugadores. Ver *Vídeos de partido* |
 | GET | `/api/league/table?competitionId=` | Clasificación de una liga (sin parámetro, la de la plantilla del usuario) |
 | GET | `/api/league/predictions`, `/api/league/predictions/evolution` | Previsor de resultados de una liga (campeón, ascenso, promoción, descenso y cada puesto, por simulación) y su evolución jornada a jornada. Público |
 | GET | `/api/league/preview-accuracy?competitionId=&matchday=` | **Aciertos de la previa** en los partidos jugados de la temporada elegida: la misma previa de cada partido (`PreviewModel`, solo con lo jugado antes de su inicio; `PreviewChecks` la rehace de una pasada por temporada) frente a cómo acabó. Acierta si acabó como daba por más probable (`PreviewPick`: local, empate o visitante); el resultado exacto se cuenta aparte. Todas las ligas, cada liga, por jornada y por tramos de la probabilidad que daba (con su media) y, con `competitionId`, esa liga y los partidos de una jornada. En `PublicDataCache` (se renueva con cada partido sincronizado). Público |
@@ -520,9 +523,13 @@ traducen a `ProblemDetails` (400 validación o cuerpo malformado, 401, 403, 404,
   renovación (`RenewalGraceDays`). Sin licencia vigente se pierde el acceso a lo privado (que se conserva), no a lo
   público: lo comprueban `RequireLicense(LicenseScope.Squad | Video | Player | Team)` en las rutas e `ILicenseGate`.
 - Moneda, días de prueba (30), técnicos de la prueba (2), tope de técnicos por club (30), días de los avisos de
-  caducidad (15 y 5), el espacio de vídeo (50 GB incluidos, ampliaciones de 50 GB, tope de 40) y los precios mensual y
+  caducidad (15 y 5), el espacio de vídeo (50 GB incluidos, ampliaciones de 50 GB, tope de 40), las jugadas destacadas
+  (`HighlightsPerPlayer`, 10 por jugador a la vez, y `HighlightsPerAccount`, 200 por cuenta) y los precios mensual y
   anual con IVA de cada partida son valores de partida de la tabla `LicensingSettings` (con `LicensePrices`), que cambia
   el administrador; valen para las altas y renovaciones nuevas.
+- El jugador de un club con licencia también puede contratar la individual (06-12-2026): le sirve para guardar más
+  jugadas destacadas de las que le cubre el club. Al entrenador cubierto por su club se le sigue rechazando
+  (409 `license.covered_by_club`).
 - **Espacio de vídeo** (desde el 02-12-2026): la licencia de club incluye `IncludedStorageGb` para los vídeos de todos
   sus equipos, también en la prueba, y se amplía por bloques de `StoragePackGb` (`LicenseItem.StoragePack`, precio
   provisional 1,50 €/mes o 15 €/año). Las ampliaciones van como los técnicos: solo con la licencia contratada y
@@ -535,7 +542,8 @@ traducen a `ProblemDetails` (400 validación o cuerpo malformado, 401, 403, 404,
   en sus metadatos `last_change` (`staff_seats` o `storage_packs`), que viaja en la factura y dice a qué apuntar el
   cobro (sin el metadato, técnicos). Lo que ocupa se cuenta en la base (`ClubVideoSpace`): los vídeos sin borrar de
   todos los equipos del club, de todas las temporadas, más lo declarado por las subidas abiertas sin caducar y los
-  recortes listos de las jugadas destacadas (aunque se haya borrado su vídeo); ver *Vídeos de partido*.
+  recortes listos de las jugadas destacadas que tiene alguien a quien se los cubre el club (aunque se haya borrado su
+  vídeo); ver *Vídeos de partido*.
 - **Aviso de poco espacio** (desde el 03-12-2026): `VideoStorageAlerts` deja en la campanita del club un aviso
   `VideoStorageLow` (enlace a `/club/espacio`) cuando sus vídeos pasan del 80 % («Queda poco espacio de vídeo») y del 95 %
   («casi lleno») del espacio, con lo que ocupan, el total y lo libre; uno solo abierto (clave `video-storage:{nivel}:{GB}`),
@@ -1263,11 +1271,26 @@ perfil); dos primeras reproducciones a la vez de la misma persona chocan con el 
 06-12-2026). Las guardan el cuerpo técnico vigente y los jugadores vinculados de la plantilla dueña del vídeo, con la
 licencia que cubre el vídeo (`RequireLicense(LicenseScope.Video)`); a cualquier otro, 403 `highlight.not_allowed`.
 `GET /media/videos/{id}/highlight-editor` dice si puede (`canCreate`), si elige protagonistas (solo el cuerpo técnico),
-los límites del tramo y cuántas lleva de `Highlights:MaxPerAccount` (200), con los jugadores en activo de la plantilla.
+los límites del tramo y su cupo (`quota`), con los jugadores en activo de la plantilla.
 `POST /media/videos/{id}/highlights` (inicio, final, título, tipo, origen `Manual` u `Ojeador`, protagonistas y
-`sendToPlayers`) reutiliza el recorte de ese tramo si ya existe; si es nuevo, tiene que caber en el espacio del club
-(`ClubVideoSpaceGuard`, con lo que ocupará según lo que ocupa el vídeo por segundo). El mismo tramo dos veces en una
-biblioteca es 409 `highlight.already_saved`; con la biblioteca llena, `highlight.limit_reached`.
+`sendToPlayers`) reutiliza el recorte de ese tramo si ya existe; si el club lo cubre y para el club es nuevo, tiene que
+caber en su espacio (`ClubVideoSpaceGuard`, con lo que ocupa el recorte o, si aún no está, lo que ocupará según lo que
+ocupa el vídeo por segundo). El mismo tramo dos veces en una biblioteca es 409 `highlight.already_saved`.
+
+- **Cupo** (decidido por Diego el 06-12-2026; `HighlightAllowances`, el único cálculo, que usan el editor, guardar,
+  mandar y `GET /media/highlights/quota`): al cuerpo técnico el club de la plantilla le cubre todas hasta
+  `HighlightsPerAccount` (200). A cada jugador su club le cubre `HighlightsPerPlayer` (10) **a la vez**; con su licencia
+  individual en vigor (prueba o pagada) guarda más hasta `HighlightsPerAccount`, y esas no las cubre el club
+  (`CoveredByClubId` null, no ocupan su espacio). Lleno de las del club y sin licencia, 409 `highlight.club_quota_full`;
+  en el máximo por cuenta, `highlight.limit_reached`. Sin club con licencia vigente, el jugador solo guarda con la suya.
+- **Al dejar el club** (`HighlightCoverRelease`, desde `RemoveSquadPlayerCommand` y `LeaveSquadAsPlayerCommand`): si
+  no sigue en otro equipo del mismo club (un filial no cuenta como irse), sus jugadas cubiertas pasan a su cuenta
+  (`ReleaseClubCover`), dejan de ocupar el espacio del club y le llega el aviso `HighlightCoverEnded` («Tus jugadas
+  pasan a tu cuenta», a `/mis-jugadas`) con su push. Las conserva y las ve; para guardar otras necesita su licencia o
+  un club nuevo, que le cubre otras tantas.
+- **El club**: `GET /media/clubs/me/highlights` da, por equipo, cada jugador vinculado con las que le cubre ahora y sus
+  jugadas de los vídeos del club (también las de su licencia), y aparte los que ya se fueron (`former`). Puede verlas
+  (ticket y portada) pero no cambiarlas ni quitarlas.
 
 - **Recorte**: `HighlightRenderWorker`, en el servicio de vídeo y aparte de la compresión (una jugada no espera detrás
   de un partido), se despierta al guardar una (`IHighlightRenderSignal`) o cada `Highlights:PollSeconds` (30), toma el
@@ -1279,13 +1302,16 @@ biblioteca es 409 `highlight.already_saved`; con la biblioteca llena, `highlight
   de los recortes que no tiene ninguna cuenta desde hace `UnusedHours` (24).
 - **Mandar**: `POST /media/highlights/{id}/send`, solo el cuerpo técnico vigente y de una jugada suya. Cada jugador
   elegido en activo, con cuenta, que no la tenga y con sitio recibe su copia (origen `Sent`, el mismo recorte: no ocupa
-  más), el aviso `HighlightReceived` (a `/mis-jugadas`) y su notificación push. `GET …/recipients` da la plantilla con
-  `hasAccount`, `alreadyHas` y `protagonist`.
+  más; la cubre su club si le quedan plazas o su licencia), el aviso `HighlightReceived` (a `/mis-jugadas`) y su
+  notificación push. `GET …/recipients` da la plantilla con `hasAccount`, `alreadyHas`, `protagonist` y `hasRoom`. Una
+  jugada cuyo recorte falló no se manda (409 `highlight.not_sendable`).
 - **Ver**: ticket como el de los vídeos (`POST …/ticket`) y `GET …/stream?ticket=`, que responde 302 al enlace firmado
-  (`Cache-Control: no-store`); la portada, `GET …/poster` con la sesión.
+  (`Cache-Control: no-store`); la portada, `GET …/poster` con la sesión. Puede la dueña y, en las de un jugador, la
+  cuenta del club del vídeo (`HighlightOwners.ViewableAsync`).
 - **De quién son**: de la cuenta. Siguen aunque deje la plantilla o el club y aunque se borre el vídeo; se borran con su
-  perfil. El club ve en `/media/clubs/me/storage` cuántas hay y lo que ocupan (`highlights`, `highlightBytes` y, por
-  equipo, `highlightBytes`), y la revisión del almacén de la administración cuenta sus claves como conocidas.
+  perfil. El club ve en `/media/clubs/me/storage` cuántos recortes cubre y lo que ocupan (`highlights`,
+  `highlightBytes` y, por equipo, `highlightBytes`), y la revisión del almacén de la administración cuenta sus claves
+  como conocidas.
 
 ## Docker
 
@@ -1489,7 +1515,7 @@ dotnet user-secrets set "Jwt:Key" "una-clave-larga-y-aleatoria" --project src/At
   de vídeo (cuenta, bucket y carpeta del entorno; la clave de R2, user-secrets o
   `TT_R2_ACCESS_KEY_ID`/`TT_R2_SECRET_ACCESS_KEY`, que `compose.yaml` pasa al contenedor de vídeo y a ningún otro) y, en el servicio de vídeo, `VideoProcessing:*` (CRF,
   preset, alto máximo, audio, umbral para dejar tal cual, intentos, rutas de ffmpeg y ffprobe), `Highlights:*` (jugadas
-  destacadas por cuenta, intentos, cada cuánto se mira la cola, calidad del recorte y de la portada y horas que se deja
+  destacadas: intentos, cada cuánto se mira la cola, calidad del recorte y de la portada y horas que se deja
   un recorte sin dueño) y `Analysis:*` (el
   reparto del análisis: activado, intentos, alquiler, enlace de descarga y huellas de las claves de los trabajadores);
   en el trabajador de análisis, `AnalysisWorker:*` (dirección de la app, clave, ruta de `uv`, carpeta del analizador,

@@ -128,6 +128,7 @@ public class HighlightClipTests
 public class HighlightTests
 {
     private static readonly HighlightOwner CoachOwner = HighlightOwner.Coach(Guid.NewGuid(), Guid.NewGuid());
+    private static readonly Guid Club = Guid.NewGuid();
 
     [Fact]
     public void A_highlight_belongs_to_one_coach_or_one_player()
@@ -168,11 +169,35 @@ public class HighlightTests
     {
         var owner = HighlightOwner.Player(Guid.NewGuid(), Guid.NewGuid());
 
-        var sent = Highlight.Save(Guid.NewGuid(), owner, "Golazo", HighlightKind.Goal, HighlightOrigin.Sent, [], TestData.Now, "Míster Pérez");
+        var sent = Highlight.Save(Guid.NewGuid(), owner, "Golazo", HighlightKind.Goal, HighlightOrigin.Sent, [], Club, TestData.Now, "Míster Pérez");
 
         Assert.Equal("Míster Pérez", sent.SentByName);
         Assert.Throws<DomainException>(() =>
-            Highlight.Save(Guid.NewGuid(), owner, "Golazo", HighlightKind.Goal, HighlightOrigin.Sent, [], TestData.Now));
+            Highlight.Save(Guid.NewGuid(), owner, "Golazo", HighlightKind.Goal, HighlightOrigin.Sent, [], Club, TestData.Now));
+    }
+
+    [Fact]
+    public void The_club_always_covers_the_coach_and_a_player_may_be_covered_by_his_own_license()
+    {
+        var player = HighlightOwner.Player(Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Equal(ErrorCode.HighlightOwnerInvalid,
+            Assert.Throws<DomainException>(() => Highlight.Save(Guid.NewGuid(), CoachOwner, "Gol", HighlightKind.Goal, HighlightOrigin.Manual, [], null, TestData.Now)).Code);
+        Assert.Null(Highlight.Save(Guid.NewGuid(), player, "Gol", HighlightKind.Goal, HighlightOrigin.Manual, [], null, TestData.Now).CoveredByClubId);
+        Assert.Equal(Club, Save(player).CoveredByClubId);
+    }
+
+    [Fact]
+    public void Leaving_the_club_passes_the_players_plays_to_his_account_but_never_the_coachs()
+    {
+        var mine = Save(HighlightOwner.Player(Guid.NewGuid(), Guid.NewGuid()));
+        var coachs = Save(CoachOwner);
+
+        Assert.False(mine.ReleaseClubCover(Guid.NewGuid(), TestData.Now));
+        Assert.True(mine.ReleaseClubCover(Club, TestData.Now));
+        Assert.Null(mine.CoveredByClubId);
+        Assert.False(coachs.ReleaseClubCover(Club, TestData.Now));
+        Assert.Equal(Club, coachs.CoveredByClubId);
     }
 
     [Fact]
@@ -180,9 +205,9 @@ public class HighlightTests
     {
         Assert.Throws<DomainException>(() => Save(CoachOwner, title: " "));
         Assert.Equal(ErrorCode.HighlightKindInvalid,
-            Assert.Throws<DomainException>(() => Highlight.Save(Guid.NewGuid(), CoachOwner, "Gol", (HighlightKind)99, HighlightOrigin.Manual, [], TestData.Now)).Code);
+            Assert.Throws<DomainException>(() => Highlight.Save(Guid.NewGuid(), CoachOwner, "Gol", (HighlightKind)99, HighlightOrigin.Manual, [], Club, TestData.Now)).Code);
     }
 
     private static Highlight Save(HighlightOwner owner, IEnumerable<Guid>? players = null, string title = "Golazo de falta") =>
-        Highlight.Save(Guid.NewGuid(), owner, title, HighlightKind.Goal, HighlightOrigin.Manual, players ?? [], TestData.Now);
+        Highlight.Save(Guid.NewGuid(), owner, title, HighlightKind.Goal, HighlightOrigin.Manual, players ?? [], Club, TestData.Now);
 }
