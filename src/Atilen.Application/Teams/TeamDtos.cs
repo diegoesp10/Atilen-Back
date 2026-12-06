@@ -37,7 +37,9 @@ public sealed record TeamDetailDto(
     [property: System.ComponentModel.Description("Página del equipo en la web que facilita calendario, resultados y plantilla (futbolasturiano.es); null si no viene de ella.")]
     string? SourceUrl = null,
     [property: System.ComponentModel.Description("Desde cuándo está verificado en Atilen el club del equipo; null si el equipo no es de un club con cuenta verificada.")]
-    DateTimeOffset? ClubVerifiedAt = null);
+    DateTimeOffset? ClubVerifiedAt = null,
+    [property: System.ComponentModel.Description("La web y las redes sociales que ha puesto el club del equipo en Atilen; null si el equipo no es de un club con cuenta o no ha puesto ninguna.")]
+    Clubs.ClubSocialLinksDto? ClubSocialLinks = null);
 
 public sealed record TeamProfileDto(
     string? OfficialName,

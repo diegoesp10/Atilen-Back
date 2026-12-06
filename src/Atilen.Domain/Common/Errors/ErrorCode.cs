@@ -142,6 +142,9 @@ public static class ErrorCode
     public const string ClubCrestTooLarge = "club.crest_too_large";
     public const string ClubCrestFormat = "club.crest_format";
     public const string ClubRosterOwnTeamsOnly = "club.roster_own_teams_only";
+    public const string ClubSocialLinkInvalid = "club.social_link_invalid";
+    public const string ClubSocialLinkHttps = "club.social_link_https";
+    public const string ClubWebsiteInvalid = "club.website_invalid";
     public const string ClubNotFound = "club.not_found";
     public const string RosterEntryNotFound = "roster_entry.not_found";
     public const string RosterEntryDuplicateName = "roster_entry.duplicate_name";

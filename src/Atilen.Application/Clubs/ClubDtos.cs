@@ -19,7 +19,31 @@ public sealed record ClubDto(
     [property: Description("Filiales del club (mismo club del catálogo) que aún no están vinculados y se pueden añadir a la licencia. Solo en GET /api/clubs/me y al vincular o desvincular.")]
     IReadOnlyList<ClubFilialDto> AvailableFilials,
     [property: Description("Desde cuándo está verificado el club en Atilen (insignia junto a su nombre); null si no lo está.")]
-    DateTimeOffset? VerifiedAt = null);
+    DateTimeOffset? VerifiedAt = null,
+    [property: Description("Su web y sus redes sociales, que salen en la ficha pública de sus equipos (PUT /api/clubs/me/social-links).")]
+    ClubSocialLinksDto? SocialLinks = null);
+
+[Description("La web del club y sus redes sociales, cada una en su dirección https (null si no la ha puesto).")]
+public sealed record ClubSocialLinksDto(
+    [property: Description("La web propia del club (https://…).")]
+    string? Website,
+    [property: Description("https://www.instagram.com/usuario")]
+    string? Instagram,
+    [property: Description("https://x.com/usuario")]
+    string? X,
+    [property: Description("https://www.facebook.com/usuario, …/profile.php?id=… o …/groups/…")]
+    string? Facebook,
+    [property: Description("https://www.tiktok.com/@usuario")]
+    string? TikTok,
+    [property: Description("https://www.youtube.com/@canal, …/channel/UC…, …/c/… o …/user/…")]
+    string? YouTube)
+{
+    public static ClubSocialLinksDto From(ClubSocialLinks links) =>
+        new(links.Website, links.Instagram, links.X, links.Facebook, links.TikTok, links.YouTube);
+
+    // Para lo público: nada si el club no ha puesto ninguna.
+    public static ClubSocialLinksDto? OrNull(ClubSocialLinks? links) => links is null || links.IsEmpty ? null : From(links);
+}
 
 public sealed record ClubFilialDto(Guid TeamId, string TeamName, string? TeamCrestUrl, string? CompetitionName);
 
@@ -122,7 +146,9 @@ internal static class ClubMapper
                 today))
             .ToList();
 
-        return new ClubDto(club.Id, club.Name, teamsDto, appointmentsDto, withFilials ? await AvailableFilialsAsync(club, stores, cancellationToken) : [], club.VerifiedAt);
+        return new ClubDto(
+            club.Id, club.Name, teamsDto, appointmentsDto, withFilials ? await AvailableFilialsAsync(club, stores, cancellationToken) : [], club.VerifiedAt,
+            ClubSocialLinksDto.From(club.SocialLinks));
     }
 
     private static async Task<IReadOnlyList<ClubFilialDto>> AvailableFilialsAsync(Club club, AccountStores stores, CancellationToken cancellationToken)

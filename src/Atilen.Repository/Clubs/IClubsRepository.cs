@@ -4,6 +4,7 @@ using Atilen.Application.Clubs.Appointments;
 using Atilen.Application.Clubs.Catalog;
 using Atilen.Application.Clubs.ManageTeams;
 using Atilen.Application.Clubs.Roster;
+using Atilen.Application.Clubs.Social;
 using Atilen.Application.Teams;
 using Atilen.Domain.Players;
 using Atilen.Application.Teams.ImportCrest;
@@ -15,6 +16,7 @@ public interface IClubsRepository
 {
     Task<IReadOnlyList<ClubCatalogDto>> GetCatalogAsync(string? search, CancellationToken cancellationToken = default);
     Task<ClubDto> GetMineAsync(CancellationToken cancellationToken = default);
+    Task<ClubSocialLinksDto> SetSocialLinksAsync(ClubSocialLinksRequest request, CancellationToken cancellationToken = default);
     Task<ClubDto> AddTeamAsync(Guid teamId, CancellationToken cancellationToken = default);
     Task<ClubDto> RemoveTeamAsync(Guid teamId, CancellationToken cancellationToken = default);
     Task<ClubSquadDto> OpenSquadAsync(Guid teamId, OpenClubSquadRequest request, CancellationToken cancellationToken = default);
@@ -45,6 +47,23 @@ public sealed record TeamPitchRequest(
     decimal? LengthM,
     [property: Description("Ancho en metros (35-90).")]
     decimal? WidthM);
+
+public sealed record ClubSocialLinksRequest(
+    [property: Description("La web propia del club (https://…); vacía para quitarla. Sin https:// se le pone; con http:// no vale.")]
+    string? Website,
+    [property: Description("El enlace del perfil de Instagram o solo el usuario («@usuario»); vacío para quitarlo.")]
+    string? Instagram,
+    [property: Description("El enlace del perfil de X (también twitter.com) o solo el usuario.")]
+    string? X,
+    [property: Description("El enlace de la página de Facebook (usuario, profile.php?id=… o groups/…) o solo el usuario.")]
+    string? Facebook,
+    [property: Description("El enlace del perfil de TikTok (tiktok.com/@usuario) o solo el usuario.")]
+    string? TikTok,
+    [property: Description("El enlace del canal de YouTube (@canal, channel/UC…, c/… o user/…) o solo el @canal.")]
+    string? YouTube)
+{
+    internal SetClubSocialLinksCommand ToCommand() => new(Website, Instagram, X, Facebook, TikTok, YouTube);
+}
 
 public sealed record ClubTeamRequest(
     [property: Description("Id del equipo (GET /api/teams?competitionId=...).")]
