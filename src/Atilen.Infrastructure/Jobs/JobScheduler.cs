@@ -142,7 +142,7 @@ internal sealed class JobScheduler
                 RealData: true),
             new(JobNames.Grounds,
                 "Campos de fútbol",
-                $"Da de alta en el catálogo los campos nuevos que traen los partidos y busca en OpenStreetMap la dirección y el punto exacto de los que aún no lo tienen (hasta {Atilen.Application.Grounds.SyncGroundsCommand.LocatePerRun} por pasada, una petición por segundo). Solo cuenta un campo o recinto deportivo con ese nombre en Asturias; si no aparece se vuelve a mirar al mes, como mucho tres veces, y el mapa se abre buscando el campo por su nombre.",
+                $"Da de alta en el catálogo los campos nuevos que traen los partidos y busca en OpenStreetMap la dirección y el punto exacto de los que aún no lo tienen (hasta {Atilen.Application.Grounds.SyncGroundsCommand.LocatePerRun} por pasada, de una en una y como mucho 4 búsquedas por minuto, como pide la política de uso del servidor público de OpenStreetMap; lo encontrado se guarda y no se vuelve a buscar). Solo cuenta un campo o recinto deportivo con ese nombre en Asturias; si no aparece se vuelve a mirar al mes, como mucho tres veces, y el mapa se abre buscando el campo por su nombre.",
                 footballMinutes > 0 ? TimeSpan.FromDays(1) : null,
                 TimeSpan.FromMinutes(4),
                 ingest && grounds.Value.Enabled,

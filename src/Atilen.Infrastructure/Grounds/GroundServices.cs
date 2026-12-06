@@ -19,17 +19,36 @@ using Atilen.Infrastructure.RealData;
 
 namespace Atilen.Infrastructure.Grounds;
 
+// Nominatim, el buscador de OpenStreetMap: datos abiertos (ODbL). La política de uso de su servidor público
+// (operations.osmfoundation.org/policies/nominatim) limita un trabajo que se repite, como este, a una búsqueda a la vez y
+// como mucho 4 por minuto, y pide guardar lo encontrado para no repetir búsquedas (el catálogo de campos). Con un
+// Nominatim propio o de un proveedor, el ritmo lo marca DelayMilliseconds.
 public sealed class GroundOptions
 {
     public const string SectionName = "Grounds";
+    public const string PublicServerHost = "nominatim.openstreetmap.org";
+    public static readonly TimeSpan PublicServerMinDelay = TimeSpan.FromSeconds(15);
 
     public bool Enabled { get; set; } = true;
-    // Nominatim, el buscador de OpenStreetMap: datos abiertos (ODbL) con un máximo de una petición por segundo.
-    public string BaseUrl { get; set; } = "https://nominatim.openstreetmap.org/";
+    public string BaseUrl { get; set; } = $"https://{PublicServerHost}/";
     public string UserAgent { get; set; } = "Atilen/1.0 (+https://github.com/diegoesp10/Atilen-Back)";
     // Asturias: oeste, norte, este, sur.
     public string ViewBox { get; set; } = "-7.25,43.75,-4.45,42.85";
-    public int DelayMilliseconds { get; set; } = 1100;
+    public int DelayMilliseconds { get; set; } = (int)PublicServerMinDelay.TotalMilliseconds;
+
+    public bool UsesPublicServer =>
+        Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) && uri.Host.Equals(PublicServerHost, StringComparison.OrdinalIgnoreCase);
+
+    // Espera entre el final de una búsqueda y el principio de la siguiente: con el servidor público, nunca menos de lo que
+    // permite su política, aunque la configuración diga otra cosa.
+    public TimeSpan Delay
+    {
+        get
+        {
+            var configured = TimeSpan.FromMilliseconds(Math.Max(0, DelayMilliseconds));
+            return UsesPublicServer && configured < PublicServerMinDelay ? PublicServerMinDelay : configured;
+        }
+    }
 }
 
 internal sealed class GroundConfiguration : IEntityTypeConfiguration<Ground>
@@ -116,7 +135,7 @@ internal sealed class GroundStore(AppDbContext db) : IGroundStore
 
 // Busca el campo en OpenStreetMap (Nominatim) dentro de Asturias y solo da por bueno un campo o recinto deportivo cuyo
 // nombre contenga el del campo: «Hermanos Llana» → «Campo Municipal Hermanos Llana». Una calle o una escultura con el
-// mismo nombre no cuentan. Una petición por segundo como mucho, como pide su política de uso.
+// mismo nombre no cuentan. Las búsquedas van de una en una y con la espera de GroundOptions.Delay entre ellas.
 internal sealed class NominatimGroundLocator(HttpClient http, IOptions<GroundOptions> options, TimeProvider clock) : IGroundLocator
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
@@ -169,7 +188,7 @@ internal sealed class NominatimGroundLocator(HttpClient http, IOptions<GroundOpt
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            var wait = _lastRequest + TimeSpan.FromMilliseconds(settings.DelayMilliseconds) - clock.GetUtcNow();
+            var wait = _lastRequest + settings.Delay - clock.GetUtcNow();
             if (wait > TimeSpan.Zero) await Task.Delay(wait, clock, cancellationToken);
             try
             {
