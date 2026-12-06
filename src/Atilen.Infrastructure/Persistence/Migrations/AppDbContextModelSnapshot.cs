@@ -3230,6 +3230,102 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                             Code = "federation.community_not_found",
                             Language = "es",
                             Message = "Esa comunidad autónoma no existe."
+                        },
+                        new
+                        {
+                            Code = "highlight.not_found",
+                            Language = "es",
+                            Message = "Esa jugada no existe o no es tuya."
+                        },
+                        new
+                        {
+                            Code = "highlight.not_allowed",
+                            Language = "es",
+                            Message = "Solo el cuerpo técnico y los jugadores de la plantilla pueden guardar jugadas de este vídeo."
+                        },
+                        new
+                        {
+                            Code = "highlight.range_invalid",
+                            Language = "es",
+                            Message = "El tramo de la jugada no es válido: el final tiene que ir después del inicio y dentro del vídeo."
+                        },
+                        new
+                        {
+                            Code = "highlight.length",
+                            Language = "es",
+                            Message = "Una jugada dura entre {0} y {1} segundos."
+                        },
+                        new
+                        {
+                            Code = "highlight.kind_invalid",
+                            Language = "es",
+                            Message = "Ese tipo de jugada no existe."
+                        },
+                        new
+                        {
+                            Code = "highlight.owner_invalid",
+                            Language = "es",
+                            Message = "Las jugadas se guardan en la biblioteca de un técnico o de un jugador."
+                        },
+                        new
+                        {
+                            Code = "highlight.too_many_players",
+                            Language = "es",
+                            Message = "Una jugada puede tener como mucho {0} protagonistas."
+                        },
+                        new
+                        {
+                            Code = "highlight.player_not_in_squad",
+                            Language = "es",
+                            Message = "Los protagonistas tienen que ser jugadores en activo de la plantilla del vídeo."
+                        },
+                        new
+                        {
+                            Code = "highlight.limit_reached",
+                            Language = "es",
+                            Message = "Ya tienes {0} jugadas guardadas, el máximo: borra alguna para guardar más."
+                        },
+                        new
+                        {
+                            Code = "highlight.already_saved",
+                            Language = "es",
+                            Message = "Ya tienes guardado ese mismo tramo del vídeo."
+                        },
+                        new
+                        {
+                            Code = "highlight.not_ready",
+                            Language = "es",
+                            Message = "La jugada todavía se está preparando: en unos segundos se podrá ver."
+                        },
+                        new
+                        {
+                            Code = "highlight.send_not_allowed",
+                            Language = "es",
+                            Message = "Solo el cuerpo técnico vigente de la plantilla puede mandar sus jugadas a los jugadores."
+                        },
+                        new
+                        {
+                            Code = "highlight.no_recipients",
+                            Language = "es",
+                            Message = "Ninguno de esos jugadores tiene cuenta en la app o ya tiene esta jugada."
+                        },
+                        new
+                        {
+                            Code = "highlight.clip_not_pending",
+                            Language = "es",
+                            Message = "La jugada no está en cola para prepararse."
+                        },
+                        new
+                        {
+                            Code = "highlight.clip_not_rendering",
+                            Language = "es",
+                            Message = "La jugada no se está preparando."
+                        },
+                        new
+                        {
+                            Code = "highlight.poster_invalid",
+                            Language = "es",
+                            Message = "La portada de la jugada no es válida."
                         });
                 });
 
@@ -3601,6 +3697,147 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Grounds", (string)null);
+                });
+
+            modelBuilder.Entity("Atilen.Domain.Highlights.Highlight", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClipId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid?>("OwnerCoachId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("OwnerPlayerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SentByName")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerCoachId");
+
+                    b.HasIndex("OwnerPlayerId");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.HasIndex("ClipId", "OwnerUserId")
+                        .IsUnique();
+
+                    b.ToTable("Highlights", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Highlights_Owner", "([OwnerCoachId] IS NOT NULL AND [OwnerPlayerId] IS NULL) OR ([OwnerCoachId] IS NULL AND [OwnerPlayerId] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Atilen.Domain.Highlights.HighlightClip", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("EndSeconds")
+                        .HasPrecision(7, 1)
+                        .HasColumnType("decimal(7,1)");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("RenderedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("RenderingStartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("SquadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("StartSeconds")
+                        .HasPrecision(7, 1)
+                        .HasColumnType("decimal(7,1)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("StorageKey")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("VideoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("TeamId");
+
+                    b.HasIndex("VideoId", "StartSeconds", "EndSeconds")
+                        .IsUnique();
+
+                    b.ToTable("HighlightClips", (string)null);
+                });
+
+            modelBuilder.Entity("Atilen.Domain.Highlights.HighlightPoster", b =>
+                {
+                    b.Property<Guid>("ClipId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("ClipId");
+
+                    b.ToTable("HighlightPosters", (string)null);
                 });
 
             modelBuilder.Entity("Atilen.Domain.Licensing.AccountLicense", b =>
@@ -10832,6 +11069,52 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TeamId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Atilen.Domain.Highlights.Highlight", b =>
+                {
+                    b.HasOne("Atilen.Domain.Highlights.HighlightClip", null)
+                        .WithMany()
+                        .HasForeignKey("ClipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Atilen.Domain.Coaches.Coach", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerCoachId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Atilen.Domain.Players.Player", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerPlayerId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.OwnsMany("Atilen.Domain.Highlights.HighlightPlayer", "Players", b1 =>
+                        {
+                            b1.Property<Guid>("HighlightId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<Guid>("SquadPlayerId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.HasKey("HighlightId", "SquadPlayerId");
+
+                            b1.ToTable("HighlightPlayers", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("HighlightId");
+                        });
+
+                    b.Navigation("Players");
+                });
+
+            modelBuilder.Entity("Atilen.Domain.Highlights.HighlightPoster", b =>
+                {
+                    b.HasOne("Atilen.Domain.Highlights.HighlightClip", null)
+                        .WithOne()
+                        .HasForeignKey("Atilen.Domain.Highlights.HighlightPoster", "ClipId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

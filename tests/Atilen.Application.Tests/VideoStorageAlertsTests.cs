@@ -139,6 +139,11 @@ public class VideoStorageAlertsTests
                     nameof(IVideoUploadStore.GetOpenByTeamsAsync) => Task.FromResult<IReadOnlyList<OpenVideoUpload>>([]),
                     _ => throw new NotSupportedException(method),
                 }),
+                Stub<Domain.Highlights.IHighlightClipStore>((method, _) => method switch
+                {
+                    nameof(Domain.Highlights.IHighlightClipStore.SizeByTeamAsync) => Task.FromResult<IReadOnlyDictionary<Guid, long>>(new Dictionary<Guid, long>()),
+                    _ => throw new NotSupportedException(method),
+                }),
                 new Catalog(),
                 Clock);
         }

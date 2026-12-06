@@ -521,6 +521,7 @@ public class ClubAsStaffTests
             var space = new ClubVideoSpace(
                 Stub<IMatchVideoStore>((method, _) => throw new NotSupportedException(method)),
                 Stub<IVideoUploadStore>((method, _) => throw new NotSupportedException(method)),
+                Stub<Domain.Highlights.IHighlightClipStore>((method, _) => throw new NotSupportedException(method)),
                 Stub<Licensing.ILicensingCatalog>((method, _) => throw new NotSupportedException(method)),
                 TimeProvider.System);
             var storageAlerts = new VideoStorageAlerts(

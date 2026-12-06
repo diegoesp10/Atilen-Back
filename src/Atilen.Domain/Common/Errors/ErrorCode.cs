@@ -488,4 +488,22 @@ public static class ErrorCode
     public const string RescheduleNotConfirmed = "reschedule.not_confirmed";
     public const string RescheduleTextNotAllowed = "reschedule.text_not_allowed";
     public const string FederationCommunityNotFound = "federation.community_not_found";
+
+    // Jugadas destacadas
+    public const string HighlightNotFound = "highlight.not_found";
+    public const string HighlightNotAllowed = "highlight.not_allowed";
+    public const string HighlightRangeInvalid = "highlight.range_invalid";
+    public const string HighlightLength = "highlight.length";
+    public const string HighlightKindInvalid = "highlight.kind_invalid";
+    public const string HighlightOwnerInvalid = "highlight.owner_invalid";
+    public const string HighlightTooManyPlayers = "highlight.too_many_players";
+    public const string HighlightPlayerNotInSquad = "highlight.player_not_in_squad";
+    public const string HighlightLimitReached = "highlight.limit_reached";
+    public const string HighlightAlreadySaved = "highlight.already_saved";
+    public const string HighlightNotReady = "highlight.not_ready";
+    public const string HighlightSendNotAllowed = "highlight.send_not_allowed";
+    public const string HighlightNoRecipients = "highlight.no_recipients";
+    public const string HighlightClipNotPending = "highlight.clip_not_pending";
+    public const string HighlightClipNotRendering = "highlight.clip_not_rendering";
+    public const string HighlightPosterInvalid = "highlight.poster_invalid";
 }

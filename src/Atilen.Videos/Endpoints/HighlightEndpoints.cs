@@ -1,0 +1,120 @@
+using Atilen.Hosting;
+using Atilen.Repository.Highlights;
+
+namespace Atilen.Videos.Endpoints;
+
+// Jugadas destacadas: recortes del vídeo de un partido que el cuerpo técnico y los jugadores de la plantilla guardan en su
+// biblioteca. Viven en el servicio de vídeo porque los recorta él (con el mismo almacén y el mismo ffmpeg).
+internal static class HighlightEndpoints
+{
+    public static IEndpointRouteBuilder MapHighlightEndpoints(this IEndpointRouteBuilder app)
+    {
+        MapFromVideo(app);
+        MapLibrary(app);
+        return app;
+    }
+
+    // Guardar una jugada de un vídeo pasa por la puerta de licencias del equipo que lo subió, como verlo.
+    private static void MapFromVideo(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/media/videos/{videoId:guid}").WithTags("Jugadas destacadas").RequireAuthorization().RequireLicense(LicenseScope.Video);
+
+        group.MapGet("/highlight-editor", (Guid videoId, IHighlightsRepository highlights, CancellationToken ct) => highlights.GetEditorAsync(videoId, ct))
+            .WithName("GetHighlightEditor")
+            .WithSummary("Lo que necesita el editor de jugadas de un vídeo")
+            .WithDescription("Si la cuenta puede guardar jugadas de este vídeo (el cuerpo técnico vigente y los jugadores en activo de la plantilla que lo subió; nunca el club ni quien lo ve con un pase), la duración mínima y máxima de una jugada, cuántas tiene guardadas y el máximo por cuenta (Highlights:MaxPerAccount), y los protagonistas posibles: los jugadores en activo de la plantilla para el cuerpo técnico; para el jugador, solo él.")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPost("/highlights", (Guid videoId, CreateHighlightRequest request, IHighlightsRepository highlights, CancellationToken ct) => highlights.CreateAsync(videoId, request, ct))
+            .WithName("CreateHighlight")
+            .WithSummary("Guardar una jugada del vídeo en la biblioteca propia")
+            .WithDescription("Cuerpo técnico vigente o jugador en activo de la plantilla del vídeo. Un tramo de 3 a 60 s (segundos del archivo, a la décima, como los momentos del Ojeador), título, tipo y protagonistas (el jugador es siempre el protagonista de las suyas). Queda en cola para recortarse (status Pending → Rendering → Ready, en segundos): el recorte es un MP4 propio que cuenta en el espacio de vídeo del club (409 video.club_storage_full si no cabe) y sigue aunque se borre el vídeo. El mismo tramo guardado por varias cuentas es un solo recorte. Con sendToPlayers, el cuerpo técnico se la manda también a los protagonistas que tienen cuenta (aviso HighlightReceived). 409 highlight.already_saved si ya tiene ese tramo; 409 highlight.limit_reached con la biblioteca llena.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+    }
+
+    private static void MapLibrary(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/media/highlights").WithTags("Jugadas destacadas");
+
+        group.MapGet("", (IHighlightsRepository highlights, CancellationToken ct) => highlights.ListMineAsync(ct))
+            .RequireAuthorization()
+            .WithName("ListMyHighlights")
+            .WithSummary("Mis jugadas")
+            .WithDescription("La biblioteca de jugadas de la cuenta (técnico o jugador), de la más nueva a la más antigua: título, tipo, origen (y quién la mandó), partido, tramo, estado del recorte y protagonistas. Se conservan aunque la cuenta deje el club o la plantilla y aunque se borre el vídeo del partido. Solo las ve su dueña.")
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        group.MapPut("/{highlightId:guid}", (Guid highlightId, UpdateHighlightRequest request, IHighlightsRepository highlights, CancellationToken ct) => highlights.UpdateAsync(highlightId, request, ct))
+            .RequireAuthorization()
+            .WithName("UpdateHighlight")
+            .WithSummary("Cambiar título, tipo o protagonistas de una jugada propia")
+            .WithDescription("Los protagonistas solo en las del cuerpo técnico: los que ya estaban se pueden dejar aunque hayan dejado la plantilla; los nuevos, jugadores en activo. El tramo no se cambia: para otro tramo, otra jugada.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapDelete("/{highlightId:guid}", (Guid highlightId, IHighlightsRepository highlights, CancellationToken ct) => highlights.DeleteAsync(highlightId, ct))
+            .RequireAuthorization()
+            .WithName("DeleteHighlight")
+            .WithSummary("Quitar una jugada de la biblioteca propia")
+            .WithDescription("A quien se la mandaron no se le quita la suya. El recorte se borra (y deja de ocupar espacio) cuando ya no lo tiene ninguna cuenta.")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet("/{highlightId:guid}/recipients", (Guid highlightId, IHighlightsRepository highlights, CancellationToken ct) => highlights.GetRecipientsAsync(highlightId, ct))
+            .RequireAuthorization()
+            .WithName("GetHighlightRecipients")
+            .WithSummary("A quién se puede mandar una jugada")
+            .WithDescription("Solo en las del cuerpo técnico vigente de la plantilla del vídeo: sus jugadores en activo, primero los protagonistas, con si tienen cuenta y si ya la tienen.")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPost("/{highlightId:guid}/send", (Guid highlightId, SendHighlightRequest request, IHighlightsRepository highlights, CancellationToken ct) => highlights.SendAsync(highlightId, request, ct))
+            .RequireAuthorization()
+            .WithName("SendHighlight")
+            .WithSummary("Mandar una jugada a jugadores de la plantilla")
+            .WithDescription("Solo el cuerpo técnico vigente. A cada jugador elegido con cuenta le llega su copia en «Mis jugadas» (el mismo recorte, sin ocupar más) y el aviso HighlightReceived; se salta a quien ya la tiene o tiene la biblioteca llena. 409 highlight.no_recipients si no le llega a nadie.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapPost("/{highlightId:guid}/ticket", (Guid highlightId, IHighlightsRepository highlights, CancellationToken ct) => highlights.IssueTicketAsync(highlightId, ct))
+            .RequireAuthorization()
+            .WithName("IssueHighlightTicket")
+            .WithSummary("Ticket de reproducción de una jugada")
+            .WithDescription("Solo la cuenta dueña y con el recorte listo (409 highlight.not_ready mientras se prepara). Para GET /media/highlights/{highlightId}/stream?ticket=..., como el de los vídeos.")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapGet("/{highlightId:guid}/stream", async (Guid highlightId, string ticket, HttpContext http, IHighlightsRepository highlights, CancellationToken ct) =>
+            {
+                var stream = await highlights.OpenStreamAsync(highlightId, ticket, ct);
+                http.Response.Headers.CacheControl = "no-store";
+                if (stream.Redirect is { } link) return Results.Redirect(link.AbsoluteUri);
+                return Results.File(stream.Content!, stream.ContentType, enableRangeProcessing: true);
+            })
+            .WithName("StreamHighlight")
+            .WithSummary("Reproducir una jugada")
+            .WithDescription("Con un ticket vigente de POST /media/highlights/{highlightId}/ticket. Responde 302 a un enlace firmado de R2 del recorte.")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet("/{highlightId:guid}/poster", async (Guid highlightId, HttpContext http, IHighlightsRepository highlights, CancellationToken ct) =>
+            {
+                var poster = await highlights.GetPosterAsync(highlightId, ct);
+                // La portada de un recorte no cambia nunca: el navegador la guarda, solo para esta cuenta.
+                http.Response.Headers.CacheControl = "private, max-age=86400";
+                return Results.File(poster.Content, "image/jpeg");
+            })
+            .RequireAuthorization()
+            .WithName("GetHighlightPoster")
+            .WithSummary("Portada de una jugada")
+            .WithDescription("JPEG de 360 px de alto del fotograma central del recorte; solo la cuenta dueña y cuando el recorte está listo (hasPoster).")
+            .Produces(StatusCodes.Status200OK, contentType: "image/jpeg")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+}

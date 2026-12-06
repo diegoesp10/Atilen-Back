@@ -56,6 +56,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<MatchVideoView> MatchVideoViews => Set<MatchVideoView>();
     public DbSet<VideoAnalysisCrop> VideoAnalysisCrops => Set<VideoAnalysisCrop>();
     public DbSet<VideoAnalyzerHeartbeat> VideoAnalyzerHeartbeats => Set<VideoAnalyzerHeartbeat>();
+    public DbSet<Atilen.Domain.Highlights.HighlightClip> HighlightClips => Set<Atilen.Domain.Highlights.HighlightClip>();
+    public DbSet<Atilen.Domain.Highlights.HighlightPoster> HighlightPosters => Set<Atilen.Domain.Highlights.HighlightPoster>();
+    public DbSet<Atilen.Domain.Highlights.Highlight> Highlights => Set<Atilen.Domain.Highlights.Highlight>();
     public DbSet<AccountLicense> AccountLicenses => Set<AccountLicense>();
     public DbSet<LicensingSettings> LicensingSettings => Set<LicensingSettings>();
     public DbSet<Atilen.Domain.Privacy.CookieDefinition> CookieDefinitions => Set<Atilen.Domain.Privacy.CookieDefinition>();

@@ -7,6 +7,7 @@ using Atilen.Application.Common;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common.Errors;
+using Atilen.Domain.Highlights;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
@@ -129,6 +130,7 @@ internal sealed class CheckVideoStorageHandler(
     ICurrentUser currentUser,
     IMatchVideoStore videos,
     IVideoUploadStore uploads,
+    IHighlightClipStore clips,
     IVideoStorage storage,
     TimeProvider clock) : IQueryHandler<CheckVideoStorageQuery, VideoStorageCheckDto>
 {
@@ -137,7 +139,7 @@ internal sealed class CheckVideoStorageHandler(
         AdminVideoStorage.EnsureAdmin(currentUser);
 
         var list = await videos.GetAllAsync(cancellationToken);
-        var known = await AdminVideoStorage.KnownKeysAsync(list, uploads, cancellationToken);
+        var known = await AdminVideoStorage.KnownKeysAsync(list, uploads, clips, cancellationToken);
         var now = clock.GetUtcNow();
 
         var files = new List<StoredVideoObject>();
@@ -183,6 +185,7 @@ internal sealed class DeleteOrphanVideoFilesHandler(
     ICurrentUser currentUser,
     IMatchVideoStore videos,
     IVideoUploadStore uploads,
+    IHighlightClipStore clips,
     IVideoStorage storage,
     TimeProvider clock) : ICommandHandler<DeleteOrphanVideoFilesCommand, DeleteOrphanVideoFilesResultDto>
 {
@@ -193,7 +196,7 @@ internal sealed class DeleteOrphanVideoFilesHandler(
         AdminVideoStorage.EnsureAdmin(currentUser);
 
         var asked = command.Keys.Distinct(StringComparer.Ordinal).Take(MaxKeys).ToHashSet(StringComparer.Ordinal);
-        var known = await AdminVideoStorage.KnownKeysAsync(await videos.GetAllAsync(cancellationToken), uploads, cancellationToken);
+        var known = await AdminVideoStorage.KnownKeysAsync(await videos.GetAllAsync(cancellationToken), uploads, clips, cancellationToken);
         var now = clock.GetUtcNow();
 
         var deletable = new List<StoredVideoObject>();
@@ -232,11 +235,13 @@ internal static class AdminVideoStorage
 
     public static bool OldEnough(StoredVideoObject file, DateTimeOffset now) => now - file.LastModified >= MinOrphanAge;
 
-    // Las claves que usa algo: los vídeos publicados y el archivo final de las subidas sin cerrar (la clave de la subida
-    // lleva delante la del archivo, separada por «|»).
-    public static async Task<HashSet<string>> KnownKeysAsync(IReadOnlyList<MatchVideo> list, IVideoUploadStore uploads, CancellationToken cancellationToken)
+    // Las claves que usa algo: los vídeos publicados, las jugadas destacadas recortadas y el archivo final de las subidas sin
+    // cerrar (la clave de la subida lleva delante la del archivo, separada por «|»).
+    public static async Task<HashSet<string>> KnownKeysAsync(
+        IReadOnlyList<MatchVideo> list, IVideoUploadStore uploads, IHighlightClipStore clips, CancellationToken cancellationToken)
     {
         var known = list.Select(v => v.StorageKey).ToHashSet(StringComparer.Ordinal);
+        known.UnionWith(await clips.GetStorageKeysAsync(cancellationToken));
         foreach (var upload in await uploads.GetAllAsync(cancellationToken))
         {
             known.Add(upload.StorageKey);

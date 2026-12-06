@@ -58,6 +58,10 @@ public enum AlertKind
     // y cada mensaje; a los dos, el acuerdo, el rechazo, la anulación, el envío a la federación y que el calendario lo
     // recoja. Se resuelve al contestar o al cerrarse la solicitud.
     MatchReschedule = 15,
+
+    // Para el jugador: su cuerpo técnico le manda una jugada del vídeo de un partido; ya la tiene en «Mis jugadas». No se
+    // resuelve: se queda como cualquier aviso leído.
+    HighlightReceived = 16,
 }
 
 // Aviso dentro de la app: la campanita del panel. Cada aviso tiene un solo destinatario: una cuenta de club, un jugador

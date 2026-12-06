@@ -583,6 +583,29 @@ Content-Type: application/json
 GET {{mediaUrl}}/media/videos/{{videoId}}/views
 Authorization: Bearer {{token}}
 
+### Jugadas destacadas: qué deja hacer el editor bajo el vídeo (límites, cuántas llevas y los jugadores de la plantilla)
+GET {{mediaUrl}}/media/videos/{{videoId}}/highlight-editor
+Authorization: Bearer {{token}}
+
+### Jugadas destacadas: guardar un tramo (3 a 60 s); protagonistas y mandarla, solo el cuerpo técnico
+POST {{mediaUrl}}/media/videos/{{videoId}}/highlights
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "startSeconds": 754.3,
+  "endSeconds": 764.3,
+  "title": "Golazo por la escuadra",
+  "kind": "Goal",
+  "origin": "Manual",
+  "playerIds": [],
+  "sendToPlayers": false
+}
+
+### Jugadas destacadas: tu biblioteca (después, POST /media/highlights/{id}/ticket y GET …/stream?ticket=)
+GET {{mediaUrl}}/media/highlights
+Authorization: Bearer {{token}}
+
 ### Administrador, servicio de vídeo: todos los vídeos con club, quién lo subió, estado, tamaño, vistas y archivo, y
 ### dónde se guardan (siempre r2: el bucket y la carpeta del entorno)
 GET {{mediaUrl}}/media/admin/videos

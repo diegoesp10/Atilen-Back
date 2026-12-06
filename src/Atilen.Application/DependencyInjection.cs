@@ -59,6 +59,9 @@ public static class DependencyInjection
         services.AddSingleton<Stats.Predictions.LeagueForecastCache>();
         services.AddScoped<OfficialSheetLocator>();
         services.AddScoped<Videos.Processing.VideoProcessor>();
+        services.AddScoped<Highlights.HighlightRenderer>();
+        services.AddScoped<Highlights.HighlightCards>();
+        services.AddScoped<Highlights.HighlightSending>();
         services.AddScoped<Videos.Analysis.VideoAnalysisQueue>();
         services.AddScoped<Videos.Analysis.VideoAnalysisProcessor>();
         services.AddScoped<Videos.Analysis.VideoAnalysisReader>();

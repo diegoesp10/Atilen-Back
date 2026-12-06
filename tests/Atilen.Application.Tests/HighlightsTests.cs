@@ -1,0 +1,617 @@
+using System.Reflection;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Atilen.Application.Abstractions.Identity;
+using Atilen.Application.Abstractions.Videos;
+using Atilen.Application.Common;
+using Atilen.Application.Highlights;
+using Atilen.Application.Licensing;
+using Atilen.Application.Videos;
+using Atilen.Domain.Alerts;
+using Atilen.Domain.Clubs;
+using Atilen.Domain.Coaches;
+using Atilen.Domain.Common;
+using Atilen.Domain.Common.Errors;
+using Atilen.Domain.Competitions;
+using Atilen.Domain.Highlights;
+using Atilen.Domain.Licensing;
+using Atilen.Domain.Matches;
+using Atilen.Domain.Players;
+using Atilen.Domain.Squads;
+using Atilen.Domain.Teams;
+using Atilen.Domain.Videos;
+using Atilen.Infrastructure.Videos;
+
+namespace Atilen.Application.Tests;
+
+// Jugadas destacadas (Diego, 06-12-2026): el cuerpo técnico y los jugadores de la plantilla guardan tramos del vídeo del
+// partido en su biblioteca; el técnico se las manda a sus jugadores; cada tramo se recorta una vez y cuenta en el espacio
+// del club; la jugada sigue aunque se borre el vídeo.
+public class HighlightsTests
+{
+    [Fact]
+    public async Task The_coach_saves_a_play_with_its_protagonists_and_it_waits_to_be_cut()
+    {
+        var f = new Fixture();
+
+        var card = await f.Create(f.CoachUser, players: [f.Pelayo.Id]);
+
+        var clip = Assert.Single(f.Clips.Items);
+        Assert.Equal((HighlightClipStatus.Pending, f.Video.Id, f.Team.Id), (clip.Status, clip.VideoId, clip.TeamId));
+        Assert.Equal((754.3m, 769.0m), (card.StartSeconds, card.EndSeconds));
+        Assert.Equal("CD Vallobín vs Real Titánico", card.MatchTitle);
+        Assert.Equal("Pelayo Fernández", Assert.Single(card.Players).Name);
+        Assert.True(card.CanSend);
+        Assert.False(card.HasPoster);
+        Assert.Equal(1, f.Wakes);
+    }
+
+    [Fact]
+    public async Task The_player_is_always_the_protagonist_of_his_own_plays()
+    {
+        var f = new Fixture();
+
+        var card = await f.Create(f.PelayoUser, players: [f.Iyan.Id]);
+
+        Assert.Equal(f.Pelayo.Id, Assert.Single(card.Players).SquadPlayerId);
+        Assert.False(card.CanSend);
+        Assert.Equal(f.PelayoAccount.Id, Assert.Single(f.Highlights.Items).OwnerPlayerId);
+    }
+
+    [Fact]
+    public async Task The_club_and_whoever_is_not_in_the_squad_cannot_save_plays()
+    {
+        var f = new Fixture();
+        var outsider = Coach.Register(Guid.NewGuid(), "Técnico de fuera", f.Clock.GetUtcNow());
+
+        var club = await Assert.ThrowsAsync<ForbiddenException>(() => f.Create(new User(f.Club.UserId, ClubId: f.Club.Id)));
+        var stranger = await Assert.ThrowsAsync<ForbiddenException>(() => f.Create(new User(outsider.UserId, CoachId: outsider.Id)));
+
+        Assert.Equal(ErrorCode.HighlightOwnerInvalid, club.Code);
+        Assert.Equal(ErrorCode.HighlightNotAllowed, stranger.Code);
+        Assert.Empty(f.Clips.Items);
+    }
+
+    [Fact]
+    public async Task The_same_stretch_is_cut_once_and_nobody_saves_it_twice()
+    {
+        var f = new Fixture();
+
+        await f.Create(f.CoachUser);
+        await f.Create(f.PelayoUser);
+        var twice = await Assert.ThrowsAsync<ConflictException>(() => f.Create(f.CoachUser));
+
+        Assert.Single(f.Clips.Items);
+        Assert.Equal(2, f.Highlights.Items.Count);
+        Assert.Equal(ErrorCode.HighlightAlreadySaved, twice.Code);
+    }
+
+    [Fact]
+    public async Task Protagonists_are_active_players_of_the_squad()
+    {
+        var f = new Fixture();
+        f.Squad.RemovePlayer(f.Iyan.Id, f.Clock.GetUtcNow());
+
+        var error = await Assert.ThrowsAsync<DomainException>(() => f.Create(f.CoachUser, players: [f.Iyan.Id]));
+
+        Assert.Equal(ErrorCode.HighlightPlayerNotInSquad, error.Code);
+    }
+
+    [Fact]
+    public async Task A_full_library_saves_no_more()
+    {
+        var f = new Fixture(maxPerAccount: 1);
+        await f.Create(f.CoachUser);
+
+        var error = await Assert.ThrowsAsync<ConflictException>(() => f.Create(f.CoachUser, start: 100, end: 110));
+
+        Assert.Equal(ErrorCode.HighlightLimitReached, error.Code);
+    }
+
+    [Fact]
+    public async Task A_new_clip_has_to_fit_in_the_club_space()
+    {
+        var f = new Fixture { Stored = StorageUnits.Gb(50) };
+
+        var error = await Assert.ThrowsAsync<ConflictException>(() => f.Create(f.CoachUser));
+
+        Assert.Equal(ErrorCode.VideoClubStorageFull, error.Code);
+        Assert.Empty(f.Clips.Items);
+        Assert.Contains(f.Alerts, a => a.Kind == AlertKind.VideoStorageLow);
+    }
+
+    [Fact]
+    public async Task The_coach_sends_a_play_to_the_players_with_an_account_and_each_gets_a_copy()
+    {
+        var f = new Fixture();
+        var card = await f.Create(f.CoachUser, players: [f.Pelayo.Id]);
+
+        var result = await f.Send(f.CoachUser).Handle(new(card.Id, [f.Pelayo.Id, f.Xuan.Id, f.Iyan.Id]), default);
+
+        Assert.Equal(["Iyán Suárez", "Pelayo Fernández"], result.Sent);
+        Assert.Equal(["Xuan Sin Cuenta"], result.Skipped);
+        var copy = f.Highlights.Items.Single(h => h.OwnerPlayerId == f.PelayoAccount.Id);
+        Assert.Equal((HighlightOrigin.Sent, "Abel Pablo", card.Title), (copy.Origin, copy.SentByName, copy.Title));
+        Assert.Equal([f.Pelayo.Id], copy.Players.Select(p => p.SquadPlayerId));
+        Assert.Single(f.Clips.Items);
+        Assert.Equal(2, f.Alerts.Count(a => a.Kind == AlertKind.HighlightReceived && a.Link == "/mis-jugadas"));
+
+        var again = await Assert.ThrowsAsync<ConflictException>(() => f.Send(f.CoachUser).Handle(new(card.Id, [f.Pelayo.Id, f.Xuan.Id]), default));
+        Assert.Equal(ErrorCode.HighlightNoRecipients, again.Code);
+    }
+
+    [Fact]
+    public async Task Saving_and_sending_at_once_reaches_the_protagonists()
+    {
+        var f = new Fixture();
+
+        await f.Create(f.CoachUser, players: [f.Pelayo.Id, f.Xuan.Id], send: true);
+
+        Assert.Equal(2, f.Highlights.Items.Count);
+        Assert.Contains(f.Highlights.Items, h => h.OwnerPlayerId == f.PelayoAccount.Id && h.Origin == HighlightOrigin.Sent);
+    }
+
+    [Fact]
+    public async Task Only_the_coach_sends_and_only_his_own_plays()
+    {
+        var f = new Fixture();
+        var mine = await f.Create(f.PelayoUser);
+        var coachs = await f.Create(f.CoachUser, start: 100, end: 110);
+
+        var player = await Assert.ThrowsAsync<ForbiddenException>(() => f.Send(f.PelayoUser).Handle(new(mine.Id, [f.Iyan.Id]), default));
+        var other = await Assert.ThrowsAsync<NotFoundException>(() => f.Send(f.AssistantUser).Handle(new(coachs.Id, [f.Iyan.Id]), default));
+
+        Assert.Equal(ErrorCode.HighlightSendNotAllowed, player.Code);
+        Assert.Equal(ErrorCode.HighlightNotFound, other.Code);
+    }
+
+    [Fact]
+    public async Task Deleting_keeps_the_copies_of_others_and_the_clip_goes_with_the_last_one()
+    {
+        var f = new Fixture();
+        var coachs = await f.Create(f.CoachUser, players: [f.Pelayo.Id], send: true);
+        var clip = f.Clips.Items.Single();
+        f.Render(clip, "clubs/cd-vallobin/jugadas/golazo.mp4");
+
+        await f.Delete(f.CoachUser).Handle(new(coachs.Id), default);
+        Assert.Single(f.Clips.Items);
+        Assert.Empty(f.DeletedFiles);
+
+        var pelayos = f.Highlights.Items.Single();
+        await f.Delete(f.PelayoUser).Handle(new(pelayos.Id), default);
+        Assert.Empty(f.Clips.Items);
+        Assert.Equal(["clubs/cd-vallobin/jugadas/golazo.mp4"], f.DeletedFiles);
+    }
+
+    [Fact]
+    public async Task A_play_is_watched_by_its_owner_once_it_is_cut()
+    {
+        var f = new Fixture();
+        var card = await f.Create(f.CoachUser);
+
+        var notYet = await Assert.ThrowsAsync<ConflictException>(() => f.IssueTicket(f.CoachUser).Handle(new(card.Id), default));
+        Assert.Equal(ErrorCode.HighlightNotReady, notYet.Code);
+
+        f.Render(f.Clips.Items.Single(), "clubs/cd-vallobin/jugadas/golazo.mp4");
+        var ticket = await f.IssueTicket(f.CoachUser).Handle(new(card.Id), default);
+        var stream = await f.OpenStream().Handle(new(card.Id, ticket.Ticket), default);
+        Assert.Equal(new Uri("https://r2.example/clubs/cd-vallobin/jugadas/golazo.mp4"), stream.Redirect);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => f.IssueTicket(f.PelayoUser).Handle(new(card.Id), default));
+        var someoneElse = f.Tickets.Issue(card.Id, f.PelayoAccount.UserId).Ticket;
+        await Assert.ThrowsAsync<NotFoundException>(() => f.OpenStream().Handle(new(card.Id, someoneElse), default));
+    }
+
+    [Fact]
+    public async Task Each_account_lists_only_its_own_plays_and_they_survive_the_video()
+    {
+        var f = new Fixture();
+        await f.Create(f.CoachUser);
+        await f.Create(f.PelayoUser, start: 100, end: 110);
+        f.Video.Delete(f.Clock.GetUtcNow());
+
+        var coachs = await f.List(f.CoachUser).Handle(new(), default);
+        var pelayos = await f.List(f.PelayoUser).Handle(new(), default);
+
+        Assert.Equal(754.3m, Assert.Single(coachs).StartSeconds);
+        Assert.Equal(100m, Assert.Single(pelayos).StartSeconds);
+    }
+
+    [Fact]
+    public async Task The_renderer_cuts_the_stretch_publishes_it_next_to_the_club_videos_and_keeps_the_poster()
+    {
+        var f = new Fixture();
+        await f.Create(f.CoachUser);
+        var renderer = f.Renderer();
+
+        var clip = await renderer.ClaimNextAsync(default);
+        await renderer.RenderAsync(clip!, default);
+
+        Assert.True(clip!.IsReady);
+        Assert.Equal((754.3, 14.7), (f.Clipper.LastStart, f.Clipper.LastSeconds));
+        Assert.StartsWith("clubs/cd-vallobin/jugadas/", clip.StorageKey);
+        Assert.Contains("-jugada-12m34s", clip.StorageKey);
+        Assert.Equal(1080, clip.Height);
+        Assert.NotNull(f.Clips.Posters.GetValueOrDefault(clip.Id));
+    }
+
+    [Fact]
+    public async Task A_clip_whose_video_was_deleted_cannot_be_cut_and_a_failure_retries()
+    {
+        var f = new Fixture();
+        await f.Create(f.CoachUser);
+        await f.Create(f.CoachUser, start: 100, end: 110);
+        var renderer = f.Renderer();
+
+        f.Clipper.Fail = true;
+        var failing = await renderer.ClaimNextAsync(default);
+        await renderer.RenderAsync(failing!, default);
+        Assert.Equal((HighlightClipStatus.Pending, "ffmpeg salió con 1"), (failing!.Status, failing.Error));
+        Assert.Empty(f.Published);
+
+        f.Video.Delete(f.Clock.GetUtcNow());
+        var orphan = await renderer.ClaimNextAsync(default);
+        await renderer.RenderAsync(orphan!, default);
+        Assert.Equal(HighlightClipStatus.Failed, orphan!.Status);
+    }
+
+    [Fact]
+    public async Task Clips_nobody_keeps_are_purged_after_a_while()
+    {
+        var f = new Fixture();
+        await f.Create(f.CoachUser);
+        f.Render(f.Clips.Items.Single(), "clubs/cd-vallobin/jugadas/golazo.mp4");
+        f.Highlights.Items.Clear();
+
+        Assert.Equal(0, await f.Renderer().PurgeUnusedAsync(default));
+        f.Clock.Advance(TimeSpan.FromHours(25));
+        Assert.Equal(1, await f.Renderer().PurgeUnusedAsync(default));
+
+        Assert.Empty(f.Clips.Items);
+        Assert.Equal(["clubs/cd-vallobin/jugadas/golazo.mp4"], f.DeletedFiles);
+    }
+
+    [Fact]
+    public async Task The_club_space_counts_the_highlight_clips()
+    {
+        var f = new Fixture { Stored = StorageUnits.Gb(10) };
+        await f.Create(f.CoachUser);
+        f.Render(f.Clips.Items.Single(), "clubs/cd-vallobin/jugadas/golazo.mp4", sizeBytes: StorageUnits.Gb(1));
+
+        var summary = await f.Space.DescribeAsync(f.Club, f.License, default);
+
+        Assert.Equal(StorageUnits.Gb(11), summary.UsedBytes);
+    }
+
+    private sealed record User(Guid? UserId, Guid? PlayerId = null, Guid? CoachId = null, Guid? ClubId = null) : ICurrentUser
+    {
+        public bool IsAuthenticated => true;
+        public AccountType? AccountType => PlayerId != null ? Abstractions.Identity.AccountType.Player
+            : CoachId != null ? Abstractions.Identity.AccountType.Coach
+            : Abstractions.Identity.AccountType.Club;
+    }
+
+    private sealed class Fixture
+    {
+        public Clock Clock { get; } = new(new DateTimeOffset(2026, 12, 6, 18, 0, 0, TimeSpan.Zero));
+        public Club Club { get; }
+        public AccountLicense License { get; }
+        public Team Team { get; } = Team.Create("CD Vallobín", "VAL", null);
+        public Team Rival { get; } = Team.Create("Real Titánico", "TIT", null);
+        public Coach Uploader { get; }
+        public Coach Assistant { get; }
+        public Player PelayoAccount { get; }
+        public Player IyanAccount { get; }
+        public Match Played { get; }
+        public Squad Squad { get; }
+        public SquadPlayer Pelayo { get; }
+        public SquadPlayer Iyan { get; }
+        public SquadPlayer Xuan { get; }
+        public MatchVideo Video { get; }
+        public MemoryClips Clips { get; } = new();
+        public MemoryHighlights Highlights { get; } = new();
+        public List<Alert> Alerts { get; } = [];
+        public List<string> DeletedFiles { get; } = [];
+        public List<string> Published { get; } = [];
+        public FakeClipper Clipper { get; } = new();
+        public MemoryVideoTickets Tickets { get; }
+        public ClubVideoSpace Space { get; }
+        public long Stored { get; set; }
+        public int Wakes { get; private set; }
+
+        public User CoachUser => new(Uploader.UserId, CoachId: Uploader.Id);
+        public User AssistantUser => new(Assistant.UserId, CoachId: Assistant.Id);
+        public User PelayoUser => new(PelayoAccount.UserId, PlayerId: PelayoAccount.Id);
+
+        private readonly IOptions<HighlightOptions> _options;
+        private readonly string _work = Path.Combine(Path.GetTempPath(), "tt-jugadas-" + Guid.NewGuid().ToString("N"));
+
+        public Fixture(int maxPerAccount = 200)
+        {
+            var now = Clock.GetUtcNow();
+            _options = Options.Create(new HighlightOptions { MaxPerAccount = maxPerAccount, MaxAttempts = 2 });
+            Club = Club.Register(Guid.NewGuid(), "CD Vallobín", now);
+            Club.AddTeam(Team.Id, now);
+            License = AccountLicense.StartForClub(Club.Id, DateOnly.FromDateTime(now.UtcDateTime), 30, now);
+            Uploader = Coach.Register(Guid.NewGuid(), "Abel Pablo", now);
+            Assistant = Coach.Register(Guid.NewGuid(), "Nel Ayudante", now);
+            PelayoAccount = Player.Register(Guid.NewGuid(), "Pelayo Fernández", Position.Forward, null, now);
+            IyanAccount = Player.Register(Guid.NewGuid(), "Iyán Suárez", Position.Midfielder, null, now);
+
+            var competition = Competition.Create("Liga", "Primera", CompetitionLevel.Regional, 1, null, "Asturias", null);
+            var season = competition.AddSeason("2026/2027", new(2026, 8, 1), new(2027, 6, 30), null);
+            Played = Match.Schedule(season.Id, 1, Team.Id, Rival.Id, now.AddDays(-2), null, null);
+
+            Squad = Squad.Create(Team.Id, season.Id, Uploader.Id, now);
+            Squad.AddStaff(Assistant.Id, StaffRole.AssistantCoach, now);
+            Pelayo = Squad.LinkPlayer(Squad.AddPlayer("Pelayo Fernández", Position.Forward, null, null, now).Id, PelayoAccount.Id);
+            Iyan = Squad.LinkPlayer(Squad.AddPlayer("Iyán Suárez", Position.Midfielder, null, null, now).Id, IyanAccount.Id);
+            Xuan = Squad.AddPlayer("Xuan Sin Cuenta", Position.Defender, null, null, now);
+
+            // 90 minutos en 2,7 GB: unos 500 KB por segundo.
+            Video = MatchVideo.Upload(Squad.Id, Team.Id, Played.Id, season.Id, Uploader.Id, VideoPart.Full, "CD Vallobín vs Real Titánico 04-12-2026",
+                "partido.mp4", "video/mp4", 2_700_000_000, "clubs/cd-vallobin/partido.mp4", now);
+            Video.StartProcessing(now);
+            Video.KeepOriginal(5400, 1080, now);
+
+            Tickets = new MemoryVideoTickets(new MemoryCache(new MemoryCacheOptions()), Options.Create(new VideoOptions()), Clock);
+            Space = new ClubVideoSpace(VideoStore, UploadStore, Clips, Catalog, Clock);
+        }
+
+        public Task<HighlightDto> Create(User user, IReadOnlyList<Guid>? players = null, decimal start = 754.34m, decimal end = 769m, bool send = false) =>
+            new CreateHighlightHandler(user, VideoStore, SquadStore, ClubStore, CoachStore, Clips, Highlights, Sending, Cards(user), Gate, Space,
+                    StorageAlerts, Signal, _options, Unit, Clock)
+                .Handle(new CreateHighlightCommand(Video.Id, start, end, "Golazo de Pelayo", HighlightKind.Goal, HighlightOrigin.Manual, players ?? [], send), default);
+
+        public SendHighlightHandler Send(User user) => new(user, Highlights, Clips, SquadStore, CoachStore, Sending, _options, Unit, Clock);
+
+        public DeleteHighlightHandler Delete(User user) => new(user, Highlights, Clips, Storage, Unit);
+
+        public IssueHighlightTicketHandler IssueTicket(User user) => new(user, Highlights, Clips, Tickets);
+
+        public OpenHighlightStreamHandler OpenStream() => new(Tickets, Highlights, Clips, Storage);
+
+        public ListMyHighlightsHandler List(User user) => new(user, Highlights, Cards(user));
+
+        public HighlightRenderer Renderer() => new(Clips, Highlights, VideoStore, MatchStore, TeamStore, ClubStore, Storage, Clipper, _options, Unit, Clock,
+            NullLogger<HighlightRenderer>.Instance);
+
+        // Lo que deja el recortador al terminar, sin pasar por ffmpeg.
+        public void Render(HighlightClip clip, string key, long sizeBytes = 4_000_000)
+        {
+            clip.StartRendering(Clock.GetUtcNow());
+            clip.Rendered(key, sizeBytes, 720, Clock.GetUtcNow());
+        }
+
+        private HighlightCards Cards(User user) => new(Clips, MatchStore, TeamStore, SquadStore, user, Clock);
+
+        private HighlightSending Sending => new(Highlights, PlayerStore, AlertStore, TeamStore, MatchStore);
+
+        private VideoStorageAlerts StorageAlerts => new(AlertStore, Space, ClubStore,
+            Stub<ILicenseStore>((method, _) => throw new NotSupportedException(method)), Clock);
+
+        private IHighlightRenderSignal Signal => Stub<IHighlightRenderSignal>((method, _) => method == nameof(IHighlightRenderSignal.Wake)
+            ? Wake()
+            : throw new NotSupportedException(method));
+
+        private IMatchVideoStore VideoStore => Stub<IMatchVideoStore>((method, args) => method switch
+        {
+            nameof(IMatchVideoStore.GetByIdAsync) => Task.FromResult((Guid)args![0]! == Video.Id ? Video : null),
+            nameof(IMatchVideoStore.SizeByTeamAsync) => Task.FromResult<IReadOnlyDictionary<Guid, long>>(new Dictionary<Guid, long> { [Team.Id] = Stored }),
+            _ => throw new NotSupportedException(method),
+        });
+
+        private IVideoUploadStore UploadStore => Stub<IVideoUploadStore>((method, _) => method == nameof(IVideoUploadStore.GetOpenByTeamsAsync)
+            ? Task.FromResult<IReadOnlyList<OpenVideoUpload>>([])
+            : throw new NotSupportedException(method));
+
+        private ISquadStore SquadStore => Stub<ISquadStore>((method, args) => method switch
+        {
+            nameof(ISquadStore.GetByIdAsync) => Task.FromResult((Guid)args![0]! == Squad.Id ? Squad : null),
+            nameof(ISquadStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Squad>>(((IEnumerable<Guid>)args![0]!).Contains(Squad.Id) ? [Squad] : []),
+            _ => throw new NotSupportedException(method),
+        });
+
+        private IClubStore ClubStore => Stub<IClubStore>((method, args) => method switch
+        {
+            nameof(IClubStore.GetByTeamAsync) => Task.FromResult((Guid)args![0]! == Team.Id ? Club : null),
+            nameof(IClubStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Club>>([Club]),
+            nameof(IClubStore.GetByIdAsync) => Task.FromResult((Guid)args![0]! == Club.Id ? Club : null),
+            _ => throw new NotSupportedException(method),
+        });
+
+        private ICoachStore CoachStore => Stub<ICoachStore>((method, args) => method switch
+        {
+            nameof(ICoachStore.GetByUserIdAsync) => Task.FromResult(new[] { Uploader, Assistant }.FirstOrDefault(c => c.UserId == (Guid)args![0]!)),
+            _ => throw new NotSupportedException(method),
+        });
+
+        private IPlayerStore PlayerStore => Stub<IPlayerStore>((method, args) => method switch
+        {
+            nameof(IPlayerStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Player>>(
+                new[] { PelayoAccount, IyanAccount }.Where(p => ((IEnumerable<Guid>)args![0]!).Contains(p.Id)).ToList()),
+            _ => throw new NotSupportedException(method),
+        });
+
+        private ITeamStore TeamStore => Stub<ITeamStore>((method, _) => method switch
+        {
+            nameof(ITeamStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Team>>([Team, Rival]),
+            _ => throw new NotSupportedException(method),
+        });
+
+        private IMatchStore MatchStore => Stub<IMatchStore>((method, args) => method switch
+        {
+            nameof(IMatchStore.GetByIdAsync) => Task.FromResult((Guid)args![0]! == Played.Id ? Played : null),
+            nameof(IMatchStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Match>>(((IEnumerable<Guid>)args![0]!).Contains(Played.Id) ? [Played] : []),
+            _ => throw new NotSupportedException(method),
+        });
+
+        private IAlertStore AlertStore => Stub<IAlertStore>((method, args) => method switch
+        {
+            nameof(IAlertStore.GetForAsync) => Task.FromResult<IReadOnlyList<Alert>>(Alerts.Where(a => a.ClubId == (Guid?)args![0]).ToList()),
+            nameof(IAlertStore.Add) => AddAlert((Alert)args![0]!),
+            _ => throw new NotSupportedException(method),
+        });
+
+        private ILicenseGate Gate => Stub<ILicenseGate>((method, _) => method == nameof(ILicenseGate.EnsureForClubAsync)
+            ? Task.FromResult(License)
+            : throw new NotSupportedException(method));
+
+        private ILicensingCatalog Catalog => Stub<ILicensingCatalog>((method, _) => method == nameof(ILicensingCatalog.GetAsync)
+            ? Task.FromResult(LicensingSettings.CreateDefault(Clock.GetUtcNow()))
+            : throw new NotSupportedException(method));
+
+        // Un almacén de mentira: el archivo de trabajo es un archivo temporal y lo publicado sale con un enlace firmado.
+        private IVideoStorage Storage => Stub<IVideoStorage>((method, args) => method switch
+        {
+            nameof(IVideoStorage.NewWorkFile) => NewWorkFile((string)args![0]!),
+            nameof(IVideoStorage.DiscardWorkFile) => Discard((string)args![0]!),
+            nameof(IVideoStorage.ProcessingLinkAsync) => Task.FromResult<Uri?>(new Uri($"https://r2.example/{args![0]}?firma")),
+            nameof(IVideoStorage.LocalCopyAsync) => Task.FromResult(new VideoLocalCopy(Path.Combine(_work, "partido.mp4"))),
+            nameof(IVideoStorage.PublishAsync) => Task.FromResult(Publish((VideoObjectName)args![1]!)),
+            nameof(IVideoStorage.DirectLinkAsync) => Task.FromResult<Uri?>(new Uri($"https://r2.example/{args![0]}")),
+            nameof(IVideoStorage.DeleteAsync) => DeleteFile((string)args![0]!),
+            _ => throw new NotSupportedException(method),
+        });
+
+        private IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
+
+        private Task DeleteFile(string key)
+        {
+            DeletedFiles.Add(key);
+            return Task.CompletedTask;
+        }
+
+        private object? Wake()
+        {
+            Wakes++;
+            return null;
+        }
+
+        private object? AddAlert(Alert alert)
+        {
+            Alerts.Add(alert);
+            return null;
+        }
+
+        private string NewWorkFile(string extension)
+        {
+            Directory.CreateDirectory(_work);
+            return Path.Combine(_work, Guid.NewGuid().ToString("N") + extension);
+        }
+
+        private static object? Discard(string file)
+        {
+            File.Delete(file);
+            return null;
+        }
+
+        private string Publish(VideoObjectName name)
+        {
+            var key = $"{name.Folder}/{name.Stem}-1a2b3c4d5e6f{name.Extension}";
+            Published.Add(key);
+            return key;
+        }
+    }
+
+    public sealed class FakeClipper : IVideoClipper
+    {
+        public bool Fail { get; set; }
+        public double LastStart { get; private set; }
+        public double LastSeconds { get; private set; }
+
+        public bool IsAvailable => true;
+
+        public async Task<ClipResult> CutAsync(string source, string output, double startSeconds, double seconds, TranscodeProfile profile, CancellationToken cancellationToken)
+        {
+            if (Fail) throw new VideoTranscodeException("ffmpeg salió con 1");
+            (LastStart, LastSeconds) = (startSeconds, seconds);
+            await File.WriteAllBytesAsync(output, new byte[2048], cancellationToken);
+            return new ClipResult(2048, seconds, profile.MaxHeight ?? 1080);
+        }
+
+        public Task<byte[]> PosterAsync(string clip, string workFile, double atSeconds, int height, CancellationToken cancellationToken) =>
+            Task.FromResult<byte[]>([0xFF, 0xD8, 0xFF, 0xD9]);
+    }
+
+    public sealed class MemoryClips : IHighlightClipStore
+    {
+        public List<HighlightClip> Items { get; } = [];
+        public Dictionary<Guid, HighlightPoster> Posters { get; } = [];
+
+        public Task<HighlightClip?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(Items.FirstOrDefault(c => c.Id == id));
+
+        public Task<IReadOnlyList<HighlightClip>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<HighlightClip>>(Items.Where(c => ids.Contains(c.Id)).ToList());
+
+        public Task<HighlightClip?> FindAsync(Guid videoId, decimal startSeconds, decimal endSeconds, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.FirstOrDefault(c => c.VideoId == videoId && c.StartSeconds == startSeconds && c.EndSeconds == endSeconds));
+
+        public Task<HighlightClip?> GetNextPendingAsync(int maxAttempts, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.Where(c => c.AwaitsRendering(maxAttempts)).OrderBy(c => c.CreatedAt).FirstOrDefault());
+
+        public Task<IReadOnlyList<HighlightClip>> GetRenderingAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<HighlightClip>>(Items.Where(c => c.Status == HighlightClipStatus.Rendering).ToList());
+
+        public Task<IReadOnlyList<HighlightClip>> GetUnusedAsync(DateTimeOffset olderThan, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<HighlightClip>>(Items.Where(c => c.CreatedAt < olderThan && c.Status != HighlightClipStatus.Rendering).Take(take).ToList());
+
+        public Task<IReadOnlyDictionary<Guid, long>> SizeByTeamAsync(IReadOnlyCollection<Guid>? teamIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, long>>(Items
+                .Where(c => c.IsReady && (teamIds is null || teamIds.Contains(c.TeamId)))
+                .GroupBy(c => c.TeamId)
+                .ToDictionary(g => g.Key, g => g.Sum(c => c.SizeBytes)));
+
+        public Task<int> CountByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.Count(c => c.IsReady && teamIds.Contains(c.TeamId)));
+
+        public Task<IReadOnlyList<string>> GetStorageKeysAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<string>>(Items.Where(c => c.StorageKey is not null).Select(c => c.StorageKey!).ToList());
+
+        public Task<HighlightPoster?> GetPosterAsync(Guid clipId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Posters.GetValueOrDefault(clipId));
+
+        public void Add(HighlightClip clip) => Items.Add(clip);
+
+        public void AddPoster(HighlightPoster poster) => Posters[poster.ClipId] = poster;
+
+        public void Remove(HighlightClip clip) => Items.Remove(clip);
+    }
+
+    public sealed class MemoryHighlights : IHighlightStore
+    {
+        public List<Highlight> Items { get; } = [];
+
+        public Task<Highlight?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(Items.FirstOrDefault(h => h.Id == id));
+
+        public Task<IReadOnlyList<Highlight>> GetByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Highlight>>(Items.Where(h => h.OwnerUserId == ownerUserId).ToList());
+
+        public Task<IReadOnlyList<Highlight>> GetByClipAsync(Guid clipId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Highlight>>(Items.Where(h => h.ClipId == clipId).ToList());
+
+        public Task<int> CountByOwnerAsync(Guid ownerUserId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.Count(h => h.OwnerUserId == ownerUserId));
+
+        public Task<bool> AnyForClipAsync(Guid clipId, CancellationToken cancellationToken = default) => Task.FromResult(Items.Any(h => h.ClipId == clipId));
+
+        public void Add(Highlight highlight) => Items.Add(highlight);
+
+        public void Remove(Highlight highlight) => Items.Remove(highlight);
+    }
+
+    public sealed class Clock(DateTimeOffset now) : TimeProvider
+    {
+        private DateTimeOffset _now = now;
+        public override DateTimeOffset GetUtcNow() => _now;
+        public void Advance(TimeSpan by) => _now += by;
+    }
+
+    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
+    {
+        var stub = DispatchProxy.Create<T, ClubAsStaffTests.StoreProxy>();
+        ((ClubAsStaffTests.StoreProxy)(object)stub).Call = call;
+        return stub;
+    }
+}

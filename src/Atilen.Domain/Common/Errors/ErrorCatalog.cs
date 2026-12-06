@@ -468,6 +468,22 @@ public static class ErrorCatalog
         (ErrorCode.RescheduleNotConfirmed, "Confirma que lo aceptas: el acuerdo se manda a la federación."),
         (ErrorCode.RescheduleTextNotAllowed, "No se permiten palabras malsonantes ni insultos ({0}): escribe con respeto al otro equipo."),
         (ErrorCode.FederationCommunityNotFound, "Esa comunidad autónoma no existe."),
+        (ErrorCode.HighlightNotFound, "Esa jugada no existe o no es tuya."),
+        (ErrorCode.HighlightNotAllowed, "Solo el cuerpo técnico y los jugadores de la plantilla pueden guardar jugadas de este vídeo."),
+        (ErrorCode.HighlightRangeInvalid, "El tramo de la jugada no es válido: el final tiene que ir después del inicio y dentro del vídeo."),
+        (ErrorCode.HighlightLength, "Una jugada dura entre {0} y {1} segundos."),
+        (ErrorCode.HighlightKindInvalid, "Ese tipo de jugada no existe."),
+        (ErrorCode.HighlightOwnerInvalid, "Las jugadas se guardan en la biblioteca de un técnico o de un jugador."),
+        (ErrorCode.HighlightTooManyPlayers, "Una jugada puede tener como mucho {0} protagonistas."),
+        (ErrorCode.HighlightPlayerNotInSquad, "Los protagonistas tienen que ser jugadores en activo de la plantilla del vídeo."),
+        (ErrorCode.HighlightLimitReached, "Ya tienes {0} jugadas guardadas, el máximo: borra alguna para guardar más."),
+        (ErrorCode.HighlightAlreadySaved, "Ya tienes guardado ese mismo tramo del vídeo."),
+        (ErrorCode.HighlightNotReady, "La jugada todavía se está preparando: en unos segundos se podrá ver."),
+        (ErrorCode.HighlightSendNotAllowed, "Solo el cuerpo técnico vigente de la plantilla puede mandar sus jugadas a los jugadores."),
+        (ErrorCode.HighlightNoRecipients, "Ninguno de esos jugadores tiene cuenta en la app o ya tiene esta jugada."),
+        (ErrorCode.HighlightClipNotPending, "La jugada no está en cola para prepararse."),
+        (ErrorCode.HighlightClipNotRendering, "La jugada no se está preparando."),
+        (ErrorCode.HighlightPosterInvalid, "La portada de la jugada no es válida."),
     ];
 
     private static readonly Dictionary<string, string> Defaults = Spanish.ToDictionary(e => e.Code, e => e.Message);

@@ -70,9 +70,12 @@ public static class PushKinds
     private static readonly Entry MatchReschedule = new(AlertKind.MatchReschedule, "Cambios de horario",
         "Cuando el otro equipo propone, acepta o rechaza un cambio de horario de un partido, te escribe sobre él, o la federación lo aplica.");
 
+    private static readonly Entry HighlightReceived = new(AlertKind.HighlightReceived, "Jugadas recibidas",
+        "Cuando tu cuerpo técnico te manda una jugada del vídeo de un partido.");
+
     public static IReadOnlyList<Entry> For(AccountType? type) => type switch
     {
-        AccountType.Player => [MatchCallUp, MatchNotCalledUp, TrainingCall, LeagueSuspension, PassReceived, PassRequestAnswered, LicenseExpiring],
+        AccountType.Player => [MatchCallUp, MatchNotCalledUp, TrainingCall, LeagueSuspension, HighlightReceived, PassReceived, PassRequestAnswered, LicenseExpiring],
         AccountType.Coach => [TrainingAbsence, CallUpDue, CallUpShort, MatchReschedule, InjuryProposal, LeagueSuspension, PassReceived, PassRequestAnswered, LicenseExpiring],
         AccountType.Club => [PassRequest, TrainingAbsence, CallUpDue, CallUpShort, MatchReschedule, InjuryProposal, LeagueSuspension, PassReceived, PassRequestAnswered, LicenseExpiring, VideoStorageLow],
         _ => [],

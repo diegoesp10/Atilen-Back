@@ -9,6 +9,7 @@ using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
+using Atilen.Domain.Highlights;
 using Atilen.Domain.Licensing;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Squads;
@@ -30,7 +31,7 @@ public sealed record ClubStorageDto(
     int PacksInEffect,
     [property: Description("Espacio que vale ahora, en bytes: lo incluido más las ampliaciones.")]
     long LimitBytes,
-    [property: Description("Lo que ocupan los vídeos de todos los equipos del club (todas las temporadas) y las subidas en curso, en bytes.")]
+    [property: Description("Lo que ocupan los vídeos de todos los equipos del club (todas las temporadas), sus jugadas destacadas y las subidas en curso, en bytes.")]
     long UsedBytes,
     [property: Description("Lo que queda libre, en bytes (0 si ya está lleno).")]
     long FreeBytes,
@@ -45,7 +46,9 @@ public sealed record ClubStorageTeamDto(
     [property: Description("Lo que ocupan los vídeos del equipo, en bytes.")]
     long SizeBytes,
     [property: Description("Lo que tienen reservado sus subidas en curso, en bytes.")]
-    long UploadingBytes);
+    long UploadingBytes,
+    [property: Description("Lo que ocupan las jugadas destacadas recortadas de sus vídeos, en bytes.")]
+    long HighlightBytes = 0);
 
 public sealed record ClubStorageVideoDto(
     Guid VideoId,
@@ -84,7 +87,11 @@ public sealed record ClubStorageReportDto(
     [property: Description("Cada vídeo del club, del que más ocupa al que menos.")]
     IReadOnlyList<ClubStorageVideoDto> Videos,
     [property: Description("Subidas sin terminar: su tamaño ya está reservado.")]
-    IReadOnlyList<ClubStorageUploadDto> Uploads);
+    IReadOnlyList<ClubStorageUploadDto> Uploads,
+    [property: Description("Jugadas destacadas recortadas de los vídeos del club (las guardan el cuerpo técnico y los jugadores): cuántas hay.")]
+    int Highlights = 0,
+    [property: Description("Lo que ocupan esas jugadas, en bytes: cuentan en el espacio del club aunque se borre el vídeo del que salen.")]
+    long HighlightBytes = 0);
 
 public sealed record ClubStorageCheckTeamDto(
     Guid TeamId,
@@ -121,16 +128,19 @@ public sealed record ClubStorageCheckDto(
     DateTimeOffset CheckedAt);
 
 // Espacio de vídeo de un club: lo que incluye su licencia más las ampliaciones, y lo que ocupan los vídeos de todos sus
-// equipos (todas las temporadas) más lo que reservan las subidas que siguen abiertas. La app es la única que escribe en
-// el almacén, así que la cuenta sale de la base; la comprobación con R2 está aparte (CheckClubStorageHandler).
-internal sealed class ClubVideoSpace(IMatchVideoStore videos, IVideoUploadStore uploads, ILicensingCatalog catalog, TimeProvider clock)
+// equipos (todas las temporadas) y las jugadas destacadas recortadas de ellos, más lo que reservan las subidas que siguen
+// abiertas. La app es la única que escribe en el almacén, así que la cuenta sale de la base; la comprobación con R2 está
+// aparte (CheckClubStorageHandler).
+internal sealed class ClubVideoSpace(
+    IMatchVideoStore videos, IVideoUploadStore uploads, IHighlightClipStore clips, ILicensingCatalog catalog, TimeProvider clock)
 {
     public async Task<long> UsedBytesAsync(Club club, CancellationToken cancellationToken)
     {
         var teamIds = TeamIds(club);
         var stored = (await videos.SizeByTeamAsync(teamIds, cancellationToken)).Values.Sum();
+        var highlights = (await clips.SizeByTeamAsync(teamIds, cancellationToken)).Values.Sum();
         var reserved = (await uploads.GetOpenByTeamsAsync(teamIds, clock.GetUtcNow(), cancellationToken)).Sum(u => u.Session.SizeBytes);
-        return stored + reserved;
+        return stored + highlights + reserved;
     }
 
     public async Task<ClubStorageDto> DescribeAsync(Club club, AccountLicense license, CancellationToken cancellationToken) =>
@@ -231,6 +241,7 @@ internal sealed class GetClubStorageHandler(
     ICoachStore coaches,
     IMatchVideoStore videos,
     IVideoUploadStore uploads,
+    IHighlightClipStore clips,
     ILicensingCatalog catalog,
     TimeProvider clock) : IQueryHandler<GetClubStorageQuery, ClubStorageReportDto>
 {
@@ -242,6 +253,8 @@ internal sealed class GetClubStorageHandler(
 
         var list = await videos.GetByTeamsAsync(teamIds, cancellationToken);
         var open = await uploads.GetOpenByTeamsAsync(teamIds, clock.GetUtcNow(), cancellationToken);
+        var highlightBytes = await clips.SizeByTeamAsync(teamIds, cancellationToken);
+        var highlightCount = await clips.CountByTeamsAsync(teamIds, cancellationToken);
         var teamMap = (await teams.GetByIdsAsync(teamIds, cancellationToken)).ToDictionary(t => t.Id);
         var kickoffs = list.Count == 0
             ? new Dictionary<Guid, DateTimeOffset>()
@@ -270,13 +283,14 @@ internal sealed class GetClubStorageHandler(
             .Select(id => new ClubStorageTeamDto(
                 id, TeamName(id), teamMap.TryGetValue(id, out var team) ? team.CrestLink() : null,
                 list.Count(v => v.TeamId == id), list.Where(v => v.TeamId == id).Sum(v => v.SizeBytes),
-                open.Where(u => u.TeamId == id).Sum(u => u.Session.SizeBytes)))
-            .OrderByDescending(t => t.SizeBytes + t.UploadingBytes).ThenBy(t => t.TeamName, StringComparer.CurrentCulture)
+                open.Where(u => u.TeamId == id).Sum(u => u.Session.SizeBytes), highlightBytes.GetValueOrDefault(id)))
+            .OrderByDescending(t => t.SizeBytes + t.UploadingBytes + t.HighlightBytes).ThenBy(t => t.TeamName, StringComparer.CurrentCulture)
             .ToList();
 
-        var used = list.Sum(v => v.SizeBytes) + open.Sum(u => u.Session.SizeBytes);
+        var clipBytes = highlightBytes.Values.Sum();
+        var used = list.Sum(v => v.SizeBytes) + clipBytes + open.Sum(u => u.Session.SizeBytes);
         var summary = ClubVideoSpace.Summary(license, await catalog.GetAsync(cancellationToken), used);
-        return new ClubStorageReportDto(summary, teamRows, videoRows, uploadRows);
+        return new ClubStorageReportDto(summary, teamRows, videoRows, uploadRows, highlightCount, clipBytes);
     }
 }
 
@@ -290,6 +304,7 @@ internal sealed class CheckClubStorageHandler(
     ITeamStore teams,
     IMatchVideoStore videos,
     IVideoUploadStore uploads,
+    IHighlightClipStore clips,
     IVideoStorage storage,
     TimeProvider clock) : ICommandHandler<CheckClubStorageCommand, ClubStorageCheckDto>
 {
@@ -312,7 +327,7 @@ internal sealed class CheckClubStorageHandler(
             await foreach (var file in storage.ListFolderAsync(folder, cancellationToken))
                 files[file.Key] = file;
 
-        var known = await AdminVideoStorage.KnownKeysAsync(list, uploads, cancellationToken);
+        var known = await AdminVideoStorage.KnownKeysAsync(list, uploads, clips, cancellationToken);
         var now = clock.GetUtcNow();
         var missing = new List<ClubStorageCheckIssueDto>();
         var mismatch = new List<ClubStorageCheckIssueDto>();

@@ -4,23 +4,25 @@ using Atilen.Application.Licensing;
 using Atilen.Application.Videos;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common.Errors;
+using Atilen.Domain.Highlights;
 using Atilen.Domain.Licensing;
 using Atilen.Domain.Videos;
 
 namespace Atilen.Application.Tests;
 
 // El espacio de vídeo de un club: lo incluido en la licencia más las ampliaciones, contra lo que ocupan los vídeos de
-// todos sus equipos y lo que reservan las subidas abiertas.
+// todos sus equipos, sus jugadas destacadas recortadas y lo que reservan las subidas abiertas.
 public class ClubVideoSpaceTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly Today = DateOnly.FromDateTime(Now.UtcDateTime);
 
     [Fact]
-    public async Task The_trial_includes_the_base_space_and_counts_every_team_and_open_upload()
+    public async Task The_trial_includes_the_base_space_and_counts_every_team_highlights_and_open_uploads()
     {
         var world = new World();
-        world.Stored[world.FirstTeam] = StorageUnits.Gb(30);
+        world.Stored[world.FirstTeam] = StorageUnits.Gb(29);
+        world.Highlights[world.FirstTeam] = StorageUnits.Gb(1);
         world.Stored[world.SecondTeam] = StorageUnits.Gb(15);
         world.Open.Add(world.Upload(world.SecondTeam, StorageUnits.Gb(3)));
 
@@ -81,6 +83,7 @@ public class ClubVideoSpaceTests
         public Club Club { get; }
         public AccountLicense License { get; }
         public Dictionary<Guid, long> Stored { get; } = [];
+        public Dictionary<Guid, long> Highlights { get; } = [];
         public List<OpenVideoUpload> Open { get; } = [];
 
         public World()
@@ -111,6 +114,12 @@ public class ClubVideoSpaceTests
             {
                 nameof(IVideoUploadStore.GetOpenByTeamsAsync) => Task.FromResult<IReadOnlyList<OpenVideoUpload>>(
                     Open.Where(u => !u.Session.IsExpired((DateTimeOffset)args![1]!)).ToList()),
+                _ => throw new NotSupportedException(method),
+            }),
+            Stub<IHighlightClipStore>((method, args) => method switch
+            {
+                nameof(IHighlightClipStore.SizeByTeamAsync) => Task.FromResult<IReadOnlyDictionary<Guid, long>>(
+                    Highlights.Where(pair => ((IReadOnlyCollection<Guid>)args![0]!).Contains(pair.Key)).ToDictionary()),
                 _ => throw new NotSupportedException(method),
             }),
             new Catalog(),

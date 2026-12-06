@@ -219,6 +219,8 @@ public static class DependencyInjection
         services.AddScoped<IMatchVideoViewStore, MatchVideoViewStore>();
         services.AddScoped<IVideoAnalyzerHeartbeatStore, VideoAnalyzerHeartbeatStore>();
         services.AddScoped<IVideoUploadStore, VideoUploadStore>();
+        services.AddScoped<Atilen.Domain.Highlights.IHighlightClipStore, HighlightClipStore>();
+        services.AddScoped<Atilen.Domain.Highlights.IHighlightStore, HighlightStore>();
         services.AddScoped<Atilen.Domain.Trainings.IExerciseStore, ExerciseStore>();
         services.AddScoped<Atilen.Domain.Trainings.ITrainingStore, TrainingStore>();
         services.AddScoped<Atilen.Domain.Trainings.IPlannedSessionStore, PlannedSessionStore>();
@@ -411,6 +413,8 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(VideoOptions.SectionName));
         services.AddOptions<VideoProcessingOptions>()
             .Bind(configuration.GetSection(VideoProcessingOptions.SectionName));
+        services.AddOptions<HighlightOptions>()
+            .Bind(configuration.GetSection(HighlightOptions.SectionName));
         services.AddOptions<VideoAnalysisOptions>()
             .Bind(configuration.GetSection(VideoAnalysisOptions.SectionName));
         services.AddOptions<Atilen.Application.Passes.PassOptions>()
@@ -450,8 +454,12 @@ public static class DependencyInjection
         services.AddSingleton<R2VideoStorage>();
         services.AddSingleton<IVideoStorage>(sp => sp.GetRequiredService<R2VideoStorage>());
         services.AddSingleton<IVideoTickets, MemoryVideoTickets>();
-        services.AddSingleton<IVideoTranscoder, FfmpegTranscoder>();
+        // El mismo ffmpeg comprime los vídeos y recorta las jugadas.
+        services.AddSingleton<FfmpegTranscoder>();
+        services.AddSingleton<IVideoTranscoder>(sp => sp.GetRequiredService<FfmpegTranscoder>());
+        services.AddSingleton<IVideoClipper>(sp => sp.GetRequiredService<FfmpegTranscoder>());
         services.AddSingleton<IVideoProcessingSignal, VideoProcessingSignal>();
+        services.AddSingleton<IHighlightRenderSignal, HighlightRenderSignal>();
         // El analizador de vídeo (Atilen.Analisis) lo lanza el trabajador de análisis desde el equipo con la GPU
         // (AddAnalysisWorker); el servicio de vídeo le reparte la cola por /media/analyzer y la API solo lee el resultado.
         services.AddSingleton<IAnalyzerVideoLinks, AnalyzerVideoLinks>();

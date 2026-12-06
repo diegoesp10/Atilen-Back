@@ -4,6 +4,7 @@ using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
 using Atilen.Application.Videos;
+using Atilen.Domain.Highlights;
 using Atilen.Domain.Videos;
 using Atilen.Infrastructure.Videos;
 
@@ -148,6 +149,7 @@ public class AdminVideoStorageCheckTests : IDisposable
     private readonly DiskVideoStorage _storage;
     private readonly List<MatchVideo> _videos = [];
     private readonly List<VideoUploadSession> _uploads = [];
+    private readonly List<string> _clipKeys = [];
     private static readonly VideoObjectName Name = new("clubs/cd-vallobin", "2026-11-30-cd-vallobin-vs-astur", ".mp4");
 
     public AdminVideoStorageCheckTests() =>
@@ -160,20 +162,23 @@ public class AdminVideoStorageCheckTests : IDisposable
         var oldOrphan = await SavedAsync("sobrante viejo", daysOld: 2);
         var recentOrphan = await SavedAsync("recién comprimido", daysOld: 0);
         var uploading = await UploadAboutToCloseAsync();
+        var highlight = await SavedAsync("jugada recortada", daysOld: 5);
+        _clipKeys.Add(highlight);
         _videos.Add(Video(used));
         var lost = Video("clubs/cd-vallobin/2026-11-01-a-vs-b-000000000000.mp4");
         _videos.Add(lost);
 
-        var check = await new CheckVideoStorageHandler(new AdminUser(), VideoStore(), UploadStore(), _storage, TimeProvider.System)
+        var check = await new CheckVideoStorageHandler(new AdminUser(), VideoStore(), UploadStore(), ClipStore(), _storage, TimeProvider.System)
             .Handle(new CheckVideoStorageQuery(), default);
 
         Assert.Equal("disk", check.Storage.Provider);
-        Assert.Equal(4, check.Files);
+        Assert.Equal(5, check.Files);
         var orphans = check.Orphans.ToDictionary(o => o.Key, o => o.CanDelete);
         Assert.Equal(2, orphans.Count);
         Assert.True(orphans[oldOrphan]);
         Assert.False(orphans[recentOrphan]);
         Assert.False(orphans.ContainsKey(uploading));
+        Assert.False(orphans.ContainsKey(highlight));
         Assert.Equal(lost.Id, Assert.Single(check.Missing).VideoId);
     }
 
@@ -185,7 +190,7 @@ public class AdminVideoStorageCheckTests : IDisposable
         var recentOrphan = await SavedAsync("recién comprimido", daysOld: 0);
         _videos.Add(Video(used));
 
-        var result = await new DeleteOrphanVideoFilesHandler(new AdminUser(), VideoStore(), UploadStore(), _storage, TimeProvider.System)
+        var result = await new DeleteOrphanVideoFilesHandler(new AdminUser(), VideoStore(), UploadStore(), ClipStore(), _storage, TimeProvider.System)
             .Handle(new DeleteOrphanVideoFilesCommand([oldOrphan, recentOrphan, used, "clubs/no-esta.mp4", "../fuera.mp4"]), default);
 
         Assert.Equal(1, result.Deleted);
@@ -201,9 +206,9 @@ public class AdminVideoStorageCheckTests : IDisposable
     {
         var user = new AdminUser(Admin: false);
         await Assert.ThrowsAsync<ForbiddenException>(() =>
-            new CheckVideoStorageHandler(user, VideoStore(), UploadStore(), _storage, TimeProvider.System).Handle(new CheckVideoStorageQuery(), default));
+            new CheckVideoStorageHandler(user, VideoStore(), UploadStore(), ClipStore(), _storage, TimeProvider.System).Handle(new CheckVideoStorageQuery(), default));
         await Assert.ThrowsAsync<ForbiddenException>(() =>
-            new DeleteOrphanVideoFilesHandler(user, VideoStore(), UploadStore(), _storage, TimeProvider.System).Handle(new DeleteOrphanVideoFilesCommand(["x.mp4"]), default));
+            new DeleteOrphanVideoFilesHandler(user, VideoStore(), UploadStore(), ClipStore(), _storage, TimeProvider.System).Handle(new DeleteOrphanVideoFilesCommand(["x.mp4"]), default));
     }
 
     private async Task<string> SavedAsync(string content, int daysOld)
@@ -237,6 +242,11 @@ public class AdminVideoStorageCheckTests : IDisposable
 
     private IVideoUploadStore UploadStore() => Stub<IVideoUploadStore>((method, _) => method == nameof(IVideoUploadStore.GetAllAsync)
         ? Task.FromResult<IReadOnlyList<VideoUploadSession>>(_uploads)
+        : throw new NotSupportedException(method));
+
+    // Los recortes de las jugadas destacadas también son archivos de alguien.
+    private IHighlightClipStore ClipStore() => Stub<IHighlightClipStore>((method, _) => method == nameof(IHighlightClipStore.GetStorageKeysAsync)
+        ? Task.FromResult<IReadOnlyList<string>>(_clipKeys)
         : throw new NotSupportedException(method));
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

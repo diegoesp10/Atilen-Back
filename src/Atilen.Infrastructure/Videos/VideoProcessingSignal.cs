@@ -67,3 +67,6 @@ internal abstract class VideoWorkSignal
 }
 
 internal sealed class VideoProcessingSignal : VideoWorkSignal, IVideoProcessingSignal;
+
+// Lo mismo para las jugadas destacadas: quien las guarda despierta al proceso que las recorta.
+internal sealed class HighlightRenderSignal : VideoWorkSignal, IHighlightRenderSignal;

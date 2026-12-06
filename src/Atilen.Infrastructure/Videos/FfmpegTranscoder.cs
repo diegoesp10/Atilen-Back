@@ -12,7 +12,7 @@ namespace Atilen.Infrastructure.Videos;
 // ffmpeg y ffprobe como procesos del sistema (en Docker van en la imagen del servicio de vídeo). El avance se lee de
 // -progress en la salida estándar; los errores, de la salida de error. La entrada puede ser un enlace firmado del almacén:
 // nunca aparece en los errores que se guardan o se registran (daría acceso al archivo mientras no caduca).
-internal sealed partial class FfmpegTranscoder(IOptions<VideoProcessingOptions> options, ILogger<FfmpegTranscoder> logger) : IVideoTranscoder
+internal sealed partial class FfmpegTranscoder(IOptions<VideoProcessingOptions> options, ILogger<FfmpegTranscoder> logger) : IVideoTranscoder, IVideoClipper
 {
     private const int StderrTail = 4000;
     // Microsegundos sin respuesta del almacén tras los que ffmpeg da la lectura por perdida (y la reintenta).
@@ -67,6 +67,68 @@ internal sealed partial class FfmpegTranscoder(IOptions<VideoProcessingOptions> 
             throw;
         }
     }
+
+    public async Task<ClipResult> CutAsync(
+        string source, string output, double startSeconds, double seconds, TranscodeProfile profile, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await RunFfmpegAsync(ClipArguments(source, output, profile, startSeconds, seconds), seconds, static (_, _) => Task.CompletedTask, cancellationToken);
+
+            var result = await ProbeFileAsync(output, cancellationToken);
+            if (result.DurationSeconds < seconds - DurationTolerance.TotalSeconds)
+                throw new VideoTranscodeException($"La jugada recortada dura {result.DurationSeconds:0.#} s y se pidieron {seconds:0.#} s: el tramo se sale del vídeo.");
+            return new ClipResult(new FileInfo(output).Length, result.DurationSeconds, result.Height);
+        }
+        catch
+        {
+            TryDelete(output);
+            throw;
+        }
+    }
+
+    public async Task<byte[]> PosterAsync(string clip, string workFile, double atSeconds, int height, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (exitCode, _, stderr) = await RunAsync(options.Value.FfmpegPath, PosterArguments(clip, workFile, atSeconds, height), TimeSpan.FromMinutes(1), cancellationToken);
+            if (exitCode != 0 || !File.Exists(workFile))
+                throw new VideoTranscodeException($"ffmpeg no sacó la portada ({exitCode}): {Trim(stderr)}");
+            return await File.ReadAllBytesAsync(workFile, cancellationToken);
+        }
+        finally
+        {
+            TryDelete(workFile);
+        }
+    }
+
+    // Un tramo del vídeo como MP4 propio: se salta hasta start sin leer lo anterior (por la red, solo los rangos de ese
+    // trozo) y se recodifica para empezar en el fotograma exacto. Como mucho a MaxHeight, sin agrandar lo que venga más
+    // pequeño; un fotograma clave cada 2 s para saltar fino; índice al principio para empezar a verlo enseguida.
+    internal static IReadOnlyList<string> ClipArguments(string source, string output, TranscodeProfile profile, double start, double seconds)
+    {
+        var args = new List<string> { "-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1" };
+        args.AddRange(NetworkInput(source));
+        args.AddRange(["-ss", start.ToString("0.###", CultureInfo.InvariantCulture), "-i", source]);
+        args.AddRange(["-t", seconds.ToString("0.###", CultureInfo.InvariantCulture)]);
+        args.AddRange(["-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn"]);
+        if (profile.MaxHeight is { } height) args.AddRange(["-vf", $"scale=-2:'min({height},ih)'"]);
+        args.AddRange(
+        [
+            "-c:v", "libx264", "-preset", profile.Preset, "-crf", profile.Crf.ToString(CultureInfo.InvariantCulture),
+            "-profile:v", "high", "-pix_fmt", "yuv420p", "-g", "50",
+            "-c:a", "aac", "-b:a", $"{profile.AudioKbps}k", "-ac", "2",
+            "-movflags", "+faststart", "-f", "mp4", output,
+        ]);
+        return args;
+    }
+
+    internal static IReadOnlyList<string> PosterArguments(string clip, string output, double atSeconds, int height) =>
+    [
+        "-y", "-nostdin", "-hide_banner", "-loglevel", "error",
+        "-ss", Math.Max(0, atSeconds).ToString("0.###", CultureInfo.InvariantCulture), "-i", clip,
+        "-frames:v", "1", "-vf", $"scale=-2:{height}", "-q:v", "4", "-f", "image2", "-c:v", "mjpeg", output,
+    ];
 
     // Vídeo H.264 (perfil high, yuv420p: lo reproduce cualquier navegador y móvil), un fotograma clave cada 120 para
     // saltar fino en la línea de tiempo, audio AAC estéreo y el índice al principio (faststart) para empezar a verlo

@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<ITeamsRepository, TeamsRepository>();
         services.AddScoped<IMatchesRepository, MatchesRepository>();
         services.AddScoped<IVideosRepository, VideosRepository>();
+        services.AddScoped<Highlights.IHighlightsRepository, Highlights.HighlightsRepository>();
         services.AddScoped<IVideoAdminRepository, VideoAdminRepository>();
         services.AddScoped<IVideoAnalysisRepository, VideoAnalysisRepository>();
         services.AddScoped<Passes.IPassesRepository, Passes.PassesRepository>();
