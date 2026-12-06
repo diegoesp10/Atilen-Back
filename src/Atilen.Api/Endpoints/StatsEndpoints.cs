@@ -32,6 +32,14 @@ internal static class StatsEndpoints
             .WithDescription("Para cada jornada con resultados, la probabilidad de cada equipo de ser campeón, ascender o promocionar y descender, y su puesto en esa jornada (3.000 simulaciones por jornada). Público, sin token.")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        app.MapGet("/api/league/preview-accuracy", (Guid? competitionId, int? matchday, IStatsRepository stats, CancellationToken ct) =>
+                stats.GetPreviewAccuracyAsync(competitionId, matchday, ct))
+            .AllowAnonymous()
+            .WithTags("Liga")
+            .WithName("GetPreviewAccuracy")
+            .WithSummary("Aciertos de la previa")
+            .WithDescription("Cuántas veces acertó la previa de los partidos ya jugados: la misma previa que ve el cuerpo técnico, calculada solo con lo jugado antes de cada partido. Acierta si el partido acabó como daba por más probable (victoria local, empate o victoria visitante); también cuenta los resultados exactos. Todas las ligas de la temporada elegida (X-Season), cada liga, por jornada y según lo clara que veía la previa su resultado; con competitionId, esa liga y los partidos de una jornada (matchday; sin él, la última jugada). Público, sin token.");
+
         return app;
     }
 }

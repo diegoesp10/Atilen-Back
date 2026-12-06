@@ -108,7 +108,9 @@ public sealed record PredictionDto(
     double ExpectedHomeGoals,
     double ExpectedAwayGoals,
     string MostLikelyScore,
-    IReadOnlyList<string> Reasons);
+    IReadOnlyList<string> Reasons,
+    [property: System.ComponentModel.Description("El resultado que da la previa: el más probable (a igualdad, el local antes que el visitante y este antes que el empate). Con él se cuentan sus aciertos.")]
+    PreviewPick Pick);
 
 internal sealed class GetMatchPreviewHandler(
     ICurrentUser currentUser,
@@ -120,7 +122,6 @@ internal sealed class GetMatchPreviewHandler(
     ILicenseGate licenses) : IQueryHandler<GetMatchPreviewQuery, MatchPreviewDto>
 {
     private const int FormMatches = 5;
-    private const int MaxGoals = 8;
 
     public async Task<MatchPreviewDto> Handle(GetMatchPreviewQuery query, CancellationToken cancellationToken)
     {
@@ -274,7 +275,7 @@ internal sealed class GetMatchPreviewHandler(
             standing?.Position,
             playedCount, standing?.Won ?? won, standing?.Drawn ?? drawn, standing?.Lost ?? lost,
             standing?.GoalsFor ?? goalsFor, standing?.GoalsAgainst ?? goalsAgainst, points,
-            Rate(points, playedCount), Rate(standing?.GoalsFor ?? goalsFor, playedCount), Rate(standing?.GoalsAgainst ?? goalsAgainst, playedCount),
+            PreviewModel.Rate(points, playedCount), PreviewModel.Rate(standing?.GoalsFor ?? goalsFor, playedCount), PreviewModel.Rate(standing?.GoalsAgainst ?? goalsAgainst, playedCount),
             venue, form, sheetsCount, players, setPieces);
     }
 
@@ -344,27 +345,9 @@ internal sealed class GetMatchPreviewHandler(
 
     private static PredictionDto Predict(TeamPreviewDto home, TeamPreviewDto away, LeagueAverages league, HeadToHeadDto headToHead, Match match)
     {
-        // Fuerzas relativas a la media de la liga (1 = un equipo medio); sin partidos, equipo medio.
-        var homeAttack = Strength(home.GoalsForPerMatch, home.Played, league.GoalsPerTeamMatch);
-        var homeDefence = Strength(home.GoalsAgainstPerMatch, home.Played, league.GoalsPerTeamMatch);
-        var awayAttack = Strength(away.GoalsForPerMatch, away.Played, league.GoalsPerTeamMatch);
-        var awayDefence = Strength(away.GoalsAgainstPerMatch, away.Played, league.GoalsPerTeamMatch);
-
-        var lambdaHome = Math.Max(0.15, league.HomeGoals * homeAttack * awayDefence);
-        var lambdaAway = Math.Max(0.15, league.AwayGoals * awayAttack * homeDefence);
-
-        double pHome = 0, pDraw = 0, pAway = 0, best = -1;
-        var bestScore = "1-1";
-        for (var h = 0; h <= MaxGoals; h++)
-        {
-            for (var a = 0; a <= MaxGoals; a++)
-            {
-                var p = Poisson(lambdaHome, h) * Poisson(lambdaAway, a);
-                if (h > a) pHome += p; else if (h == a) pDraw += p; else pAway += p;
-                if (p > best) { best = p; bestScore = $"{h}-{a}"; }
-            }
-        }
-        var total = pHome + pDraw + pAway;
+        var odds = PreviewModel.Predict(
+            new TeamGoals(home.Played, home.GoalsFor, home.GoalsAgainst), new TeamGoals(away.Played, away.GoalsFor, away.GoalsAgainst), league);
+        var (homeAttack, homeDefence, awayAttack, awayDefence) = (odds.HomeAttack, odds.HomeDefence, odds.AwayAttack, odds.AwayDefence);
 
         var reasons = new List<string>();
         var homeName = home.Team.Name;
@@ -409,29 +392,8 @@ internal sealed class GetMatchPreviewHandler(
             reasons.Add($"Peligro rival: {hot.Name} lleva {hot.Goals} goles ({hot.GoalsLastThree} en los tres últimos partidos con acta).");
 
         return new PredictionDto(
-            Math.Round(pHome / total, 3), Math.Round(pDraw / total, 3), Math.Round(pAway / total, 3),
-            Math.Round(lambdaHome, 2), Math.Round(lambdaAway, 2), bestScore, reasons);
+            odds.HomeWin, odds.Draw, odds.AwayWin, odds.ExpectedHomeGoals, odds.ExpectedAwayGoals, odds.MostLikelyScore, reasons, odds.Pick);
     }
-
-    // Con pocos partidos la fuerza se acerca a la de un equipo medio (como si llevara TeamPriorMatches partidos de media):
-    // sin jugar es un equipo medio y tras una goleada en la jornada 1 no pasa a ser el triple de bueno.
-    private const double TeamPriorMatches = 3;
-
-    private static double Strength(double perMatch, int played, double leagueAverage)
-    {
-        if (leagueAverage <= 0 || double.IsNaN(perMatch)) return 1;
-        var shrunk = (perMatch * played + leagueAverage * TeamPriorMatches) / (played + TeamPriorMatches);
-        return Math.Clamp(shrunk / leagueAverage, 0.3, 3);
-    }
-
-    private static double Poisson(double lambda, int k)
-    {
-        var result = Math.Exp(-lambda);
-        for (var i = 1; i <= k; i++) result *= lambda / i;
-        return result;
-    }
-
-    private static double Rate(int total, int played) => played == 0 ? 0 : Math.Round((double)total / played, 2);
 
     private static string Pct(double strength) => $"{strength:P0}";
 
@@ -442,23 +404,6 @@ internal sealed class GetMatchPreviewHandler(
 
     private static string FormLabel(IReadOnlyList<FormResultDto> form) =>
         form.Count == 0 ? "sin partidos" : string.Concat(form.Select(f => f.Outcome switch { "W" => "V", "D" => "E", _ => "D" })) + $" ({form.Sum(f => f.Outcome switch { "W" => 3, "D" => 1, _ => 0 })} pts)";
-
-    private sealed record LeagueAverages(double HomeGoals, double AwayGoals, double GoalsPerTeamMatch, double HomeWinRate)
-    {
-        // Las primeras jornadas dicen poco de la liga: las medias parten de las de una liga normal (1,4 goles el local y
-        // 1,1 el visitante, con el peso de PriorMatches partidos) y se van ajustando a lo jugado.
-        private const double PriorHomeGoals = 1.4;
-        private const double PriorAwayGoals = 1.1;
-        private const double PriorMatches = 10;
-
-        public static LeagueAverages From(List<Match> played)
-        {
-            var homeGoals = (played.Sum(m => m.Score!.Home) + PriorHomeGoals * PriorMatches) / (played.Count + PriorMatches);
-            var awayGoals = (played.Sum(m => m.Score!.Away) + PriorAwayGoals * PriorMatches) / (played.Count + PriorMatches);
-            var homeWinRate = played.Count == 0 ? 0 : (double)played.Count(m => m.Score!.Home > m.Score.Away) / played.Count;
-            return new LeagueAverages(homeGoals, awayGoals, (homeGoals + awayGoals) / 2, homeWinRate);
-        }
-    }
 
     private sealed class Accumulator(string name)
     {
