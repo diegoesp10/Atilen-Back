@@ -3,8 +3,8 @@
 API de **Atilen**, la plataforma con la que un club de fútbol de categoría absoluta (amateur, regional y
 nacional) se gestiona entero, del vestuario a la taquilla: sus técnicos y sus plantillas, los entrenamientos y las
 convocatorias, el acta de cada partido con su vídeo y la nota de cada jugador, la taquilla, los pases entre clubes y la
-nota a los árbitros. Lo público de cada liga (calendario, clasificación, actas oficiales, previsor de resultados y notas
-de los árbitros) se consulta sin cuenta.
+nota a los árbitros. Lo público de cada liga (calendario, clasificación, actas oficiales, previsor de resultados, aciertos
+de la previa y notas de los árbitros) se consulta sin cuenta.
 
 - **Club**: vincula sus equipos y da de alta a sus técnicos temporada a temporada mediante **nombramientos** con un
   código de acceso. Lleva su licencia y su espacio de vídeo, la **taquilla** de sus partidos en casa (también en directo
@@ -131,7 +131,8 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
   equipo o la ficha publicada de un jugador, con una nota que solo ve quien sigue; hasta 100) y, el entrenador, su
   **biblioteca** (`Exercise` con `CoachId` en lugar de `SquadId`; copia ejercicios a la de su plantilla y desde ella),
   su **planificación** (`PlannedSession`: sesiones con ejercicios, sin plantilla, jugadores ni asistencia) y la
-  **previa** de cualquier partido.
+  **previa** de cualquier partido. Cuánto acierta la previa es público (`/api/league/preview-accuracy`): solo cuentas de
+  los partidos ya jugados, sin las razones ni los datos de cada previa.
 - **Escudos siempre propios**: `Team` no guarda ninguna URL de terceros; solo `CrestKey`, el archivo
   "{id}-{versión}.{ext}" de `Crests:Directory` que la API sirve en `GET /api/teams/{id}/crest?v=` (la versión cambia
   con cada escudo nuevo e invalida la caché). La sincronización de datos descarga el escudo que publica el proveedor al
@@ -436,6 +437,7 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
 | — | `/media/squads/{id}/matches/{matchId}/video/uploads`, `/media/squads/{id}/video-uploads/{uploadId}/…`, `/media/videos/{id}/ticket`, `/media/videos/{id}/stream?ticket=`, `/media/videos/{id}/download-ticket`, `/media/videos/{id}/download?ticket=`, `DELETE /media/videos/{id}`, `POST`/`GET /media/videos/{id}/views`, `/media/squads/{id}/video-space`, `/media/clubs/me/storage[/check]` | **Servicio de vídeo** (otro proceso, mismo token): subida por trozos, tickets, reproducción y descarga por rangos (206), borrado, visualizaciones (apuntar una y quién lo ha visto) y espacio de vídeo del club. Ver *Vídeos de partido* |
 | GET | `/api/league/table?competitionId=` | Clasificación de una liga (sin parámetro, la de la plantilla del usuario) |
 | GET | `/api/league/predictions`, `/api/league/predictions/evolution` | Previsor de resultados de una liga (campeón, ascenso, promoción, descenso y cada puesto, por simulación) y su evolución jornada a jornada. Público |
+| GET | `/api/league/preview-accuracy?competitionId=&matchday=` | **Aciertos de la previa** en los partidos jugados de la temporada elegida: la misma previa de cada partido (`PreviewModel`, solo con lo jugado antes de su inicio; `PreviewChecks` la rehace de una pasada por temporada) frente a cómo acabó. Acierta si acabó como daba por más probable (`PreviewPick`: local, empate o visitante); el resultado exacto se cuenta aparte. Todas las ligas, cada liga, por jornada y por tramos de la probabilidad que daba (con su media) y, con `competitionId`, esa liga y los partidos de una jornada. En `PublicDataCache` (se renueva con cada partido sincronizado). Público |
 | GET | `/api/referees/categories[/{category}]`, `/api/referees/{refereeId}`, `/api/referees/pending` | Árbitros por categoría, ficha de un árbitro con sus notas y equipos arbitrales que la cuenta tiene por puntuar |
 | GET / PUT / POST | `/api/matches/{id}/officials`, `…/officials/{refereeId}/rating`, `…/officials/no-vote` | Equipo arbitral de un partido / puntuar a uno (0-10, comentario opcional) o «No votado», en nombre del club o del cuerpo técnico; `POST /api/referees/comments/check` comprueba antes el comentario |
 | GET | `/api/search?q=` | Buscador: ligas, equipos, clubes con cuenta, jugadores de las plantillas publicadas, partidos y las plantillas internas que la cuenta puede ver; clubes y equipos de un club verificado llevan `verifiedAt` (los de un club sin verificar, la etiqueta «Club en Atilen»), y también los jugadores y técnicos con su cuenta verificada |

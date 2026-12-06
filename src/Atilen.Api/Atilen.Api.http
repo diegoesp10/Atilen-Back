@@ -849,6 +849,9 @@ GET {{baseUrl}}/api/matches/{{matchId}}
 ### Clasificación de una liga (sin competitionId, la de mi plantilla)
 GET {{baseUrl}}/api/league/table?competitionId={{competitionId}}
 
+### Aciertos de la previa (público): todas las ligas de la temporada y, con competitionId, esa liga y una jornada
+GET {{baseUrl}}/api/league/preview-accuracy?competitionId={{competitionId}}&matchday=3
+
 ### Administrador: iniciar sesión (Admin:UserName / Admin:Password de user-secrets). Con Admin:RequireMfa (publicación)
 ### no da el token sino el reto: POST /api/admin/login/mfa con el ticket y el código de la app de autenticación
 POST {{baseUrl}}/api/admin/login
