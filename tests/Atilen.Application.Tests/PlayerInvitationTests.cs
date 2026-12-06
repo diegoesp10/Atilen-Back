@@ -257,6 +257,7 @@ public class PlayerInvitationTests
             nameof(ISquadStore.GetByIdAsync) => Task.FromResult<Squad?>((Guid)args![0]! == Squad.Id ? Squad : null),
             nameof(ISquadStore.GetByInviteCodeAsync) => Task.FromResult<Squad?>(Squad.ActivePlayers.Any(p => !p.IsLinked && p.InviteCode != null && p.InviteCode == (string)args![0]!) ? Squad : null),
             nameof(ISquadStore.GetByPlayerAsync) => Task.FromResult<Squad?>(Squad.IsMember((Guid)args![0]!) ? Squad : null),
+            nameof(ISquadStore.GetStampRowAsync) => SquadStampStub.For(Squad, args!),
             _ => throw new NotSupportedException(method),
         });
         private IPlayerStore Players => Stub<IPlayerStore>((method, args) => method switch
@@ -307,7 +308,7 @@ public class PlayerInvitationTests
         }
         public JoinSquadAsPlayerHandler Join() => new(PlayerUser, Players, Squads, Teams, Competitions, Licenses(), Unit);
         public GeneratePlayerInviteCodeHandler Generate(ICurrentUser user) => new(user, Squads, Coaches, Players, Teams, Competitions, Injuries, Clubs, Unit, TimeProvider.System);
-        public Task<SquadDetailDto> Detail(ICurrentUser user) => SquadMapper.ToDetailAsync(Squad, user, TimeProvider.System, Coaches, Players, Teams, Competitions, Injuries, Clubs, default);
+        public Task<SquadDetailDto> Detail(ICurrentUser user) => SquadMapper.ToDetailAsync(Squad, user, TimeProvider.System, Squads, Coaches, Players, Teams, Competitions, Injuries, Clubs, default);
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

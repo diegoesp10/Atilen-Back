@@ -30,6 +30,13 @@ internal static class SquadEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapGet("/{squadId:guid}/stamp", (Guid squadId, ISquadsRepository squads, CancellationToken ct) => squads.GetStampAsync(squadId, ct))
+            .WithName("GetSquadStamp")
+            .WithSummary("Huella de la plantilla, para seguir su página en directo")
+            .WithDescription("Muy ligera: solo dice si ha cambiado algo de lo que se ve en la página de la plantilla (una ficha, el cuerpo técnico, la visibilidad o las convocatorias, una lesión o sus informes, las posibles lesiones de las crónicas, un acta interna u oficial de la temporada). Si no coincide con el stamp del detalle que se tiene, se vuelven a pedir la plantilla y lo que cuelga de ella. Para su club, su cuerpo técnico vigente, sus jugadores vinculados y el administrador.")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group.MapPost("/{squadId:guid}/players", (Guid squadId, SquadPlayerRequest request, ISquadsRepository squads, CancellationToken ct) => squads.AddPlayerAsync(squadId, request, ct))
             .WithName("AddSquadPlayer")
             .WithSummary("Añadir un jugador a la plantilla")

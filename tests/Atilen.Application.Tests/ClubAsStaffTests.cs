@@ -175,6 +175,38 @@ public class ClubAsStaffTests
         Assert.Equal((true, true), (second.CanManage, second.CanSupervise));
     }
 
+    // La página de la plantilla se pone al día sola: la huella cambia con lo que se cambia en las fichas (posición, baja,
+    // reincorporación) y el detalle trae la misma, para el cuerpo técnico, el club y el administrador; nadie más la ve.
+    [Fact]
+    public async Task The_squad_stamp_follows_the_roster_and_matches_the_detail()
+    {
+        var f = new Fixture();
+        var pelayo = f.Squad.ActivePlayers.Single();
+        async Task<string> Stamp(ICurrentUser user) => (await f.GetSquadStamp(user).Handle(new(f.Squad.Id), default)).Stamp;
+
+        var before = await Stamp(f.CoachUser);
+        Assert.Equal(before, (await f.GetSquad(f.CoachUser).Handle(new(f.Squad.Id), default)).Stamp);
+        Assert.Equal(before, await Stamp(f.ClubUser));
+        Assert.Equal(before, await Stamp(new Admin(Guid.NewGuid())));
+        Assert.Equal(before, await Stamp(f.CoachUser));
+
+        f.Squad.UpdatePlayer(pelayo.Id, pelayo.FullName, Position.Midfielder, pelayo.ShirtNumber);
+        var moved = await Stamp(f.CoachUser);
+        Assert.NotEqual(before, moved);
+        Assert.Equal(moved, (await f.GetSquad(f.ClubUser).Handle(new(f.Squad.Id), default)).Stamp);
+
+        f.Squad.RemovePlayer(pelayo.Id, Now);
+        var left = await Stamp(f.CoachUser);
+        Assert.NotEqual(moved, left);
+
+        f.Squad.ReinstatePlayer(pelayo.Id);
+        Assert.NotEqual(left, await Stamp(f.CoachUser));
+
+        var stranger = Club.Register(Guid.NewGuid(), "Otro club", Now);
+        f.OtherClubs.Add(stranger);
+        await Assert.ThrowsAsync<ForbiddenException>(() => Stamp(new User(ClubId: stranger.Id, UserId: stranger.UserId)));
+    }
+
     [Theory]
     [InlineData(StaffRole.AssistantCoach)]
     [InlineData(StaffRole.Delegate)]
@@ -395,6 +427,8 @@ public class ClubAsStaffTests
             nameof(ISquadStore.GetByIdAsync) => Task.FromResult(Squads.FirstOrDefault(s => s.Id == (Guid)args![0]!)),
             nameof(ISquadStore.GetByTeamAndSeasonAsync) => Task.FromResult(Squads.FirstOrDefault(s => s.TeamId == (Guid)args![0]! && s.SeasonId == (Guid)args[1]!)),
             nameof(ISquadStore.Add) => Run(() => Squads.Add((Squad)args![0]!)),
+            nameof(ISquadStore.GetAccessAsync) => SquadAccessStub.For(Squad, OtherClubs.Append(Club), args!),
+            nameof(ISquadStore.GetStampRowAsync) => SquadStampStub.For(Squad, args!),
             _ => throw new NotSupportedException(method),
         });
         private IClubStore Clubs => Stub<IClubStore>((_, args) =>
@@ -468,6 +502,8 @@ public class ClubAsStaffTests
 
         public GetSquadHandler GetSquad(ICurrentUser user) =>
             new(user, SquadStore, Coaches, Players, Teams, Competitions, Injuries, Clubs, TimeProvider.System);
+
+        public GetSquadStampHandler GetSquadStamp(ICurrentUser user) => new(user, SquadStore, TimeProvider.System);
 
         public SetSquadVisibilityHandler SetVisibility(ICurrentUser user) =>
             new(user, SquadStore, Coaches, Players, Teams, Competitions, Injuries, Clubs, Unit, TimeProvider.System);

@@ -49,6 +49,6 @@ internal sealed class SetSquadCallUpSizeHandler(
         squad.SetCallUpSize(command.Size);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await SquadMapper.ToDetailAsync(squad, currentUser, clock, coaches, players, teams, competitions, injuries, clubs, cancellationToken);
+        return await SquadMapper.ToDetailAsync(squad, currentUser, clock, squads, coaches, players, teams, competitions, injuries, clubs, cancellationToken);
     }
 }

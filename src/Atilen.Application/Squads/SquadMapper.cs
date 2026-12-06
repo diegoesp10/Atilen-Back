@@ -87,6 +87,7 @@ internal static class SquadMapper
         Squad squad,
         ICurrentUser currentUser,
         TimeProvider clock,
+        ISquadStore squads,
         ICoachStore coaches,
         IPlayerStore players,
         ITeamStore teams,
@@ -137,6 +138,11 @@ internal static class SquadMapper
             .Select(p => WithPhoto(ToPlayerDto(p, linkedMap), p, photos, linkedMap))
             .ToList();
 
-        return new SquadDetailDto(summary, canInvitePlayers, canManage, staff, squadPlayers, leftPlayers, squad.CallUpSize, canSupervise, canGrantAccess);
+        // La huella con la que la página sigue la plantilla en directo; se lee después de guardar, así que ya cuenta lo
+        // que se acaba de cambiar.
+        var stampRow = await squads.GetStampRowAsync(squad.Id, cancellationToken);
+        var stamp = stampRow is null ? null : GetSquad.SquadStamp.Of(stampRow, today);
+
+        return new SquadDetailDto(summary, canInvitePlayers, canManage, staff, squadPlayers, leftPlayers, squad.CallUpSize, canSupervise, canGrantAccess, stamp);
     }
 }

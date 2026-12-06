@@ -1,3 +1,5 @@
+using Atilen.Domain.Players;
+
 namespace Atilen.Domain.Squads;
 
 public interface ISquadStore
@@ -39,8 +41,34 @@ public interface ISquadStore
     Task<SquadAccessRow?> GetAccessAsync(
         Guid squadId, Guid? coachId, Guid? playerId, Guid? clubId, DateOnly today, CancellationToken cancellationToken = default);
 
+    // Lo que cambia la página de la plantilla, con proyecciones y sin cargarla: para su huella, que se pregunta cada pocos
+    // segundos. null si la plantilla no existe.
+    Task<SquadStampRow?> GetStampRowAsync(Guid squadId, CancellationToken cancellationToken = default);
+
     void Add(Squad squad);
 }
+
+// Fichas, cuerpo técnico y ajustes de la plantilla; sus lesiones, con sus informes y las posibles lesiones de las
+// crónicas; y cuánto hay de las actas internas y de las oficiales de la temporada del equipo (la tabla de la temporada).
+public sealed record SquadStampRow(
+    SquadVisibility Visibility,
+    int? CallUpSize,
+    IReadOnlyList<SquadStampPlayer> Players,
+    IReadOnlyList<SquadStampStaff> Staff,
+    IReadOnlyList<SquadStampItem> Injuries,
+    IReadOnlyList<SquadStampItem> InjuryDocuments,
+    IReadOnlyList<SquadStampItem> InjuryProposals,
+    SquadStampTally Sheets,
+    SquadStampTally OfficialSheets);
+
+public sealed record SquadStampPlayer(
+    Guid Id, string FullName, Position? Position, Guid? PlayerId, string? InviteCode, SquadPlayerStatus Status, DateTimeOffset? LeftAt);
+
+public sealed record SquadStampStaff(Guid CoachId, StaffRole Role, DateTimeOffset? LeftAt, DateOnly? ValidUntil);
+
+public sealed record SquadStampItem(Guid Id, DateTimeOffset At);
+
+public sealed record SquadStampTally(int Count, DateTimeOffset? Last);
 
 public sealed record SquadRef(Guid Id, Guid TeamId, Guid SeasonId, SquadVisibility Visibility);
 

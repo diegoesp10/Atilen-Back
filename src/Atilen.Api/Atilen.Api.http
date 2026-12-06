@@ -459,6 +459,10 @@ Authorization: Bearer {{token}}
 GET {{baseUrl}}/api/squads/{{squadId}}
 Authorization: Bearer {{token}}
 
+### Huella de la página de la plantilla (la misma que el stamp del detalle mientras no cambie nada: fichas, lesiones, actas...)
+GET {{baseUrl}}/api/squads/{{squadId}}/stamp
+Authorization: Bearer {{token}}
+
 ### Cuerpo técnico: añadir una ficha a mano (la posición es obligatoria)
 POST {{baseUrl}}/api/squads/{{squadId}}/players
 Authorization: Bearer {{token}}

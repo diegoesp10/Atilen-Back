@@ -20,6 +20,7 @@ namespace Atilen.Repository.Squads;
 internal sealed class SquadsRepository(
     IQueryHandler<ListMySquadsQuery, IReadOnlyList<SquadSummaryDto>> listMine,
     IQueryHandler<GetSquadQuery, SquadDetailDto> getSquad,
+    IQueryHandler<GetSquadStampQuery, SquadStampDto> getSquadStamp,
     ICommandHandler<AddSquadPlayerCommand, SquadPlayerDto> addPlayer,
     ICommandHandler<UpdateSquadPlayerCommand, SquadPlayerDto> updatePlayer,
     ICommandHandler<RemoveSquadPlayerCommand, SquadPlayerDto> removePlayer,
@@ -65,6 +66,9 @@ internal sealed class SquadsRepository(
 
     public Task<SquadDetailDto> GetAsync(Guid squadId, CancellationToken cancellationToken = default) =>
         getSquad.Handle(new GetSquadQuery(squadId), cancellationToken);
+
+    public Task<SquadStampDto> GetStampAsync(Guid squadId, CancellationToken cancellationToken = default) =>
+        getSquadStamp.Handle(new GetSquadStampQuery(squadId), cancellationToken);
 
     public Task<SquadPlayerDto> AddPlayerAsync(Guid squadId, SquadPlayerRequest request, CancellationToken cancellationToken = default) =>
         addPlayer.Handle(request.ToAdd(squadId), cancellationToken);

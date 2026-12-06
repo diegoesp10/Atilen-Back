@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Atilen.Application.Squads.GetSquad;
 using Atilen.Application.Trainings;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
@@ -13,8 +14,8 @@ using Atilen.Infrastructure.Persistence.Stores;
 
 namespace Atilen.Application.Tests;
 
-// La puerta de licencia y las huellas leen el permiso y la convocatoria con proyecciones (EXISTS) en vez de con las
-// entidades: tienen que dar lo mismo que las reglas del dominio y que la convocatoria entera.
+// La puerta de licencia y las huellas leen el permiso, la convocatoria y la plantilla con proyecciones (EXISTS) en vez de
+// con las entidades: tienen que dar lo mismo que las reglas del dominio, que la convocatoria entera y que la plantilla.
 public class SquadAccessSqlTests
 {
     [LocalSqlFact]
@@ -84,6 +85,13 @@ public class SquadAccessSqlTests
             var stored = await new CallUpStore(db).GetStampRowAsync(squad.Id, match.Id);
             Assert.NotNull(stored);
             Assert.Equal(CallUpStamp.Of(callUp, closed: false), CallUpStamp.Of(stored, closed: false));
+
+            // La huella de la página de la plantilla: la consulta da lo mismo que la plantilla en memoria (fichas, una de baja,
+            // cuerpo técnico vigente, caducado y que se fue); sin lesiones ni actas, cero y sin fecha.
+            var squadStamp = await squads.GetStampRowAsync(squad.Id);
+            Assert.NotNull(squadStamp);
+            Assert.Equal(SquadStamp.Of(SquadStampStub.Row(squad), today), SquadStamp.Of(squadStamp, today));
+            Assert.Null(await squads.GetStampRowAsync(Guid.NewGuid()));
         }
         finally
         {

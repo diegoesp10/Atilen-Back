@@ -2,6 +2,7 @@ using Atilen.Application.Clubs.ManageTeams;
 using Atilen.Application.OfficialSheets;
 using Atilen.Application.Squads;
 using Atilen.Application.Squads.Charts;
+using Atilen.Application.Squads.GetSquad;
 using Atilen.Application.Squads.Injuries;
 using Atilen.Application.Squads.Suggestions;
 using Atilen.Application.Squads.TeamStats;
@@ -14,6 +15,7 @@ public interface ISquadsRepository
 {
     Task<IReadOnlyList<SquadSummaryDto>> ListMineAsync(CancellationToken cancellationToken = default);
     Task<SquadDetailDto> GetAsync(Guid squadId, CancellationToken cancellationToken = default);
+    Task<SquadStampDto> GetStampAsync(Guid squadId, CancellationToken cancellationToken = default);
 
     Task<SquadPlayerDto> AddPlayerAsync(Guid squadId, SquadPlayerRequest request, CancellationToken cancellationToken = default);
     Task<SquadPlayerDto> UpdatePlayerAsync(Guid squadId, Guid squadPlayerId, SquadPlayerRequest request, CancellationToken cancellationToken = default);

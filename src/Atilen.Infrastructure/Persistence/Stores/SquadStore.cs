@@ -120,5 +120,53 @@ internal sealed class SquadStore(AppDbContext db) : ISquadStore
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    // Siete lecturas pequeñas, sin seguimiento: las listas son de la plantilla (decenas de filas) y las actas, solo el
+    // recuento y la última vez que cambiaron.
+    public async Task<SquadStampRow?> GetStampRowAsync(Guid squadId, CancellationToken cancellationToken = default)
+    {
+        var head = await db.Squads.AsNoTracking()
+            .Where(s => s.Id == squadId)
+            .Select(s => new { s.TeamId, s.SeasonId, s.Visibility, s.CallUpSize })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (head is null) return null;
+
+        var players = await db.SquadPlayers.AsNoTracking()
+            .Where(p => p.SquadId == squadId)
+            .Select(p => new SquadStampPlayer(p.Id, p.FullName, p.Position, p.PlayerId, p.InviteCode, p.Status, p.LeftAt))
+            .ToListAsync(cancellationToken);
+        var staff = await db.SquadStaff.AsNoTracking()
+            .Where(m => m.SquadId == squadId)
+            .Select(m => new SquadStampStaff(m.CoachId, m.Role, m.LeftAt, m.ValidUntil))
+            .ToListAsync(cancellationToken);
+        var injuries = await db.PlayerInjuries.AsNoTracking()
+            .Where(i => i.SquadId == squadId)
+            .Select(i => new SquadStampItem(i.Id, i.UpdatedAt))
+            .ToListAsync(cancellationToken);
+        var documents = await db.InjuryDocuments.AsNoTracking()
+            .Where(d => d.SquadId == squadId)
+            .Select(d => new SquadStampItem(d.Id, d.UploadedAt))
+            .ToListAsync(cancellationToken);
+        var proposals = await db.Set<InjuryProposal>().AsNoTracking()
+            .Where(p => p.SquadId == squadId)
+            .Select(p => new SquadStampItem(p.Id, p.DecidedAt ?? p.DetectedAt))
+            .ToListAsync(cancellationToken);
+
+        var sheets = await db.Performances.AsNoTracking()
+            .Where(p => p.SquadId == squadId)
+            .GroupBy(_ => 1)
+            .Select(g => new SquadStampTally(g.Count(), g.Max(p => (DateTimeOffset?)p.UpdatedAt)))
+            .FirstOrDefaultAsync(cancellationToken);
+        var official = await db.OfficialSheets.AsNoTracking()
+            .Where(o => o.FetchedAt != null && db.Matches.Any(m =>
+                m.Id == o.MatchId && m.SeasonId == head.SeasonId && (m.HomeTeamId == head.TeamId || m.AwayTeamId == head.TeamId)))
+            .GroupBy(_ => 1)
+            .Select(g => new SquadStampTally(g.Count(), g.Max(o => o.FetchedAt)))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return new SquadStampRow(
+            head.Visibility, head.CallUpSize, players, staff, injuries, documents, proposals,
+            sheets ?? new SquadStampTally(0, null), official ?? new SquadStampTally(0, null));
+    }
+
     public void Add(Squad squad) => db.Squads.Add(squad);
 }

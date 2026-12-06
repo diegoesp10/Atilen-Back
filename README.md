@@ -352,7 +352,8 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
 | POST | `/api/coaches/me/appointments/redeem` | Técnico con cuenta (también uno sin club): canjear otro código (nueva temporada, otro equipo) |
 | GET | `/api/coaches/{id}`, `/api/coaches/{id}/photo` | Perfil de un técnico (historial de equipos y temporadas por sus nombramientos, desde cuándo está verificado: `verifiedAt`) y su foto; el propio técnico la sube o la quita con `PUT / DELETE /api/coaches/me/photo` |
 | GET | `/api/squads/mine` | Plantillas con nombramiento vigente del técnico autenticado |
-| GET | `/api/squads/{id}` | Detalle: staff, fichas y bajas (`leftPlayers`). Solo para su club, su cuerpo técnico, sus jugadores vinculados y el administrador, aunque sea pública; `canManage` (cambiarla: el cuerpo técnico vigente), `canSupervise` (verlo todo: también el club) y los códigos personales solo para el cuerpo técnico |
+| GET | `/api/squads/{id}` | Detalle: staff, fichas y bajas (`leftPlayers`). Solo para su club, su cuerpo técnico, sus jugadores vinculados y el administrador, aunque sea pública; `canManage` (cambiarla: el cuerpo técnico vigente), `canSupervise` (verlo todo: también el club) y los códigos personales solo para el cuerpo técnico; `stamp`, la huella de su página |
+| GET | `/api/squads/{id}/stamp` | **Huella de la página de la plantilla**, para seguirla en directo (la web la pregunta cada 15 s con la pestaña a la vista): cambia con las fichas (nombre, posición, cuenta, código personal, baja), el cuerpo técnico, la visibilidad y los convocados, las lesiones con sus informes, las posibles lesiones de las crónicas, las actas internas y las oficiales de la temporada, y con el día. Si no coincide con el `stamp` del detalle, la web vuelve a pedir la plantilla, la tabla de la temporada, las lesiones y las sanciones. Proyecciones, sin cargar la plantilla (`SquadStore.GetStampRowAsync`); en `Throttling:ExemptRoutes`. Mismos permisos que el detalle |
 | POST / PUT / DELETE | `/api/squads/{id}/players[/{squadPlayerId}]` | Añadir, modificar y dar de baja fichas («De baja»); `POST …/players/{squadPlayerId}/reinstate` la reincorpora con su historial |
 | POST | `/api/squads/{id}/players/import` | Importar las fichas publicadas por el proveedor que falten (las que causaron baja no vuelven) |
 | PUT | `/api/squads/{id}/visibility` | El club o el cuerpo técnico abre la plantilla a solicitudes de pases (`Public`) o la cierra (`Private`) |
@@ -1657,7 +1658,7 @@ reincidencia reciente (5 min, 30 min, 1 día) y, pasado el último escalón, el 
 tras `StrikeMemoryHours` sin incidencias vuelve al primer escalón. Mientras dura el bloqueo responde **429** con
 `Retry-After` y ProblemDetails (`throttle.too_many_requests` / `throttle.banned`). Las rutas de `ExemptRoutes` no
 cuentan para el límite por endpoint (sí para el de la IP): en la API, escudos, fotos, recortes del análisis y las
-huellas y el avance que la web consulta cada pocos segundos (`…/callup/stamp`, `…/reschedule/stamp`, `…/video-analysis/stamp`,
+huellas y el avance que la web consulta cada pocos segundos (`/api/squads/{id}/stamp`, `…/callup/stamp`, `…/reschedule/stamp`, `…/video-analysis/stamp`,
 `…/videos/progress`, `…/box-office/stamp`) y los toques de la taquilla en directo (`…/box-office/entries` y
 `/api/box-office/{token}/entries`, también la huella del enlace de la puerta); en el servicio de vídeo, los trozos de una subida, la reproducción y la descarga. La IP es la que
 deja `UseForwardedHeaders` con
