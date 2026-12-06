@@ -22,6 +22,13 @@ internal static class ClubEndpoints
             .WithDescription("Solo cuentas de club. Equipos vinculados (con su competición, temporada y si ya tienen plantilla) y todos los nombramientos emitidos, con el código de acceso de los que aún no se han canjeado.")
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        group.MapPut("/social-links", (ClubSocialLinksRequest request, IClubsRepository clubs, CancellationToken ct) => clubs.SetSocialLinksAsync(request, ct))
+            .WithName("SetMyClubSocialLinks")
+            .WithSummary("Poner la web y las redes sociales del club")
+            .WithDescription("Solo cuentas de club. Web propia, Instagram, X, Facebook, TikTok y YouTube: cada una con el enlace del perfil (con o sin https://; http:// no vale) o solo el usuario («@usuario»), y vacía para quitarla. Se guardan en la dirección https de cada red (https://www.instagram.com/usuario) y salen en la ficha pública de sus equipos (clubSocialLinks de GET /api/teams/{teamId}). Sustituye las seis a la vez. Los errores van por campo (website, instagram, x, facebook, tikTok, youTube).")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
         group.MapPost("/teams", (ClubTeamRequest request, IClubsRepository clubs, CancellationToken ct) => clubs.AddTeamAsync(request.TeamId, ct))
             .WithName("AddClubTeam")
             .WithSummary("Añadir un filial a la licencia del club")

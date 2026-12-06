@@ -169,6 +169,18 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
   vigente (`Resolvers.SquadForStaffAsync`; al club se le responde 403 `squad.club_read_only`). Lleva los nombramientos,
   la licencia, la visibilidad de sus plantillas, los pases y su saldo, la taquilla y las notas a los árbitros, y consulta
   la agenda de todos sus equipos junta (`GetClubAgendaHandler`).
+  **Redes sociales** (`Club.SocialLinks`, tipo propio `ClubSocialLinks` en la misma tabla con columnas `Social_*`): su
+  web y sus perfiles de Instagram, X, Facebook, TikTok y YouTube, que pone solo la cuenta del club
+  (`PUT /api/clubs/me/social-links`; ni el cuerpo técnico ni los jugadores tienen redes en su ficha). Cada campo admite
+  el enlace del perfil (con o sin `https://`) o solo el usuario («@usuario»), y `SocialLinks.Check` lo guarda ya en la
+  dirección https de su red (`https://www.instagram.com/usuario`, `https://x.com/usuario` —también desde
+  twitter.com—, `https://www.facebook.com/usuario`, `…/profile.php?id=…` o `…/groups/…`,
+  `https://www.tiktok.com/@usuario`, `https://www.youtube.com/@canal`, `…/channel/UC…`, `…/c/…` o `…/user/…`), sin
+  lo que va detrás (`?igsh=`, `?s=`…). Se rechaza `http://` y cualquier otro esquema (`club.social_link_https`), otro
+  dominio o algo que no es un perfil (una publicación, un vídeo, `youtu.be`: `club.social_link_invalid`) y, en la web,
+  lo que no es una dirección con dominio (`club.website_invalid`; ni `localhost` ni una IP); los errores salen por
+  campo. Salen en GET `/api/clubs/me` (`socialLinks`) y, para cualquiera, también sin sesión, en la ficha de cada uno de
+  sus equipos (`clubSocialLinks` de GET `/api/teams/{id}`, null si no ha puesto ninguna).
 - **Squad** (plantilla): el agregado central y el **límite de privacidad**. Es la plantilla de un equipo en una
   temporada (una por equipo y temporada) y agrega:
   - `SquadStaff`: miembros del cuerpo técnico con su rol (`HeadCoach`, `AssistantCoach`, `Delegate`, `Physio`,
@@ -326,7 +338,8 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
 | GET | `/api/auth/me` | Cuenta autenticada: jugador con su plantilla; técnico con sus plantillas y nombramientos; club con sus equipos y nombramientos; y desde cuándo está verificada (`verifiedAt`, null mientras no acepte el correo). Es también la comprobación de la sesión guardada: sin una sesión de cuenta que valga responde 204, nunca 401 |
 | POST | `/api/admin/teams/{id}/crest` | Administrador: importar desde una URL (`{ "url": ... }`) el escudo de un equipo, pensado para los que no lo tienen (nunca de asturfutbol.es; png, jpg, gif, webp o svg, hasta 2 MB) |
 | GET | `/api/clubs/catalog?search=` | Catálogo de clubes del proveedor (equipos agrupados, si ya tienen cuenta y desde cuándo están verificados); de aquí sale el nombre del alta. Público |
-| GET | `/api/clubs/me` | El club: equipos vinculados (y los filiales que puede añadir), nombramientos (el código solo mientras está pendiente) y desde cuándo está verificado (`verifiedAt`) |
+| GET | `/api/clubs/me` | El club: equipos vinculados (y los filiales que puede añadir), nombramientos (el código solo mientras está pendiente), desde cuándo está verificado (`verifiedAt`) y su web y sus redes sociales (`socialLinks`) |
+| PUT | `/api/clubs/me/social-links` | Solo la cuenta del club: su web y sus redes (`website`, `instagram`, `x`, `facebook`, `tikTok`, `youTube`; el enlace del perfil o solo el usuario, vacío para quitarla). Las guarda en la dirección https de cada red y salen en la ficha pública de sus equipos; errores por campo (400) |
 | POST / DELETE | `/api/clubs/me/teams[/{teamId}]` | Añadir a la licencia del club un filial que aparece después (solo del mismo club del catálogo: si no, 422 `club.team_not_filial`) / quitarlo |
 | POST | `/api/clubs/me/teams/{teamId}/squad` | El club abre la plantilla de su equipo en una temporada (la crea con las fichas publicadas si no existe), para consultarla |
 | PUT | `/api/clubs/me/teams/{teamId}/crest` | El club cambia el escudo de uno de sus equipos (multipart `file`, hasta 2 MB) |
@@ -414,7 +427,7 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
 | GET | `/api/seasons` | Temporadas de la app, con la actual marcada (la elegida viaja en `X-Season`) |
 | GET | `/api/competitions` | Ligas disponibles por ámbito, nivel, categoría y grupo, con su temporada |
 | GET | `/api/competitions/{id}/matchdays/current`, `/api/competitions/{id}/matchdays/{n}` | Partidos de la jornada en curso (o la próxima) o de cualquier otra, con la lista de jornadas y sus fechas |
-| GET | `/api/teams?competitionId=`, `/api/teams/{id}`, `/api/teams/{id}/matches` | Equipos de una liga, ficha con plantilla publicada y estado de su plantilla en la plataforma, calendario; la lista y la ficha llevan `clubVerifiedAt` (desde cuándo está verificado el club del equipo, null si no lo está), y en la ficha los jugadores de la plantilla y el cuerpo técnico con cuenta verificada, su `verifiedAt` |
+| GET | `/api/teams?competitionId=`, `/api/teams/{id}`, `/api/teams/{id}/matches` | Equipos de una liga, ficha con plantilla publicada y estado de su plantilla en la plataforma, calendario; la lista y la ficha llevan `clubVerifiedAt` (desde cuándo está verificado el club del equipo, null si no lo está), la ficha `clubSocialLinks` (la web y las redes que ha puesto su club; null si no tiene cuenta o no ha puesto ninguna), y en la ficha los jugadores de la plantilla y el cuerpo técnico con cuenta verificada, su `verifiedAt` |
 | GET | `/api/teams/{id}/roster/{entryId}`, `…/roster/{entryId}/photo` | Ficha de un jugador de la plantilla publicada con sus partidos según las actas oficiales (el perfil completo, solo para su club y su plantilla o si es público) y la foto que le puso el club |
 | GET | `/api/teams/{id}/crest` | Escudo guardado; `crestUrl` apunta aquí cuando existe y, con `size`, da una miniatura PNG de 64, 128 o 192 px sin el fondo blanco pintado alrededor. Público |
 | GET | `/api/matches/{id}` | Detalle con el acta interna de cada plantilla y sus datos del equipo: los ven los de dentro con licencia y quien tenga un pase del acta de ese partido, este sin las notas del cuerpo técnico; si no, llega vacía con `visible = false` |

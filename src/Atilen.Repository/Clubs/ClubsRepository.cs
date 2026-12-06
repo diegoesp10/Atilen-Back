@@ -5,6 +5,7 @@ using Atilen.Application.Clubs.Catalog;
 using Atilen.Application.Clubs.GetMyClub;
 using Atilen.Application.Clubs.ManageTeams;
 using Atilen.Application.Clubs.Roster;
+using Atilen.Application.Clubs.Social;
 using Atilen.Application.Teams;
 using Atilen.Application.Teams.ImportCrest;
 
@@ -13,6 +14,7 @@ namespace Atilen.Repository.Clubs;
 internal sealed class ClubsRepository(
     IQueryHandler<GetClubCatalogQuery, IReadOnlyList<ClubCatalogDto>> getCatalog,
     IQueryHandler<GetMyClubQuery, ClubDto> getMyClub,
+    ICommandHandler<SetClubSocialLinksCommand, ClubSocialLinksDto> setSocialLinks,
     ICommandHandler<AddClubTeamCommand, ClubDto> addTeam,
     ICommandHandler<RemoveClubTeamCommand, ClubDto> removeTeam,
     ICommandHandler<OpenClubSquadCommand, ClubSquadDto> openSquad,
@@ -32,6 +34,9 @@ internal sealed class ClubsRepository(
 
     public Task<ClubDto> GetMineAsync(CancellationToken cancellationToken = default) =>
         getMyClub.Handle(new GetMyClubQuery(), cancellationToken);
+
+    public Task<ClubSocialLinksDto> SetSocialLinksAsync(ClubSocialLinksRequest request, CancellationToken cancellationToken = default) =>
+        setSocialLinks.Handle(request.ToCommand(), cancellationToken);
 
     public Task<ClubDto> AddTeamAsync(Guid teamId, CancellationToken cancellationToken = default) =>
         addTeam.Handle(new AddClubTeamCommand(teamId), cancellationToken);

@@ -68,10 +68,15 @@ internal sealed class GetTeamHandler(
                 await SquadAccess.CanViewAsync(squad, currentUser, clock, clubs, cancellationToken),
                 await SquadAccess.IsInsiderAsync(squad, currentUser, clock, clubs, cancellationToken));
 
-        // Las verificaciones (del club y de los jugadores con cuenta) no van en lo guardado: se aceptan en cualquier momento.
+        // Las verificaciones (del club y de los jugadores con cuenta) y las redes del club no van en lo guardado: cambian en
+        // cualquier momento.
         if (squad is not null) roster = await WithVerifiedPlayersAsync(roster, squad, cancellationToken);
         var club = await clubs.GetByTeamAsync(team.Id, cancellationToken);
-        return shared with { Roster = roster, Squad = squadDto, ClubVerifiedAt = club?.VerifiedAt };
+        return shared with
+        {
+            Roster = roster, Squad = squadDto, ClubVerifiedAt = club?.VerifiedAt,
+            ClubSocialLinks = Clubs.ClubSocialLinksDto.OrNull(club?.SocialLinks),
+        };
     }
 
     private async Task<IReadOnlyList<RosterEntryDto>> WithVerifiedPlayersAsync(

@@ -117,9 +117,23 @@ Content-Type: application/json
   "validUntil": null
 }
 
-### Club: mi club (equipos y nombramientos)
+### Club: mi club (equipos, nombramientos, verificación y redes sociales)
 GET {{baseUrl}}/api/clubs/me
 Authorization: Bearer {{token}}
+
+### Club: su web y sus redes sociales (enlace del perfil o solo el usuario; vacío o null la quita). Salen en GET /api/teams/{id} (clubSocialLinks)
+PUT {{baseUrl}}/api/clubs/me/social-links
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "website": "www.tuclub.es",
+  "instagram": "@tuclub",
+  "x": "https://twitter.com/tuclub",
+  "facebook": "facebook.com/tuclub",
+  "tikTok": null,
+  "youTube": "https://www.youtube.com/@tuclub"
+}
 
 ### Club: agenda de todos sus equipos (entrenamientos y partidos de cada plantilla; teamId opcional, como mucho 120 días)
 GET {{baseUrl}}/api/clubs/me/agenda?from=2026-12-01&to=2026-12-31

@@ -19,6 +19,19 @@ internal sealed class ClubConfiguration : IEntityTypeConfiguration<Club>
         builder.Property(c => c.NormalizedName).HasMaxLength(120).IsRequired();
         builder.Property(c => c.Community).HasConversion<string>().HasMaxLength(FederationContactConfiguration.CommunityLength);
 
+        // La web y las redes sociales en la misma tabla, con prefijo Social_. La navegación es obligatoria (existe siempre,
+        // vacía si el club no ha puesto ninguna) para que EF no deduzca su existencia de las columnas nulas.
+        builder.OwnsOne(c => c.SocialLinks, social =>
+        {
+            social.Property(s => s.Website).HasColumnName("Social_Website").HasMaxLength(SocialLinks.MaxUrlLength);
+            social.Property(s => s.Instagram).HasColumnName("Social_Instagram").HasMaxLength(SocialLinks.MaxUrlLength);
+            social.Property(s => s.X).HasColumnName("Social_X").HasMaxLength(SocialLinks.MaxUrlLength);
+            social.Property(s => s.Facebook).HasColumnName("Social_Facebook").HasMaxLength(SocialLinks.MaxUrlLength);
+            social.Property(s => s.TikTok).HasColumnName("Social_TikTok").HasMaxLength(SocialLinks.MaxUrlLength);
+            social.Property(s => s.YouTube).HasColumnName("Social_YouTube").HasMaxLength(SocialLinks.MaxUrlLength);
+        });
+        builder.Navigation(c => c.SocialLinks).IsRequired();
+
         builder.HasIndex(c => c.UserId).IsUnique();
 
         // Una sola cuenta por club.

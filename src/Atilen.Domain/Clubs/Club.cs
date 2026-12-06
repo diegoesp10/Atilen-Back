@@ -26,6 +26,9 @@ public sealed class Club : AggregateRoot
     // equipos (y, si no, Asturias).
     public Community? Community { get; private set; }
 
+    // Su web y sus redes sociales, que salen en la ficha pública de sus equipos.
+    public ClubSocialLinks SocialLinks { get; private set; } = ClubSocialLinks.Empty();
+
     public IReadOnlyCollection<ClubTeam> Teams => _teams.AsReadOnly();
 
     private Club() { }
@@ -66,6 +69,8 @@ public sealed class Club : AggregateRoot
             throw new DomainException(ErrorCode.FederationCommunityNotFound);
         Community = community;
     }
+
+    public void SetSocialLinks(ClubSocialLinks links) => SocialLinks = links ?? ClubSocialLinks.Empty();
 
     public bool Manages(Guid teamId) => _teams.Any(t => t.TeamId == teamId);
 

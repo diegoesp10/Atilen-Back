@@ -1271,6 +1271,24 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Code = "club.social_link_invalid",
+                            Language = "es",
+                            Message = "Eso no es un perfil de {0}: pega el enlace de vuestro perfil (https://…) o escribe solo el usuario."
+                        },
+                        new
+                        {
+                            Code = "club.social_link_https",
+                            Language = "es",
+                            Message = "La dirección de {0} tiene que empezar por https://."
+                        },
+                        new
+                        {
+                            Code = "club.website_invalid",
+                            Language = "es",
+                            Message = "La web del club no es válida: escribe una dirección como https://www.tuclub.es."
+                        },
+                        new
+                        {
                             Code = "club.not_found",
                             Language = "es",
                             Message = "El club '{0}' no existe."
@@ -10567,6 +10585,55 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TeamId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Atilen.Domain.Clubs.Club", b =>
+                {
+                    b.OwnsOne("Atilen.Domain.Clubs.ClubSocialLinks", "SocialLinks", b1 =>
+                        {
+                            b1.Property<Guid>("ClubId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("Facebook")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("Social_Facebook");
+
+                            b1.Property<string>("Instagram")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("Social_Instagram");
+
+                            b1.Property<string>("TikTok")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("Social_TikTok");
+
+                            b1.Property<string>("Website")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("Social_Website");
+
+                            b1.Property<string>("X")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("Social_X");
+
+                            b1.Property<string>("YouTube")
+                                .HasMaxLength(300)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("Social_YouTube");
+
+                            b1.HasKey("ClubId");
+
+                            b1.ToTable("Clubs");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ClubId");
+                        });
+
+                    b.Navigation("SocialLinks")
                         .IsRequired();
                 });
 
