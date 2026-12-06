@@ -32,7 +32,7 @@ public sealed record FederationsDto(FederationDto National, IReadOnlyList<Federa
 // De dónde sale la comunidad de un equipo, en este orden.
 public enum CommunitySource
 {
-    // La ha elegido su club en Ajustes.
+    // La ha elegido su club en Configuración.
     Club = 1,
     // La provincia de la ficha del equipo en la federación.
     Province = 2,

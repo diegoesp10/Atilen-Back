@@ -283,7 +283,7 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
   de día, hora o lugar y otro si se anula; cada uno resuelve el anterior de la misma sesión o serie. No se firma.
   Cada aviso lleva a su sitio: los de convocatoria y el de sanción del jugador, a «Mis convocatorias», la pestaña de su
   agenda que solo tiene partidos (`/mi-agenda/convocatorias`, `CallUps.PlayerLink`; `/mis-convocatorias`, la de los
-  avisos de antes, sigue valiendo); los de entrenamiento, al calendario (`TrainingCalls.Link`). En los ajustes de las
+  avisos de antes, sigue valiendo); los de entrenamiento, al calendario (`TrainingCalls.Link`). En la configuración de las
   notificaciones (`PushKinds`) son tipos distintos: «Convocatorias de partido», «No convocado» y «Entrenamientos».
   Entrega de la convocatoria, como en un chat: cada línea lleva `SentAt` (un check: le llegó el aviso; solo con cuenta)
   y `SeenAt` (doble check verde: la abrió; firmarla también cuenta), con recuentos `sent`/`seen`. La app del jugador la
@@ -699,10 +699,10 @@ tabla de cada entorno, no de la base real). Lo pone el administrador (pestaña �
 la comunidad por su nombre o el de cualquiera de sus provincias, en castellano o en la lengua de la comunidad, con o sin
 «Provincia de», «Principado de»… («Araba/Álava», «A Coruña», «Illes Balears»).
 
-- **La comunidad de un equipo** (`FederationDirectory.CommunityOfTeamAsync`): la que ha elegido su club en Ajustes
+- **La comunidad de un equipo** (`FederationDirectory.CommunityOfTeamAsync`): la que ha elegido su club en Configuración
   (`Club.Community`); si no, la provincia de su ficha de la federación (`TeamProfile.Province`); si no, su liga (dónde se
   juega, `Competition.Region`: la 3.ª RFEF · Grupo 2 es asturiana, o la comunidad que la organiza); si no, **Asturias**.
-  Cada equipo ve las dos suyas, la nacional y la de su comunidad (en el cambio de horario y, el club, en Ajustes).
+  Cada equipo ve las dos suyas, la nacional y la de su comunidad (en el cambio de horario y, el club, en Configuración).
 - **Adonde va el acuerdo** (`ForMatchAsync`): a la nacional si la liga es del ámbito nacional; si es autonómica, a la de
   la comunidad de su ámbito (`Territory.Name`) o, si no lo dice, a la de `Competition.Region` y, si tampoco, a la del
   equipo de casa. Sin correo en esa federación, los clubes descargan el PDF y lo presentan ellos.
@@ -1590,7 +1590,7 @@ correo de la cuenta un enlace `{Email:WebUrl}/verificar-cuenta#token` y solo abr
 de Identity con su propio proveedor (`VerificationLinkTokenProvider`, 7 días: `AccountVerificationPolicy.LinkLifetime`),
 con la `SecurityStamp` dentro como el de la contraseña (deja de valer si cambia la contraseña) y sin nada guardado en
 la base; abrirlo otra vez no cambia la fecha. Si no llegó o caducó, la cuenta pide otro (`POST /api/auth/verification`,
-desde la banda de aviso o desde «Verifica tu cuenta» en sus ajustes) y el administrador se lo puede reenviar a un club; como mucho uno cada 2 minutos y 5 al día por cuenta. La insignia de
+desde la banda de aviso o desde «Verifica tu cuenta» en su configuración) y el administrador se lo puede reenviar a un club; como mucho uno cada 2 minutos y 5 al día por cuenta. La insignia de
 verificado sale con el nombre del club, del técnico o del jugador; en la ficha de un jugador del proveedor, si alguna
 de sus fichas está vinculada a una cuenta verificada. La migración `AccountVerification` deja verificadas desde su alta
 las cuentas inventadas de FakeDatos (`@datosfake.test`) y sin verificar las de verdad que hubiera, que lo piden desde
