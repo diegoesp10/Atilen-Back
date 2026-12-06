@@ -219,6 +219,28 @@ public class HighlightsTests
     }
 
     [Fact]
+    public async Task Without_plays_every_library_is_empty_and_still_says_how_many_fit()
+    {
+        var f = new Fixture();
+        var loose = Player.Register(Guid.NewGuid(), "Xuan Sin Club", Position.Defender, null, f.Clock.GetUtcNow());
+        var looseUser = new User(loose.UserId, PlayerId: loose.Id);
+
+        Assert.Empty(await f.List(f.CoachUser).Handle(new(), default));
+        Assert.Empty(await f.List(f.PelayoUser).Handle(new(), default));
+        Assert.Empty(await f.List(looseUser).Handle(new(), default));
+
+        // Al cuerpo técnico se las cubre el club de cada vídeo; al jugador, el de su plantilla; sin club ni licencia, ninguna.
+        Assert.Equal(new HighlightQuotaDto(0, 200, null, null, 0, false, true), await f.Quota(f.CoachUser));
+        Assert.Equal(new HighlightQuotaDto(0, 200, "CD Vallobín", 10, 0, false, true), await f.Quota(f.PelayoUser));
+        Assert.Equal(new HighlightQuotaDto(0, 200, null, null, 0, false, false), await f.Quota(looseUser));
+
+        var club = await f.ClubView().Handle(new(), default);
+        Assert.Equal(0, club.Covered);
+        Assert.All(Assert.Single(club.Teams).Players, p => Assert.Empty(p.Highlights));
+        Assert.Empty(club.Former);
+    }
+
+    [Fact]
     public async Task The_renderer_cuts_the_stretch_publishes_it_next_to_the_club_videos_and_keeps_the_poster()
     {
         var f = new Fixture();

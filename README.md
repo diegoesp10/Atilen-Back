@@ -1283,6 +1283,9 @@ ocupa el vídeo por segundo). El mismo tramo dos veces en una biblioteca es 409 
   individual en vigor (prueba o pagada) guarda más hasta `HighlightsPerAccount`, y esas no las cubre el club
   (`CoveredByClubId` null, no ocupan su espacio). Lleno de las del club y sin licencia, 409 `highlight.club_quota_full`;
   en el máximo por cuenta, `highlight.limit_reached`. Sin club con licencia vigente, el jugador solo guarda con la suya.
+  El recuento (`HighlightStore.CountAsync`) decide en C# si hay club que cubra: sin él, las cubiertas son 0 sin
+  preguntar a SQL Server (con el club nulo dentro de la consulta, EF la reducía a `COUNT(NULL)`, que SQL Server rechaza,
+  y el cupo del cuerpo técnico o de un jugador sin club daba un 500). Lo cubre `HighlightStoreSqlTests`.
 - **Al dejar el club** (`HighlightCoverRelease`, desde `RemoveSquadPlayerCommand` y `LeaveSquadAsPlayerCommand`): si
   no sigue en otro equipo del mismo club (un filial no cuenta como irse), sus jugadas cubiertas pasan a su cuenta
   (`ReleaseClubCover`), dejan de ocupar el espacio del club y le llega el aviso `HighlightCoverEnded` («Tus jugadas

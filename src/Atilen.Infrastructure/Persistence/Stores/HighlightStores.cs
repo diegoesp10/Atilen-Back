@@ -91,11 +91,13 @@ internal sealed class HighlightStore(AppDbContext db) : IHighlightStore
         var ids = ownerUserIds.Distinct().ToList();
         if (ids.Count == 0) return new Dictionary<Guid, HighlightCount>();
 
-        var rows = await db.Highlights.AsNoTracking()
-            .Where(h => ids.Contains(h.OwnerUserId))
-            .GroupBy(h => h.OwnerUserId)
-            .Select(g => new { UserId = g.Key, Total = g.Count(), Covered = g.Count(h => clubId != null && h.CoveredByClubId == clubId) })
-            .ToDictionaryAsync(x => x.UserId, x => new HighlightCount(x.Total, x.Covered), cancellationToken);
+        // Sin club no le cubre ninguna, y eso se decide aquí: con el club nulo dentro de la consulta, EF la reduce a COUNT(NULL),
+        // que SQL Server rechaza (el cupo del cuerpo técnico, o el de un jugador sin club, acababa en un 500).
+        var byOwner = db.Highlights.AsNoTracking().Where(h => ids.Contains(h.OwnerUserId)).GroupBy(h => h.OwnerUserId);
+        var counts = clubId is { } club
+            ? byOwner.Select(g => new { UserId = g.Key, Total = g.Count(), Covered = g.Count(h => h.CoveredByClubId == club) })
+            : byOwner.Select(g => new { UserId = g.Key, Total = g.Count(), Covered = 0 });
+        var rows = await counts.ToDictionaryAsync(x => x.UserId, x => new HighlightCount(x.Total, x.Covered), cancellationToken);
         return ids.ToDictionary(id => id, id => rows.GetValueOrDefault(id));
     }
 
