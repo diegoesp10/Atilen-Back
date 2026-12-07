@@ -183,6 +183,54 @@ public class JobSchedulerTests(JobSqlFixture fixture) : IClassFixture<JobSqlFixt
         Assert.Equal(JobLaunchResult.NotFound, scheduler.Launch("no-existe"));
     }
 
+    [Fact]
+    public async Task A_job_asked_for_by_another_job_runs_as_automatic_and_one_launched_by_hand_as_manual()
+    {
+        var scheduler = SchedulerWithSync(60);
+
+        scheduler.Chain(JobNames.PreviewAccuracy);
+        Assert.False(await scheduler.WaitAsync(JobNames.PreviewAccuracy, null, default).WaitAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.Equal(JobLaunchResult.Accepted, scheduler.Launch(JobNames.PreviewAccuracy));
+        Assert.True(await scheduler.WaitAsync(JobNames.PreviewAccuracy, null, default).WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [LocalSqlFact]
+    public async Task Asking_for_a_job_while_it_runs_repeats_it_when_it_ends()
+    {
+        await fixture.Reset();
+        var scheduler = fixture.Scheduler();
+        var started = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        var running = scheduler.RunAsync(JobNames.PreviewAccuracy, false, async _ =>
+        {
+            started.SetResult();
+            await release.Task;
+            return new JobOutcome("ok", []);
+        }, default);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        // Lanzarlo a mano no hace nada mientras sigue en marcha; pedirlo desde otro trabajo lo deja para cuando acabe.
+        Assert.Equal(JobLaunchResult.AlreadyRunning, scheduler.Launch(JobNames.PreviewAccuracy));
+        scheduler.Chain(JobNames.PreviewAccuracy);
+        release.SetResult();
+        await running;
+
+        Assert.True(scheduler.TryConsumeTrigger(JobNames.PreviewAccuracy, out var manual));
+        Assert.False(manual);
+    }
+
+    [LocalSqlFact]
+    public async Task A_job_that_depends_on_the_code_runs_shortly_after_every_start()
+    {
+        await fixture.Reset();
+        await fixture.AddRun(JobNames.PreviewAccuracy, DateTimeOffset.UtcNow.AddMinutes(-10), JobRunStatus.Succeeded);
+
+        var due = await fixture.Scheduler().FirstDueAsync(JobNames.PreviewAccuracy, default);
+
+        Assert.InRange(due!.Value, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddSeconds(45));
+    }
+
     [LocalSqlFact]
     public async Task What_was_asked_by_hand_reaches_the_job_once_and_the_run_keeps_its_scope()
     {
@@ -241,6 +289,7 @@ public class RunJobHandlerTests
                 [new JobDto(JobNames.FootballData, "Datos", "", 60, true, true, null, null, null)], [], [], [], DateTimeOffset.UtcNow));
 
         public Task<IReadOnlyList<JobLiveDto>> LiveAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<JobLiveDto>>([]);
+        public Task<JobDto?> GetJobAsync(string job, CancellationToken cancellationToken) => Task.FromResult<JobDto?>(null);
     }
 }
 

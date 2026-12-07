@@ -92,7 +92,7 @@ internal static class AdminEndpoints
         group.MapPost("/jobs/{job}/run", (string job, IAdminRepository admin, CancellationToken ct) => admin.RunJobAsync(job, ct))
             .WithName("RunJob")
             .WithSummary("Lanzar un trabajo ahora")
-            .WithDescription("Lo pone en marcha sin esperar a su hora (football-data u official-sheets) y devuelve su estado. Los límites de peticiones de cada web se siguen respetando. 409 si ya está en marcha o está desactivado. Solo administradores.")
+            .WithDescription("Lo pone en marcha sin esperar a su hora (football-data, official-sheets, preview-accuracy…) y devuelve su estado. Los límites de peticiones de cada web se siguen respetando. 409 si ya está en marcha o está desactivado. Solo administradores.")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
@@ -114,6 +114,11 @@ internal static class AdminEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapGet("/preview-accuracy", (IAdminRepository admin, CancellationToken ct) => admin.GetPreviewAccuracyAsync(ct))
+            .WithName("GetAdminPreviewAccuracy")
+            .WithSummary("Aciertos de la previa guardados, liga a liga y jornada a jornada")
+            .WithDescription("Lo que tiene guardado el trabajo preview-accuracy para la temporada elegida (X-Season): cada liga y cada una de sus jornadas con los aciertos, fallos y resultados exactos de la previa, cuándo cambió por última vez y cuántos partidos jugados faltan por contar o han cambiado desde que se contaron (pending; con 0 está al día), y el trabajo con su estado, su próxima ejecución y la última. Para recalcular ahora: POST /api/admin/jobs/preview-accuracy/run. Solo administradores.");
 
         group.MapPut("/seasons/{seasonYearId:guid}/current", (Guid seasonYearId, IAdminRepository admin, CancellationToken ct) => admin.SetCurrentSeasonAsync(seasonYearId, ct))
             .WithName("SetCurrentSeason")

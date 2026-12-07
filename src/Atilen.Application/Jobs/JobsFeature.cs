@@ -38,6 +38,9 @@ public static class JobNames
     // Cambios de horario de los partidos, al día con el calendario: aplicados o caducados, con su aviso (no llama a nada de fuera).
     public const string MatchReschedules = "match-reschedules";
 
+    // Aciertos de la previa: la previa de cada partido jugado frente a cómo acabó, por liga y jornada (no llama a nada de fuera).
+    public const string PreviewAccuracy = "preview-accuracy";
+
     // Cobros de los clubes con lo ganado con los pases: llegados al banco, devueltos, reintentos y cobros automáticos.
     public const string PassPayouts = "pass-payouts";
 
@@ -207,6 +210,9 @@ public interface IJobsMonitor
 
     // Inicio de la última sincronización de la temporada entera que terminó (bien o con algún error).
     Task<DateTimeOffset?> LastFullFootballSyncAsync(CancellationToken cancellationToken);
+
+    // Un trabajo con su estado y su última ejecución, sin el resto de /jobs; null si no existe.
+    Task<JobDto?> GetJobAsync(string job, CancellationToken cancellationToken);
 }
 
 public sealed record GetJobsOverviewQuery(string? Provider = null, int Requests = 200) : IQuery<JobsOverviewDto>;

@@ -132,7 +132,8 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
   **biblioteca** (`Exercise` con `CoachId` en lugar de `SquadId`; copia ejercicios a la de su plantilla y desde ella),
   su **planificación** (`PlannedSession`: sesiones con ejercicios, sin plantilla, jugadores ni asistencia) y la
   **previa** de cualquier partido. Cuánto acierta la previa es público (`/api/league/preview-accuracy`): solo cuentas de
-  los partidos ya jugados, sin las razones ni los datos de cada previa.
+  los partidos ya jugados, sin las razones ni los datos de cada previa. Lo calcula el trabajo `preview-accuracy` y lo
+  guarda partido a partido (ver *Aciertos de la previa*).
 - **Escudos siempre propios**: `Team` no guarda ninguna URL de terceros; solo `CrestKey`, el archivo
   "{id}-{versión}.{ext}" de `Crests:Directory` que la API sirve en `GET /api/teams/{id}/crest?v=` (la versión cambia
   con cada escudo nuevo e invalida la caché). La sincronización de datos descarga el escudo que publica el proveedor al
@@ -447,7 +448,7 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
 | — | `GET /media/videos/{id}/highlight-editor`, `POST /media/videos/{id}/highlights`, `GET /media/highlights`, `PUT`/`DELETE /media/highlights/{id}`, `GET /media/highlights/{id}/recipients`, `POST /media/highlights/{id}/send`, `POST /media/highlights/{id}/ticket`, `GET /media/highlights/{id}/stream?ticket=`, `GET /media/highlights/{id}/poster`, `GET /media/highlights/quota`, `GET /media/clubs/me/highlights` | **Jugadas destacadas** (servicio de vídeo): lo que deja hacer el editor bajo el vídeo, guardar un tramo, la biblioteca de la cuenta, renombrar o quitar una jugada, a quién se puede mandar y mandarla, y verla (ticket y 302 al enlace firmado) con su portada; cuántas le cubre su club y, al club, las de sus jugadores. Ver *Vídeos de partido* |
 | GET | `/api/league/table?competitionId=` | Clasificación de una liga (sin parámetro, la de la plantilla del usuario) |
 | GET | `/api/league/predictions`, `/api/league/predictions/evolution` | Previsor de resultados de una liga (campeón, ascenso, promoción, descenso y cada puesto, por simulación) y su evolución jornada a jornada. Público |
-| GET | `/api/league/preview-accuracy?competitionId=&matchday=` | **Aciertos de la previa** en los partidos jugados de la temporada elegida: la misma previa de cada partido (`PreviewModel`, solo con lo jugado antes de su inicio; `PreviewChecks` la rehace de una pasada por temporada) frente a cómo acabó. Acierta si acabó como daba por más probable (`PreviewPick`: local, empate o visitante); el resultado exacto se cuenta aparte. Todas las ligas, cada liga, por jornada y por tramos de la probabilidad que daba (con su media) y, con `competitionId`, esa liga y los partidos de una jornada. En `PublicDataCache` (se renueva con cada partido sincronizado). Público |
+| GET | `/api/league/preview-accuracy?competitionId=&matchday=` | **Aciertos de la previa** en los partidos jugados de la temporada elegida: la misma previa de cada partido (`PreviewModel`, solo con lo jugado antes de su inicio; `PreviewChecks` la rehace de una pasada por temporada) frente a cómo acabó. Acierta si acabó como daba por más probable (`PreviewPick`: local, empate o visitante); el resultado exacto se cuenta aparte. Todas las ligas, cada liga, por jornada y por tramos de la probabilidad que daba (con su media) y, con `competitionId`, esa liga y los partidos de una jornada. Se lee de lo que guarda el trabajo `preview-accuracy` (`MatchPreviewChecks`), en `PublicDataCache` con la etiqueta `aciertos-previa` (se renueva en cuanto el trabajo guarda un cambio). Público |
 | GET | `/api/referees/categories[/{category}]`, `/api/referees/{refereeId}`, `/api/referees/pending` | Árbitros por categoría, ficha de un árbitro con sus notas y equipos arbitrales que la cuenta tiene por puntuar |
 | GET / PUT / POST | `/api/matches/{id}/officials`, `…/officials/{refereeId}/rating`, `…/officials/no-vote` | Equipo arbitral de un partido / puntuar a uno (0-10, comentario opcional) o «No votado», en nombre del club o del cuerpo técnico; `POST /api/referees/comments/check` comprueba antes el comentario |
 | GET | `/api/search?q=` | Buscador: ligas, equipos, clubes con cuenta, jugadores de las plantillas publicadas, partidos y las plantillas internas que la cuenta puede ver; clubes y equipos de un club verificado llevan `verifiedAt` (los de un club sin verificar, la etiqueta «Club en Atilen»), y también los jugadores y técnicos con su cuenta verificada |
@@ -478,6 +479,7 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
 | POST | `/api/admin/jobs/{job}/run` | Lanzar ya un trabajo con horario (409 si está en marcha, desactivado o es externo, o si es de los que descargan y el bloqueo de los datos reales lo tiene otro entorno); con la federación en pausa, las actas quedan pedidas para cuando acabe (`pause` en la respuesta) |
 | PUT | `/api/admin/jobs/runs/review` | Errores de unas ejecuciones (hasta 200) vistos (`seen`), solucionados (`solved`) u otra vez pendientes (`null`); dejan de salir en ámbar en /jobs |
 | DELETE | `/api/admin/jobs/runs/{runId}` | Borrar una ejecución del historial (409 si sigue en marcha); sus llamadas siguen en el registro |
+| GET | `/api/admin/preview-accuracy` | **Aciertos de la previa** guardados de la temporada elegida (`X-Season`), liga a liga y jornada a jornada: aciertos, exactos, cuándo cambió cada cosa y cuántos partidos jugados faltan por contar o han cambiado desde que se contaron (`pending`), con el estado del trabajo `preview-accuracy` (se lanza con `POST /api/admin/jobs/preview-accuracy/run`). Sin caché |
 | GET | `/api/admin/live-downloads` | En directo: todos los trabajos con su avance y lo último que han tocado, la sincronización de las ligas y la cola de actas (cada fila terminada, como está ahora su acta: `provisional` si el árbitro aún no la ha cerrado, con la última consulta y la próxima) |
 | GET | `/api/admin/presence?q=` | Gente en sesión: las cuentas con la web abierta en los últimos 30 minutos (nombre, email, equipos, página, dispositivo, en línea o inactivo), con búsqueda |
 | POST/DELETE | `/api/presence` | Latido de la sesión (la web lo manda cada minuto con la página en la que está; devuelve la huella de los avisos para que la campanita solo los pida si cambian) y fin de la sesión al salir; vive en memoria, no se guarda. Sin una sesión de cuenta que valga, 204 |
@@ -831,6 +833,7 @@ Todo lo que se hace solo son trabajos (`Infrastructure/Jobs/JobScheduler.cs`):
 | `match-reports` | 1 hora | Crónicas de futbolasturiano.es de los partidos con el acta cerrada, para encontrar lesionados; solo se guardan esas frases |
 | `suspension-alerts`, `injury-proposals`, `callup-reminders`, `injury-carry-over` | 1 hora | Avisos de sanciones, posibles lesiones, convocatoria sin enviar el día antes y lesiones abiertas a la temporada nueva; solo leen la base del entorno |
 | `match-reschedules` | 30 min | Pone al día los cambios de horario abiertos con el calendario de la liga (aplicados o sin aplicar; ver *Cambios de horario*) |
+| `preview-accuracy` | 6 horas, al arrancar y en cuanto `real-data` trae resultados | Aciertos de la previa de cada partido jugado, guardados partido a partido en la base del entorno (ver *Aciertos de la previa*) |
 | `license-alerts` | 6 horas | Aviso al club cuando su licencia va a acabar sin renovarse y cuando sus vídeos pasan del 80 % o del 95 % del espacio |
 | `license-renewals` | 1 día | Solo con la pasarela simulada: cobra (sin cobro real) las renovaciones que tocan |
 | `pass-payouts` | 5 min | Cobros de los clubes (ver *Licencias, pases y cobros*) |
@@ -842,7 +845,10 @@ Los que descargan de webs (`football-data`, `official-sheets`, `weekly-sheets`, 
 que tiene su bloqueo (ver *Datos reales compartidos*); su historial vive en esa base. Cada ejecución queda en la tabla
 `JobRuns` (automática o a mano, estado, resumen, errores y llamadas hechas) y cada llamada real a una web externa en
 `ScrapeRequests` (proveedor, URL, código, duración y ejecución). Al arrancar se lee la última ejecución de cada trabajo
-y se espera a que pase su intervalo; las que quedaron a medias se marcan como interrumpidas. Se guardan 30 días de
+y se espera a que pase su intervalo, salvo los que dependen del código (`RunAtStartup`: `preview-accuracy`, que rehace
+lo guardado si cambia la fórmula de la previa), que corren poco después de cada arranque; las que quedaron a medias se
+marcan como interrumpidas. Un trabajo puede pedir otro (`JobScheduler.Chain`): si está en marcha, se repite al acabar,
+y queda en el historial como automático (lo lanzado desde /jobs, como a mano). Se guardan 30 días de
 llamadas y 180 de ejecuciones. Los errores de una ejecución se marcan como vistos o solucionados (dejan de salir en
 ámbar) y una ejecución terminada se puede borrar del historial.
 
@@ -883,6 +889,31 @@ e `IsInsiderAsync`, en `LicenseGate` (sin crear licencias de prueba al mirar) y 
 es gestor (`IsManagerAsync` sigue en falso) y la política por defecto solo le deja GET/HEAD: cualquier escritura de las
 rutas de las cuentas le da 403, y las rutas de la cuenta propia (`/me`, `/api/squads/mine`) no tienen nada que darle.
 El frontal usa su sesión para leer cuando no hay una cuenta abierta y lo indica con una banda «Modo administrador».
+
+### Aciertos de la previa
+
+Cuánto acierta la previa no se calcula al leer: lo guarda el trabajo `preview-accuracy`
+(`RefreshPreviewAccuracyCommand`, `Infrastructure/Stats/PreviewAccuracyWorker`) en la tabla `MatchPreviewChecks` de la
+base de cada entorno, una fila por partido jugado (`Domain/Matches/MatchPreviewCheck`): liga, temporada, jornada, el
+resultado, lo que daba la previa (`PreviewPick`, su probabilidad y el resultado exacto más probable), si acertó y
+cuándo cambió. Sin claves ajenas a propósito: la copia de los datos reales no borra un partido que use el entorno.
+
+- **Qué rehace.** Cada pasada recorre todas las ligas y temporadas con `PreviewChecks` (la misma previa de la pantalla
+  del partido, solo con lo jugado antes de su inicio) y guarda solo lo que cambia: los partidos recién jugados, los de
+  después de un resultado corregido (su previa ya sabe otra cosa) y quita los que dejan de estar jugados. Es una pasada
+  en memoria por temporada, sin llamadas a ninguna web.
+- **Cuándo.** En cuanto `real-data` copia partidos cambiados, es decir, después de cada descarga de la jornada de las
+  ligas (`football-data`) o de actas cerradas (`official-sheets`, `weekly-sheets`), que traen resultados nuevos o
+  corregidos (`JobScheduler.Chain`: si ya está en marcha, se repite al acabar). También poco después de cada arranque
+  (`RunAtStartup`: lo guardado sigue a la fórmula de la previa), cada 6 horas por si acaso y a mano desde /jobs. Sin
+  cambios no deja ejecución en el historial, salvo si se lanzó a mano.
+- **Lo que deja.** El resumen dice qué ligas y jornadas ha tocado («8 nuevos: 1ª AsturFútbol J14 (8 partidos);
+  temporada 2026/2027: acierta el 52 % de 1.154») y «Descargas en directo» enseña cada liga al acabarla. Lo público
+  (`/api/league/preview-accuracy`) se lee de la tabla con la etiqueta de caché `aciertos-previa`, que se renueva al
+  guardar.
+- **En /jobs.** La pestaña «Aciertos de la previa» (`GET /api/admin/preview-accuracy`) enseña la temporada elegida liga a
+  liga y jornada a jornada, con lo que falta por contar (partidos jugados sin contar o con otro resultado que el
+  contado), y lanza el trabajo.
 
 ## Acta pública: asturfutbol.es
 
@@ -1464,7 +1495,9 @@ reales con los mismos Id.
   descargó mientras tanto le llega en cuanto arranca. Respeta lo de cada entorno: el escudo que sube un club, las medidas del
   campo que apunta (`Teams.Profile_Pitch*`; la base real tiene las columnas, siempre vacías), las fichas que
   gestiona el club (con su foto y si están ocultas) y lo que ya no está en la base real pero el entorno usa (un partido
-  con acta interna, un árbitro con notas). Los escudos descargados se escriben en los ficheros de cada entorno.
+  con acta interna, un árbitro con notas). Los escudos descargados se escriben en los ficheros de cada entorno. Si la
+  copia cambia partidos, lanza `match-reschedules` y pide `preview-accuracy`: así los aciertos de la previa siguen a
+  cada jornada de las ligas y a cada acta cerrada.
 - **Lo que pide un usuario.** Un acta que falta se pide a la cola compartida (`SheetDownloads`) y la descarga el entorno
   que tiene el bloqueo; llega con la siguiente copia.
 - **Lo que cambia la administración** de los datos reales (ajustes de la pasada, cola de actas, temporada en curso,

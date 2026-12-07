@@ -77,6 +77,7 @@ internal sealed class SearchIndexInvalidator(SearchIndexHolder holder, PublicDat
         OfficialMatchSheet or OfficialSheetLine or OfficialSheetEvent or OfficialSheetStaff => [PublicTags.Sheets],
         CoachAppointment or Coach => [PublicTags.Staff],
         CommitteeResolution or CommitteeSanction => [PublicTags.Committee],
+        MatchPreviewCheck => [PublicTags.PreviewAccuracy],
         _ => [],
     };
 

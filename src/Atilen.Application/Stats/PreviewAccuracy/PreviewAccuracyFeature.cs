@@ -3,7 +3,6 @@ using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Application.Competitions;
 using Atilen.Application.Matches;
-using Atilen.Application.Matches.GetMatchPreview;
 using Atilen.Application.Seasons;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Matches;
@@ -25,7 +24,7 @@ public sealed record PreviewTallyDto(
     [property: Description("Partidos que acabaron en empate.")]
     int Draws)
 {
-    internal static PreviewTallyDto Of(IReadOnlyCollection<PreviewCheck> checks)
+    internal static PreviewTallyDto Of(IReadOnlyCollection<MatchPreviewCheck> checks)
     {
         var hits = checks.Count(c => c.Hit);
         return new PreviewTallyDto(
@@ -91,10 +90,12 @@ public sealed record PreviewAccuracyDto(
 
 public sealed record GetPreviewAccuracyQuery(Guid? CompetitionId, int? Matchday) : IQuery<PreviewAccuracyDto>;
 
+// Se lee de lo que guarda el trabajo «Aciertos de la previa» (RefreshPreviewAccuracyHandler), que lo pone al día en cuanto
+// llegan resultados: aquí solo se cuenta.
 internal sealed class GetPreviewAccuracyHandler(
     ICompetitionStore competitions,
     ITerritoryStore territories,
-    IMatchStore matches,
+    IMatchPreviewCheckStore checks,
     ITeamStore teams,
     ISeasonContext seasons,
     PublicDataCache cache) : IQueryHandler<GetPreviewAccuracyQuery, PreviewAccuracyDto>
@@ -107,7 +108,7 @@ internal sealed class GetPreviewAccuracyHandler(
     {
         var year = await seasons.SelectedAsync(cancellationToken);
         var snapshot = await cache.GetAsync(
-            $"preview-accuracy:{year?.Id}", [PublicTags.Structure, PublicTags.AllMatches], ct => LoadAsync(year, ct), cancellationToken);
+            $"preview-accuracy:{year?.Id}", [PublicTags.Structure, PublicTags.PreviewAccuracy], ct => LoadAsync(year, ct), cancellationToken);
 
         var all = snapshot.Leagues.SelectMany(l => l.Checks).ToList();
         var league = query.CompetitionId is { } id ? snapshot.Leagues.FirstOrDefault(l => l.CompetitionId == id) : null;
@@ -121,10 +122,10 @@ internal sealed class GetPreviewAccuracyHandler(
             league is null ? null : Detail(league, query.Matchday, snapshot.Teams));
     }
 
-    private static IReadOnlyList<PreviewMatchdayTallyDto> ByMatchday(IEnumerable<PreviewCheck> checks) =>
+    private static IReadOnlyList<PreviewMatchdayTallyDto> ByMatchday(IEnumerable<MatchPreviewCheck> checks) =>
         checks.GroupBy(c => c.Matchday).OrderBy(g => g.Key).Select(g => new PreviewMatchdayTallyDto(g.Key, PreviewTallyDto.Of(g.ToList()))).ToList();
 
-    private static IReadOnlyList<PreviewConfidenceDto> Confidence(IReadOnlyCollection<PreviewCheck> checks)
+    private static IReadOnlyList<PreviewConfidenceDto> Confidence(IReadOnlyCollection<MatchPreviewCheck> checks)
     {
         var bounds = new[] { 0 }.Concat(ConfidenceSteps).ToList();
         return bounds.Select((from, i) =>
@@ -132,12 +133,12 @@ internal sealed class GetPreviewAccuracyHandler(
             int? to = i + 1 < bounds.Count ? bounds[i + 1] : null;
             // En milésimas, como llega redondeada: 0,45 × 100 no da justo 45 en coma flotante.
             var inside = checks.Where(c => PerMille(c) >= from * 10 && (to is null || PerMille(c) < to * 10)).ToList();
-            var average = inside.Count == 0 ? 0 : Math.Round(inside.Average(c => c.Odds.PickProbability), 3);
+            var average = inside.Count == 0 ? 0 : Math.Round(inside.Average(c => c.PickProbability), 3);
             return new PreviewConfidenceDto(from, to, average, PreviewTallyDto.Of(inside));
         }).ToList();
     }
 
-    private static int PerMille(PreviewCheck check) => (int)Math.Round(check.Odds.PickProbability * 1000);
+    private static int PerMille(MatchPreviewCheck check) => (int)Math.Round(check.PickProbability * 1000);
 
     private static PreviewCompetitionAccuracyDto Detail(LeagueChecks league, int? wanted, IReadOnlyDictionary<Guid, TeamRefDto> teamRefs)
     {
@@ -149,7 +150,7 @@ internal sealed class GetPreviewAccuracyHandler(
             .ThenBy(c => teamRefs[c.HomeTeamId].Name, StringComparer.CurrentCulture)
             .Select(c => new PreviewCheckDto(
                 c.MatchId, c.Matchday, c.KickoffAt, teamRefs[c.HomeTeamId], teamRefs[c.AwayTeamId],
-                c.HomeGoals, c.AwayGoals, c.Odds.Pick, c.Odds.PickProbability, c.Odds.MostLikelyScore, c.Hit, c.ExactScore))
+                c.HomeGoals, c.AwayGoals, c.Pick, c.PickProbability, c.MostLikelyScore, c.Hit, c.ExactScore))
             .ToList();
         return new PreviewCompetitionAccuracyDto(
             league.CompetitionId, league.Name, PreviewTallyDto.Of(league.Checks), ByMatchday(league.Checks), playedMatchdays, matchday, rows);
@@ -160,15 +161,21 @@ internal sealed class GetPreviewAccuracyHandler(
         var all = await competitions.GetAllAsync(cancellationToken);
         var territoryMap = (await territories.GetAllAsync(cancellationToken)).ToDictionary(t => t.Id);
 
+        var picked = all
+            .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
+            .Select(c => (Competition: c, Season: Resolvers.SeasonFor(c, year)))
+            .Where(x => x.Season is not null)
+            .ToList();
+        var stored = (await checks.GetBySeasonsAsync(picked.Select(x => x.Season!.Id), cancellationToken)).ToLookup(c => c.SeasonId);
+
         var leagues = new List<LeagueChecks>();
         var labels = new HashSet<string>();
-        foreach (var competition in all.OrderBy(c => c.SortOrder).ThenBy(c => c.Name))
+        foreach (var (competition, season) in picked)
         {
-            if (Resolvers.SeasonFor(competition, year) is not { } season) continue;
-            var checks = PreviewChecks.Of(await matches.GetBySeasonAsync(season.Id, cancellationToken));
-            if (checks.Count == 0) continue;
+            var seasonChecks = stored[season!.Id].ToList();
+            if (seasonChecks.Count == 0) continue;
             labels.Add(season.Label);
-            leagues.Add(new LeagueChecks(competition.Id, competition.Name, TerritoryDto.Of(competition.TerritoryId, territoryMap), checks));
+            leagues.Add(new LeagueChecks(competition.Id, competition.Name, TerritoryDto.Of(competition.TerritoryId, territoryMap), seasonChecks));
         }
 
         var teamIds = leagues.SelectMany(l => l.Checks).SelectMany(c => new[] { c.HomeTeamId, c.AwayTeamId }).Distinct().ToList();
@@ -179,5 +186,5 @@ internal sealed class GetPreviewAccuracyHandler(
 
     private sealed record Snapshot(string? SeasonLabel, IReadOnlyList<LeagueChecks> Leagues, IReadOnlyDictionary<Guid, TeamRefDto> Teams);
 
-    private sealed record LeagueChecks(Guid CompetitionId, string Name, TerritoryDto Territory, IReadOnlyList<PreviewCheck> Checks);
+    private sealed record LeagueChecks(Guid CompetitionId, string Name, TerritoryDto Territory, IReadOnlyList<MatchPreviewCheck> Checks);
 }

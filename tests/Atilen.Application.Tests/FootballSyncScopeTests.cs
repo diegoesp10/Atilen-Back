@@ -186,6 +186,7 @@ public class FootballSyncScopeTests
                 [new JobDto(JobNames.FootballData, "Datos", "", 60, true, true, null, null, null)], [], [], [], DateTimeOffset.UtcNow));
 
         public Task<IReadOnlyList<JobLiveDto>> LiveAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<JobLiveDto>>([]);
+        public Task<JobDto?> GetJobAsync(string job, CancellationToken cancellationToken) => Task.FromResult<JobDto?>(null);
     }
 
     // La web de futbolasturiano.es para una liga: dos partidos visibles en la API (uno fuera de la ventana pedida, dentro

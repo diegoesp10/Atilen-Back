@@ -905,6 +905,17 @@ Authorization: Bearer {{adminToken}}
 POST {{baseUrl}}/api/admin/jobs/football-data/run
 Authorization: Bearer {{adminToken}}
 
+# --- Aciertos de la previa (pestaña «Aciertos de la previa» de la administración) ---
+
+### Administrador: aciertos guardados de la temporada elegida, liga a liga y jornada a jornada, y lo que falta por contar
+GET {{baseUrl}}/api/admin/preview-accuracy
+Authorization: Bearer {{adminToken}}
+X-Season: 2026-2027
+
+### Administrador: recalcular ya los aciertos de la previa (también se lanza solo cuando llegan resultados)
+POST {{baseUrl}}/api/admin/jobs/preview-accuracy/run
+Authorization: Bearer {{adminToken}}
+
 # --- Verificación de los clubes (insignia de club verificado) ---
 @adminClubId = PEGA_AQUI_UN_ID_DE_GET_ADMIN_CLUBS
 

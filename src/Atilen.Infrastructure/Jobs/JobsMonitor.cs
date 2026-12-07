@@ -115,51 +115,68 @@ internal sealed class JobsMonitor(
         return downloads.Concat(local).OrderByDescending(r => r.StartedAt).Take(RunsShown).ToList();
     }
 
+    public async Task<JobDto?> GetJobAsync(string job, CancellationToken cancellationToken)
+    {
+        if (scheduler.Definitions.FirstOrDefault(d => d.Name == job) is not { } definition) return null;
+        var now = clock.GetUtcNow();
+        var sheetsPause = definition.Name == JobNames.OfficialSheets ? SheetsPause(await SourcesAsync(now, cancellationToken), now) : null;
+        return Describe(definition, await LastRunAsync(definition, cancellationToken), sheetsPause, now);
+    }
+
     private async Task<List<JobDto>> JobsAsync(
         IReadOnlyList<JobRunDto> runs, IReadOnlyList<ScrapeSourceDto> sources, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        // Las actas esperan a la federación: con la pausa a la vista se entiende por qué lanzarlas no empieza ya.
-        var federation = sources.FirstOrDefault(s => s.Provider == AsturfutbolOfficialSheetProvider.Name);
-        var sheetsPause = FederationPause.From(federation, sheetQueue.PausedUntil, now);
-
+        var sheetsPause = SheetsPause(sources, now);
         var jobs = new List<JobDto>();
         foreach (var definition in scheduler.Definitions)
         {
-            Task<JobRunDto?> Last(AppDbContext db) => db.Set<JobRun>().AsNoTracking()
-                .Where(r => r.Job == definition.Name)
-                .OrderByDescending(r => r.StartedAt)
-                .Select(r => ToDto(r))
-                .FirstOrDefaultAsync(cancellationToken);
-
-            var lastRun = runs.FirstOrDefault(r => r.Job == definition.Name)
-                ?? (definition.RealData ? await RealDataAsync(Last) : await EnvironmentAsync(Last));
-
-            var (running, nextRunAt) = scheduler.State(definition.Name);
-            // Lo que hace otro proceso se sabe por su historial: en marcha si su última ejecución sigue abierta.
-            if (definition.External)
-                running = lastRun is { Status: JobRunStatus.Running } && now - lastRun.StartedAt < TimeSpan.FromHours(12);
-            JobProgressDto? progress = null;
-            if (running && definition.Name == JobNames.FootballData && syncProgress.Snapshot() is { Running: true } sync)
-                progress = new JobProgressDto(sync.Current, sync.Done, sync.Total);
-            else if (running && jobProgress.Snapshot(definition.Name) is { Running: true } live && (live.Total > 0 || live.Current is not null))
-                progress = new JobProgressDto(live.Current, live.Done, live.Total);
-
-            jobs.Add(new JobDto(
-                definition.Name,
-                definition.Title,
-                definition.Description,
-                definition.Interval is { } interval ? (int)interval.TotalMinutes : null,
-                definition.Enabled,
-                running,
-                nextRunAt,
-                progress,
-                lastRun,
-                definition.Weekly?.Describe(),
-                definition.Name == JobNames.OfficialSheets && !running ? sheetsPause : null,
-                definition.RealData,
-                definition.External));
+            var lastRun = runs.FirstOrDefault(r => r.Job == definition.Name) ?? await LastRunAsync(definition, cancellationToken);
+            jobs.Add(Describe(definition, lastRun, sheetsPause, now));
         }
         return jobs;
+    }
+
+    // Las actas esperan a la federación: con la pausa a la vista se entiende por qué lanzarlas no empieza ya.
+    private JobPauseDto? SheetsPause(IReadOnlyList<ScrapeSourceDto> sources, DateTimeOffset now) =>
+        FederationPause.From(sources.FirstOrDefault(s => s.Provider == AsturfutbolOfficialSheetProvider.Name), sheetQueue.PausedUntil, now);
+
+    private Task<JobRunDto?> LastRunAsync(JobDefinition definition, CancellationToken cancellationToken)
+    {
+        Task<JobRunDto?> Last(AppDbContext db) => db.Set<JobRun>().AsNoTracking()
+            .Where(r => r.Job == definition.Name)
+            .OrderByDescending(r => r.StartedAt)
+            .Select(r => ToDto(r))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return definition.RealData ? RealDataAsync(Last) : EnvironmentAsync(Last);
+    }
+
+    private JobDto Describe(JobDefinition definition, JobRunDto? lastRun, JobPauseDto? sheetsPause, DateTimeOffset now)
+    {
+        var (running, nextRunAt) = scheduler.State(definition.Name);
+        // Lo que hace otro proceso se sabe por su historial: en marcha si su última ejecución sigue abierta.
+        if (definition.External)
+            running = lastRun is { Status: JobRunStatus.Running } && now - lastRun.StartedAt < TimeSpan.FromHours(12);
+        JobProgressDto? progress = null;
+        if (running && definition.Name == JobNames.FootballData && syncProgress.Snapshot() is { Running: true } sync)
+            progress = new JobProgressDto(sync.Current, sync.Done, sync.Total);
+        else if (running && jobProgress.Snapshot(definition.Name) is { Running: true } live && (live.Total > 0 || live.Current is not null))
+            progress = new JobProgressDto(live.Current, live.Done, live.Total);
+
+        return new JobDto(
+            definition.Name,
+            definition.Title,
+            definition.Description,
+            definition.Interval is { } interval ? (int)interval.TotalMinutes : null,
+            definition.Enabled,
+            running,
+            nextRunAt,
+            progress,
+            lastRun,
+            definition.Weekly?.Describe(),
+            definition.Name == JobNames.OfficialSheets && !running ? sheetsPause : null,
+            definition.RealData,
+            definition.External);
     }
 
     private async Task<IReadOnlyList<ScrapeSourceDto>> SourcesAsync(DateTimeOffset now, CancellationToken cancellationToken)

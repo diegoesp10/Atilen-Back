@@ -4313,6 +4313,66 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.ToTable("Matches", (string)null);
                 });
 
+            modelBuilder.Entity("Atilen.Domain.Matches.MatchPreviewCheck", b =>
+                {
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AwayGoals")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("AwayTeamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("ExactScore")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("Hit")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("HomeGoals")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("HomeTeamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("KickoffAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Matchday")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MostLikelyScore")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
+
+                    b.Property<string>("Pick")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<double>("PickProbability")
+                        .HasColumnType("float");
+
+                    b.Property<Guid>("SeasonId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("MatchId");
+
+                    b.HasIndex("CompetitionId", "SeasonId");
+
+                    b.HasIndex("SeasonId", "Matchday");
+
+                    b.ToTable("MatchPreviewChecks", (string)null);
+                });
+
             modelBuilder.Entity("Atilen.Domain.Moderation.ForbiddenWord", b =>
                 {
                     b.Property<string>("Term")

@@ -18,9 +18,11 @@ namespace Atilen.Infrastructure.Jobs;
 // RealData: descarga de las webs a la base de datos reales; solo la ejecuta el entorno que tiene el bloqueo
 // (RealDataLease) y su historial vive en esa base.
 // External: lo ejecuta otro proceso (el servicio de vídeo) cuando le llega trabajo; aquí solo se enseña su historial.
+// RunAtStartup: lo que calcula depende del código (no de lo que se ha descargado) y se rehace en cada arranque, sin esperar
+// a que pase su intervalo: así lo guardado sigue la versión nueva de la fórmula.
 internal sealed record JobDefinition(
     string Name, string Title, string Description, TimeSpan? Interval, TimeSpan FirstRunDelay, bool Enabled, WeeklySlot? Weekly = null,
-    bool RealData = false, bool External = false);
+    bool RealData = false, bool External = false, bool RunAtStartup = false);
 
 // Un día y una hora fijos de cada semana, en la hora de la federación.
 internal sealed record WeeklySlot(DayOfWeek Day, TimeOnly At, TimeZoneInfo Zone)
@@ -185,6 +187,13 @@ internal sealed class JobScheduler
                 TimeSpan.FromMinutes(30),
                 TimeSpan.FromSeconds(80),
                 true),
+            new(JobNames.PreviewAccuracy,
+                "Aciertos de la previa",
+                "Calcula la previa de cada partido jugado de todas las ligas y temporadas (la misma que ve el cuerpo técnico, solo con lo jugado antes de empezar) y guarda, partido a partido, si acertó el ganador y el resultado exacto: es lo que cuentan los aciertos de la previa de la web, por liga y por jornada. Se lanza sola en cuanto llegan resultados nuevos o corregidos con los datos reales (la jornada de las ligas o las actas cerradas), al arrancar la API por si ha cambiado la fórmula de la previa y, por si acaso, cada 6 horas; solo cambia lo que cambia. Lee la base de este entorno, sin peticiones a ninguna web.",
+                TimeSpan.FromHours(6),
+                TimeSpan.FromSeconds(40),
+                true,
+                RunAtStartup: true),
             new(JobNames.PassPayouts,
                 "Cobros de los clubes",
                 "Revisa los cobros que piden los clubes con lo ganado con los pases: da por recibidos los que la pasarela ya ha llevado a su banco, devuelve al saldo los rechazados, reintenta los que se quedaron sin pedir y manda solo a la cuenta del club el saldo que lleva demasiados días sin cobrarse (Passes:AutoPayoutDays). Con la pasarela simulada no se mueve dinero ni se llama a ninguna web.",
@@ -247,10 +256,25 @@ internal sealed class JobScheduler
         {
             if (slot.Running) return JobLaunchResult.AlreadyRunning;
             slot.Triggered = true;
+            slot.Manual = true;
             slot.Parameters = parameters;
             slot.Signal.TrySetResult();
         }
         return JobLaunchResult.Accepted;
+    }
+
+    // Lo pide otro trabajo, no el administrador: cuenta como automática y, si ya está en marcha, se repite en cuanto acabe
+    // para recoger lo que ha llegado mientras tanto (Launch, en cambio, no hace nada si ya está en marcha).
+    public void Chain(string job)
+    {
+        if (!_slots.TryGetValue(job, out var slot) || !slot.Definition.Enabled || slot.Definition.External) return;
+        if (slot.Definition.RealData && !_lease.IsHeld) return;
+
+        lock (_lock)
+        {
+            slot.Triggered = true;
+            slot.Signal.TrySetResult();
+        }
     }
 
     // Lo que se pidió al lanzarlo a mano (y se olvida al leerlo); null si fue a su hora o sin indicar nada.
@@ -270,13 +294,18 @@ internal sealed class JobScheduler
         lock (_lock) return _slots[job].Signal.Task;
     }
 
-    public bool TryConsumeTrigger(string job)
+    public bool TryConsumeTrigger(string job) => TryConsumeTrigger(job, out _);
+
+    // manual: lo lanzó el administrador (Launch); si no, lo pidió otro trabajo (Chain).
+    public bool TryConsumeTrigger(string job, out bool manual)
     {
         var slot = _slots[job];
         lock (_lock)
         {
+            manual = slot.Manual;
             if (!slot.Triggered) return false;
             slot.Triggered = false;
+            slot.Manual = false;
             slot.Signal = new(TaskCreationOptions.RunContinuationsAsynchronously);
             return true;
         }
@@ -331,6 +360,7 @@ internal sealed class JobScheduler
             .FirstOrDefaultAsync(cancellationToken);
 
         var earliest = now + definition.FirstRunDelay;
+        if (definition.RunAtStartup) return earliest;
         // A día fijo: el siguiente tras la última ejecución; si se pasó con la API apagada, se hace al arrancar.
         if (definition.Weekly is { } weekly)
         {
@@ -347,13 +377,14 @@ internal sealed class JobScheduler
     public Task WhenCanRunAsync(string job, CancellationToken cancellationToken) =>
         Get(job).RealData ? _lease.WhenHeldAsync(cancellationToken) : Task.CompletedTask;
 
-    // Espera a la hora prevista o a que se lance a mano desde /jobs; devuelve si ha sido a mano.
+    // Espera a la hora prevista, a que se lance a mano desde /jobs o a que lo pida otro trabajo (Chain); devuelve si ha sido
+    // a mano.
     public async Task<bool> WaitAsync(string job, DateTimeOffset? due, CancellationToken cancellationToken)
     {
         ScheduleNext(job, due);
         while (true)
         {
-            if (TryConsumeTrigger(job)) return true;
+            if (TryConsumeTrigger(job, out var manual)) return manual;
 
             var signal = WhenTriggered(job);
             if (due is null)
@@ -504,6 +535,7 @@ internal sealed class JobScheduler
         public JobDefinition Definition { get; } = definition;
         public bool Running;
         public bool Triggered;
+        public bool Manual;
         public object? Parameters;
         public DateTimeOffset? NextRunAt;
         public TaskCompletionSource Signal = new(TaskCreationOptions.RunContinuationsAsynchronously);

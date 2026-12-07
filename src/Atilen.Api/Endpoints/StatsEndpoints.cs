@@ -38,7 +38,7 @@ internal static class StatsEndpoints
             .WithTags("Liga")
             .WithName("GetPreviewAccuracy")
             .WithSummary("Aciertos de la previa")
-            .WithDescription("Cuántas veces acertó la previa de los partidos ya jugados: la misma previa que ve el cuerpo técnico, calculada solo con lo jugado antes de cada partido. Acierta si el partido acabó como daba por más probable (victoria local, empate o victoria visitante); también cuenta los resultados exactos. Todas las ligas de la temporada elegida (X-Season), cada liga, por jornada y según lo clara que veía la previa su resultado; con competitionId, esa liga y los partidos de una jornada (matchday; sin él, la última jugada). Público, sin token.");
+            .WithDescription("Cuántas veces acertó la previa de los partidos ya jugados: la misma previa que ve el cuerpo técnico, calculada solo con lo jugado antes de cada partido. La guarda partido a partido el trabajo preview-accuracy, que se lanza solo en cuanto llegan resultados nuevos o corregidos (la jornada de las ligas o las actas cerradas). Acierta si el partido acabó como daba por más probable (victoria local, empate o victoria visitante); también cuenta los resultados exactos. Todas las ligas de la temporada elegida (X-Season), cada liga, por jornada y según lo clara que veía la previa su resultado; con competitionId, esa liga y los partidos de una jornada (matchday; sin él, la última jugada). Público, sin token.");
 
         return app;
     }

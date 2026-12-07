@@ -5,13 +5,6 @@ namespace Atilen.Application.Matches.GetMatchPreview;
 // Lo que la previa sabe de un equipo antes del partido: partidos jugados y goles a favor y en contra.
 internal readonly record struct TeamGoals(int Played, int GoalsFor, int GoalsAgainst);
 
-public enum PreviewPick
-{
-    Home,
-    Draw,
-    Away,
-}
-
 internal sealed record PreviewOdds(
     double HomeWin,
     double Draw,

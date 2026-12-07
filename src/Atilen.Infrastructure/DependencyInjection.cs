@@ -131,6 +131,7 @@ public static class DependencyInjection
         services.AddHostedService<Atilen.Infrastructure.MatchReports.InjuryProposalsWorker>();
         services.AddHostedService<Atilen.Infrastructure.Alerts.CallUpRemindersWorker>();
         services.AddHostedService<Atilen.Infrastructure.Alerts.MatchReschedulesWorker>();
+        services.AddHostedService<Atilen.Infrastructure.Stats.PreviewAccuracyWorker>();
         services.AddHostedService<Atilen.Infrastructure.Passes.PassPayoutsWorker>();
         services.AddHostedService<Atilen.Infrastructure.FootballData.LeagueZonesWorker>();
         services.AddHostedService<Atilen.Infrastructure.Grounds.GroundsWorker>();
@@ -204,6 +205,7 @@ public static class DependencyInjection
         services.AddScoped<ICompetitionStore, CompetitionStore>();
         services.AddScoped<ITerritoryStore, TerritoryStore>();
         services.AddScoped<IMatchStore, MatchStore>();
+        services.AddScoped<IMatchPreviewCheckStore, MatchPreviewCheckStore>();
         services.AddScoped<IStandingStore, StandingStore>();
         services.AddScoped<IPerformanceStore, PerformanceStore>();
         services.AddScoped<IPerformanceSuggestionStore, SuggestionStore>();

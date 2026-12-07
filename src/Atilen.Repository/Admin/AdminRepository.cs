@@ -41,6 +41,7 @@ internal sealed class AdminRepository(
     IQueryHandler<Atilen.Application.Clubs.Verification.ListAdminClubsQuery, IReadOnlyList<Atilen.Application.Clubs.Verification.AdminClubDto>> listClubs,
     ICommandHandler<Atilen.Application.Clubs.Verification.SendClubVerificationEmailCommand, Atilen.Application.Auth.Verification.VerificationEmailDto> sendClubVerificationEmail,
     IQueryHandler<GetEmailSetupQuery, Atilen.Application.Abstractions.Email.EmailSetupDto> emailSetup,
+    IQueryHandler<Atilen.Application.Stats.PreviewAccuracy.GetPreviewAccuracyStatusQuery, Atilen.Application.Stats.PreviewAccuracy.PreviewAccuracyStatusDto> previewAccuracy,
     ICommandHandler<SendTestEmailsCommand, EmailTestDto> sendTestEmails) : IAdminRepository
 {
     public Task<Atilen.Application.Abstractions.Email.EmailSetupDto> GetEmailSetupAsync(CancellationToken cancellationToken = default) =>
@@ -60,6 +61,9 @@ internal sealed class AdminRepository(
 
     public Task<JobDto> RunJobAsync(string job, CancellationToken cancellationToken = default) =>
         runJob.Handle(new RunJobCommand(job), cancellationToken);
+
+    public Task<Atilen.Application.Stats.PreviewAccuracy.PreviewAccuracyStatusDto> GetPreviewAccuracyAsync(CancellationToken cancellationToken = default) =>
+        previewAccuracy.Handle(new Atilen.Application.Stats.PreviewAccuracy.GetPreviewAccuracyStatusQuery(), cancellationToken);
 
     public Task<JobRunsReviewedDto> ReviewJobRunsAsync(ReviewJobRunsCommand command, CancellationToken cancellationToken = default) =>
         reviewJobRuns.Handle(command, cancellationToken);

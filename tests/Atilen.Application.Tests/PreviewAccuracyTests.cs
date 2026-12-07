@@ -1,6 +1,7 @@
 using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Common;
+using Atilen.Application.Jobs;
 using Atilen.Application.Matches.GetMatchPreview;
 using Atilen.Application.Stats.PreviewAccuracy;
 using Atilen.Domain.Competitions;
@@ -12,10 +13,14 @@ using Atilen.Domain.Teams;
 namespace Atilen.Application.Tests;
 
 // Aciertos de la previa: cada partido jugado se compara con la previa que se vio antes de empezar, la misma de la pantalla
-// del partido (solo con lo jugado antes de su inicio).
+// del partido (solo con lo jugado antes de su inicio). El trabajo «Aciertos de la previa» la guarda partido a partido y los
+// aciertos se cuentan de lo guardado.
 public class PreviewAccuracyTests
 {
     private static readonly DateTimeOffset Start = new(2026, 9, 6, 17, 0, 0, TimeSpan.Zero);
+
+    private readonly MemoryChecks _checks = new();
+    private readonly FakeClock _clock = new(Start.AddDays(40));
 
     private readonly Team[] _teams = Enumerable.Range(0, 6).Select(i => Team.Create($"Equipo {i}", $"EQ{i}", null)).ToArray();
     private readonly Competition _first = Competition.Create("1ª AsturFútbol", "1ª AsturFútbol", CompetitionLevel.Regional, 1, null, "Asturias", null);
@@ -108,6 +113,7 @@ public class PreviewAccuracyTests
         League();
         Add(_secondSeason, 1, 0, 1, 0, 1, 0);
         Add(_secondSeason, 1, 2, 3, 0, 1, 1);
+        await Refresh();
 
         var result = await AccuracyHandler().Handle(new GetPreviewAccuracyQuery(_first.Id, null), default);
 
@@ -145,6 +151,7 @@ public class PreviewAccuracyTests
     public async Task A_league_not_played_in_the_season_has_no_detail()
     {
         League();
+        await Refresh();
 
         var result = await AccuracyHandler().Handle(new GetPreviewAccuracyQuery(Guid.NewGuid(), null), default);
 
@@ -153,21 +160,161 @@ public class PreviewAccuracyTests
         Assert.Equal(15, result.Total.Matches);
     }
 
+    [Fact]
+    public async Task Refreshing_saves_each_played_match_once_and_then_only_the_new_matchday()
+    {
+        League();
+        var pending = Match.Schedule(_season.Id, 6, _teams[5].Id, _teams[0].Id, Start.AddDays(35), null, null);
+        _matches.Add(pending);
+
+        var first = await Refresh();
+
+        // Lo que está por jugar no se guarda; lo jugado, una vez, con la misma previa que la pantalla del partido.
+        Assert.Equal((15, 0, 0), (first.Added, first.Changed, first.Removed));
+        Assert.Equal(15, _checks.Rows.Count);
+        var expected = PreviewChecks.Of(_matches).ToDictionary(c => c.MatchId);
+        Assert.All(_checks.Rows, row =>
+        {
+            var check = expected[row.MatchId];
+            Assert.Equal((check.Odds.Pick, check.Odds.PickProbability, check.Odds.MostLikelyScore, check.Hit, check.ExactScore),
+                (row.Pick, row.PickProbability, row.MostLikelyScore, row.Hit, row.ExactScore));
+            Assert.Equal(_first.Id, row.CompetitionId);
+        });
+        Assert.Equal([1, 2, 3, 4, 5], first.Changes.Single().Matchdays);
+        Assert.Equal(1, _checks.Saves);
+
+        // Sin resultados nuevos no cambia nada ni se guarda.
+        var again = await Refresh();
+        Assert.False(again.AnyChange);
+        Assert.Equal(1, _checks.Saves);
+        Assert.StartsWith("Sin cambios: 15 partidos de 1 liga al día", again.Describe());
+
+        // Se juega la jornada 6: solo entra ese partido, sin tocar los anteriores.
+        _clock.Advance(TimeSpan.FromDays(1));
+        pending.RecordResult(0, 3, Start.AddDays(35));
+        var sixth = await Refresh();
+        Assert.Equal((1, 0, 0), (sixth.Added, sixth.Changed, sixth.Removed));
+        var change = Assert.Single(sixth.Changes);
+        Assert.Equal(("1ª AsturFútbol", 1), (change.League, change.Matches));
+        Assert.Equal([6], change.Matchdays);
+        Assert.StartsWith("1 nuevo: 1ª AsturFútbol J6 (1 partido)", sixth.Describe());
+        Assert.Equal(_clock.GetUtcNow(), _checks.Rows.Single(r => r.MatchId == pending.Id).UpdatedAt);
+        Assert.All(_checks.Rows.Where(r => r.MatchId != pending.Id), r => Assert.Equal(Start.AddDays(40), r.UpdatedAt));
+    }
+
+    [Fact]
+    public async Task A_corrected_result_updates_its_match_and_the_previews_of_the_later_ones()
+    {
+        League();
+        await Refresh();
+        // El primero de la jornada 4 lo ganó el local 2-0.
+        var corrected = _matches.First(m => m.Matchday == 4);
+        Assert.Equal(PreviewPick.Home, _checks.Rows.Single(r => r.MatchId == corrected.Id).Result);
+
+        // Un resultado de despacho le da la vuelta: su acierto se rehace y las previas de después ya saben otra cosa.
+        corrected.RecordResult(0, 5, Start.AddDays(21));
+        var result = await Refresh();
+
+        var after = _checks.Rows.Single(r => r.MatchId == corrected.Id);
+        Assert.Equal((0, 5, PreviewPick.Away), (after.HomeGoals, after.AwayGoals, after.Result));
+        Assert.Equal(after.Pick == PreviewPick.Away, after.Hit);
+        Assert.Equal(0, result.Added);
+        Assert.True(result.Changed > 1);
+        Assert.Equal(4, result.Changes.Single().Matchdays[0]);
+        Assert.DoesNotContain(result.Changes.Single().Matchdays, day => day < 4);
+    }
+
+    [Fact]
+    public async Task A_match_that_is_no_longer_played_leaves_the_count()
+    {
+        League();
+        await Refresh();
+        var gone = _matches[^1];
+        _matches.Remove(gone);
+
+        var result = await Refresh();
+
+        Assert.Equal(1, result.Removed);
+        Assert.DoesNotContain(_checks.Rows, r => r.MatchId == gone.Id);
+        Assert.StartsWith("1 quitado (ya no está jugado): 1ª AsturFútbol J5 (1 partido)", result.Describe());
+    }
+
+    [Fact]
+    public async Task The_admin_status_says_what_is_left_to_count_by_league_and_matchday()
+    {
+        League();
+
+        // Antes del trabajo, todo jugado está por contar.
+        var empty = await StatusHandler().Handle(new GetPreviewAccuracyStatusQuery(), default);
+        Assert.Equal(15, empty.Pending);
+        Assert.Equal(0, empty.Total.Matches);
+        Assert.Equal([5, 4, 3, 2, 1], empty.Leagues.Single().Matchdays.Select(d => d.Matchday));
+        Assert.All(empty.Leagues.Single().Matchdays, d => Assert.Equal((3, (DateTimeOffset?)null), (d.Pending, d.UpdatedAt)));
+
+        await Refresh();
+        var ready = await StatusHandler().Handle(new GetPreviewAccuracyStatusQuery(), default);
+        var league = ready.Leagues.Single();
+        Assert.Equal((0, 15, (int?)5), (ready.Pending, ready.Total.Matches, league.LastMatchday));
+        Assert.Equal(Start.AddDays(40), ready.UpdatedAt);
+        Assert.Equal(league.Tally, ready.Total);
+        Assert.Equal(15, league.Matchdays.Sum(d => d.Tally.Matches));
+        Assert.Equal(JobNames.PreviewAccuracy, ready.Job!.Name);
+
+        // Un resultado corregido queda pendiente en su jornada hasta la siguiente pasada.
+        _matches.First(m => m.Matchday == 2).RecordResult(7, 7, Start.AddDays(7));
+        var stale = await StatusHandler().Handle(new GetPreviewAccuracyStatusQuery(), default);
+        Assert.Equal(1, stale.Pending);
+        Assert.Equal(1, stale.Leagues.Single().Matchdays.Single(d => d.Matchday == 2).Pending);
+    }
+
+    [Fact]
+    public void Matchdays_in_a_summary_are_grouped_in_ranges()
+    {
+        Assert.Equal("J14", PreviewAccuracyRefreshed.MatchdayRanges([14]));
+        Assert.Equal("J3, J7–J9", PreviewAccuracyRefreshed.MatchdayRanges([3, 7, 8, 9]));
+    }
+
+    private Task<PreviewAccuracyRefreshed> Refresh() => new RefreshPreviewAccuracyHandler(
+        Competitions(),
+        Matches(),
+        _checks,
+        new NoSeasons(),
+        new JobProgress(_clock),
+        _checks,
+        _clock).Handle(new RefreshPreviewAccuracyCommand(), default);
+
     private GetPreviewAccuracyHandler AccuracyHandler() => new(
-        Stub<ICompetitionStore>((method, _) => method == nameof(ICompetitionStore.GetAllAsync)
-            ? Task.FromResult<IReadOnlyList<Competition>>([_second, _first])
-            : throw new NotSupportedException(method)),
+        Competitions(),
         Stub<ITerritoryStore>((method, _) => method == nameof(ITerritoryStore.GetAllAsync)
             ? Task.FromResult<IReadOnlyList<Territory>>([])
             : throw new NotSupportedException(method)),
-        Stub<IMatchStore>((method, args) => method == nameof(IMatchStore.GetBySeasonAsync)
-            ? Task.FromResult<IReadOnlyList<Match>>(_matches.Where(m => m.SeasonId == (Guid)args![0]!).ToList())
-            : throw new NotSupportedException(method)),
+        _checks,
         Stub<ITeamStore>((method, _) => method == nameof(ITeamStore.GetByIdsAsync)
             ? Task.FromResult<IReadOnlyList<Team>>(_teams)
             : throw new NotSupportedException(method)),
         new NoSeasons(),
         new PublicDataCache(TimeProvider.System));
+
+    private GetPreviewAccuracyStatusHandler StatusHandler() => new(
+        Competitions(),
+        Stub<ITerritoryStore>((method, _) => method == nameof(ITerritoryStore.GetAllAsync)
+            ? Task.FromResult<IReadOnlyList<Territory>>([])
+            : throw new NotSupportedException(method)),
+        Matches(),
+        _checks,
+        new NoSeasons(),
+        Stub<IJobsMonitor>((method, args) => method == nameof(IJobsMonitor.GetJobAsync)
+            ? Task.FromResult<JobDto?>(new JobDto((string)args![0]!, "Aciertos de la previa", "", 360, true, false, null, null, null))
+            : throw new NotSupportedException(method)));
+
+    private ICompetitionStore Competitions() => Stub<ICompetitionStore>((method, _) => method == nameof(ICompetitionStore.GetAllAsync)
+        ? Task.FromResult<IReadOnlyList<Competition>>([_second, _first])
+        : throw new NotSupportedException(method));
+
+    // Los partidos guardados ahora (sin seguimiento, como la base: cada lectura ve los cambios de después).
+    private IMatchStore Matches() => Stub<IMatchStore>((method, args) => method == nameof(IMatchStore.GetBySeasonsAsync)
+        ? Task.FromResult<IReadOnlyList<Match>>(_matches.Where(m => ((IEnumerable<Guid>)args![0]!).Contains(m.SeasonId)).ToList())
+        : throw new NotSupportedException(method));
 
     private GetMatchPreviewHandler PreviewHandler() => new(
         new Coach(),
@@ -207,5 +354,46 @@ public class PreviewAccuracyTests
         var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
         ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
         return result;
+    }
+
+    // Lo guardado del trabajo, en memoria: lo añadido o quitado cuenta al guardar, como en la base.
+    private sealed class MemoryChecks : IMatchPreviewCheckStore, Domain.Common.IUnitOfWork
+    {
+        private readonly List<MatchPreviewCheck> _saved = [];
+        private readonly List<MatchPreviewCheck> _added = [];
+        private readonly List<MatchPreviewCheck> _removed = [];
+
+        public IReadOnlyList<MatchPreviewCheck> Rows => _saved;
+        public int Saves { get; private set; }
+
+        public Task<IReadOnlyList<MatchPreviewCheck>> GetAllAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<MatchPreviewCheck>>(_saved.ToList());
+
+        public Task<IReadOnlyList<MatchPreviewCheck>> GetBySeasonsAsync(IEnumerable<Guid> seasonIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<MatchPreviewCheck>>(_saved.Where(c => seasonIds.Contains(c.SeasonId)).ToList());
+
+        public void Add(MatchPreviewCheck check) => _added.Add(check);
+
+        public void Remove(MatchPreviewCheck check) => _removed.Add(check);
+
+        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            Saves++;
+            _saved.AddRange(_added);
+            _saved.RemoveAll(_removed.Contains);
+            var count = _added.Count + _removed.Count;
+            _added.Clear();
+            _removed.Clear();
+            return Task.FromResult(count);
+        }
+    }
+
+    private sealed class FakeClock(DateTimeOffset now) : TimeProvider
+    {
+        private DateTimeOffset _now = now;
+
+        public void Advance(TimeSpan by) => _now += by;
+
+        public override DateTimeOffset GetUtcNow() => _now;
     }
 }

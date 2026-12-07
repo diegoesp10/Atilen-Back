@@ -44,6 +44,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Competition> Competitions => Set<Competition>();
     public DbSet<Season> Seasons => Set<Season>();
     public DbSet<Match> Matches => Set<Match>();
+    public DbSet<MatchPreviewCheck> MatchPreviewChecks => Set<MatchPreviewCheck>();
     public DbSet<Standing> Standings => Set<Standing>();
     public DbSet<PlayerMatchPerformance> Performances => Set<PlayerMatchPerformance>();
     public DbSet<PerformanceSuggestion> PerformanceSuggestions => Set<PerformanceSuggestion>();
