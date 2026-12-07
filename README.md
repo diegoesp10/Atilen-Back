@@ -1561,9 +1561,11 @@ reales con los mismos Id.
   descargó mientras tanto le llega en cuanto arranca. Respeta lo de cada entorno: el escudo que sube un club, las medidas del
   campo que apunta (`Teams.Profile_Pitch*`; la base real tiene las columnas, siempre vacías), las fichas que
   gestiona el club (con su foto y si están ocultas) y lo que ya no está en la base real pero el entorno usa (un partido
-  con acta interna, un árbitro con notas). Los escudos descargados se escriben en los ficheros de cada entorno. Si la
-  copia cambia partidos, lanza `match-reschedules` y pide `preview-accuracy`: así los aciertos de la previa siguen a
-  cada jornada de las ligas y a cada acta cerrada.
+  con acta interna, un árbitro con notas). Los escudos descargados se escriben en los ficheros de cada entorno. El
+  copiador solo copia y dice qué tablas han cambiado (`RealDataCopy`); lo que depende de ellas lo lanza el trabajo
+  (`RealDataCopyWorker`, con `RealDataCopyFollowUps`): sanciones del comité, `suspension-alerts`; lesiones de las
+  crónicas, `injury-proposals`; partidos, `match-reschedules` y pide `preview-accuracy`, así los aciertos de la previa
+  siguen a cada jornada de las ligas y a cada acta cerrada.
 - **Lo que pide un usuario.** Un acta que falta se pide a la cola compartida (`SheetDownloads`) y la descarga el entorno
   que tiene el bloqueo; llega con la siguiente copia.
 - **Lo que cambia la administración** de los datos reales (ajustes de la pasada, cola de actas, temporada en curso,

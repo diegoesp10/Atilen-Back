@@ -14,12 +14,22 @@ internal sealed record RealDataTableChanges(string Table, int Inserted, int Upda
     public int Total => Inserted + Updated + Deleted;
 }
 
+// Lo que deja una copia: el resumen para su historial y las tablas que han cambiado, de las que depende lo que se lanza
+// después (RealDataCopyFollowUps).
+internal sealed record RealDataCopy(JobOutcome Outcome, IReadOnlyList<RealDataTableChanges> Changes)
+{
+    public static RealDataCopy Unchanged(JobOutcome outcome) => new(outcome, []);
+
+    public bool Changed(params string[] tables) => Changes.Any(c => tables.Contains(c.Table));
+}
+
 // Copia la base de datos reales a la base de este entorno, con los mismos Id, en una sola transacción y sobre una foto
 // fija de la base real (aislamiento SNAPSHOT). Lo de cada entorno no se toca:
 //   - el escudo que sube un club (Teams.CrestFromClub), las medidas del campo que apunta y las fichas que gestiona
 //     (RosterEntries.ManagedByClub), con su foto y si están ocultas;
 //   - lo que ya no está en la base real solo se borra si nada del entorno lo usa (un partido con acta interna, un árbitro
 //     con notas…), y los ámbitos, las ligas, temporadas y equipos nunca.
+// Solo copia y dice qué ha cambiado: los trabajos que dependen de ello los lanza quien la ejecuta (RealDataCopyWorker).
 // SeedAsync hace lo contrario una sola vez: llena una base real vacía con los datos reales de la base de este entorno.
 internal sealed class RealDataCopier(
     RealDataConnections connections,
@@ -74,7 +84,7 @@ internal sealed class RealDataCopier(
 
     // La copia de cada pocos minutos: si la base real no ha cambiado desde la última copia (misma marca), no se copia.
     // force: se ha pedido (a mano, tras una descarga o un cambio de la administración en este proceso) y se copia siempre.
-    public async Task<JobOutcome> CopyIfChangedAsync(bool force, CancellationToken cancellationToken)
+    public async Task<RealDataCopy> CopyIfChangedAsync(bool force, CancellationToken cancellationToken)
     {
         (string Mark, DateTimeOffset At)? last;
         lock (_markLock) last = _lastCopy;
@@ -84,13 +94,13 @@ internal sealed class RealDataCopier(
             await using var source = new SqlConnection(connections.RealData);
             await source.OpenAsync(cancellationToken);
             if (await ChangeMarkAsync(source, null, cancellationToken) == previous.Mark)
-                return new JobOutcome("Sin cambios en la base de datos reales", [], Quiet: true);
+                return RealDataCopy.Unchanged(new JobOutcome("Sin cambios en la base de datos reales", [], Quiet: true));
         }
 
         return await CopyAsync(cancellationToken);
     }
 
-    public async Task<JobOutcome> CopyAsync(CancellationToken cancellationToken)
+    public async Task<RealDataCopy> CopyAsync(CancellationToken cancellationToken)
     {
         var tables = TableNames(RealDataModel.Copied);
         var startedAt = _clock.GetUtcNow();
@@ -154,35 +164,20 @@ internal sealed class RealDataCopier(
             var extra = new List<string>();
             if (crests > 0) extra.Add($"{crests} escudos copiados");
             extra.AddRange(SquadLabels(squads));
-            return new JobOutcome(extra.Count > 0 ? Join(extra) : "Sin cambios", [], Quiet: extra.Count == 0);
+            return RealDataCopy.Unchanged(new JobOutcome(extra.Count > 0 ? Join(extra) : "Sin cambios", [], Quiet: extra.Count == 0));
         }
 
         using (var scope = scopes.CreateScope())
         {
             scope.ServiceProvider.GetRequiredService<Atilen.Application.Search.SearchIndexHolder>().Invalidate();
             scope.ServiceProvider.GetRequiredService<Atilen.Application.Common.PublicDataCache>().Invalidate();
-            // Sanciones nuevas o cambiadas del comité: los avisos salen ya, sin esperar a su hora.
-            if (changed.Any(c => c.Table is "CommitteeResolutions" or "CommitteeSanctions"))
-                scope.ServiceProvider.GetRequiredService<JobScheduler>().Launch(JobNames.SuspensionAlerts);
-            // Lo mismo con las lesiones que cuentan las crónicas: las propuestas salen ya.
-            if (changed.Any(c => c.Table is "MatchInjuryMentions"))
-                scope.ServiceProvider.GetRequiredService<JobScheduler>().Launch(JobNames.InjuryProposals);
-            if (changed.Any(c => c.Table is "Matches"))
-            {
-                var scheduler = scope.ServiceProvider.GetRequiredService<JobScheduler>();
-                // Un partido con fecha nueva puede ser un cambio de horario que la federación acaba de aplicar.
-                scheduler.Launch(JobNames.MatchReschedules);
-                // Resultados nuevos o corregidos (la jornada de las ligas, el resultado de un acta cerrada): los aciertos de
-                // la previa se ponen al día ya, liga a liga y jornada a jornada; si se están calculando, se repiten al acabar.
-                scheduler.Chain(JobNames.PreviewAccuracy);
-            }
         }
         logger.LogInformation("Datos reales copiados: {Changes}", string.Join(", ", changed.Select(c => $"{c.Table} +{c.Inserted} ~{c.Updated} -{c.Deleted}")));
 
         var parts = changed.Select(c => $"{c.Total} {Labels.GetValueOrDefault(c.Table, c.Table)}").ToList();
         if (crests > 0) parts.Add($"{crests} escudos");
         parts.AddRange(SquadLabels(squads));
-        return new JobOutcome($"Nuevo o cambiado: {Join(parts)}", []);
+        return new RealDataCopy(new JobOutcome($"Nuevo o cambiado: {Join(parts)}", []), changed);
     }
 
     // Lo que la plantilla publicada dice ahora llega también a las plantillas de este entorno: las fichas repetidas de una

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Teams;
 using Atilen.Application.Common;
+using Atilen.Application.Jobs;
 using Atilen.Application.Search;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
@@ -12,6 +13,9 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.Referees;
 using Atilen.Domain.Standings;
 using Atilen.Domain.Teams;
+using Atilen.Infrastructure.FootballData;
+using Atilen.Infrastructure.Jobs;
+using Atilen.Infrastructure.OfficialSheets.Asturfutbol;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.RealData;
 using Atilen.Infrastructure.Teams;
@@ -47,9 +51,12 @@ public class RealDataCopierTests(RealDataSqlFixture fixture) : IClassFixture<Rea
         }
 
         var first = await fixture.Copier().CopyAsync(default);
-        Assert.False(first.Quiet);
+        Assert.False(first.Outcome.Quiet);
+        Assert.True(first.Changed("Matches"));
         Assert.True(fixture.CrestFiles().Exists("titanico.png"));
-        Assert.True((await fixture.Copier().CopyAsync(default)).Quiet);
+        var again = await fixture.Copier().CopyAsync(default);
+        Assert.True(again.Outcome.Quiet);
+        Assert.Empty(again.Changes);
 
         // Lo que hacen los clubes en este entorno: su escudo, las medidas de su campo, una ficha corregida, otra oculta,
         // una nueva y una nota al árbitro.
@@ -101,6 +108,36 @@ public class RealDataCopierTests(RealDataSqlFixture fixture) : IClassFixture<Rea
         // El árbitro ya no está en la base real, pero aquí tiene una nota: se queda.
         Assert.Single(await after.Set<Referee>().ToListAsync());
     }
+
+    [Fact]
+    public void A_copy_launches_only_what_depends_on_the_tables_it_changed()
+    {
+        var scheduler = TestJobs.Scheduler(
+            new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+            new FootballDataOptions { SyncIntervalMinutes = 60 },
+            new OfficialSheetOptions());
+
+        RealDataCopyFollowUps.Launch(scheduler, Copy("Matches", "CommitteeSanctions", "Teams"));
+
+        // Los avisos y los cambios de horario, como lanzados; los aciertos de la previa, pedidos por la copia.
+        Assert.True(scheduler.TryConsumeTrigger(JobNames.SuspensionAlerts, out var alerts) && alerts);
+        Assert.True(scheduler.TryConsumeTrigger(JobNames.MatchReschedules, out var reschedules) && reschedules);
+        Assert.True(scheduler.TryConsumeTrigger(JobNames.PreviewAccuracy, out var accuracy) && !accuracy);
+        Assert.False(scheduler.TryConsumeTrigger(JobNames.InjuryProposals));
+
+        RealDataCopyFollowUps.Launch(scheduler, Copy("MatchInjuryMentions"));
+        Assert.True(scheduler.TryConsumeTrigger(JobNames.InjuryProposals));
+        Assert.False(scheduler.TryConsumeTrigger(JobNames.PreviewAccuracy));
+
+        // Sin cambios, nada.
+        RealDataCopyFollowUps.Launch(scheduler, RealDataCopy.Unchanged(new JobOutcome("Sin cambios", [], Quiet: true)));
+        Assert.All(
+            new[] { JobNames.SuspensionAlerts, JobNames.InjuryProposals, JobNames.MatchReschedules, JobNames.PreviewAccuracy },
+            job => Assert.False(scheduler.TryConsumeTrigger(job)));
+    }
+
+    private static RealDataCopy Copy(params string[] tables) =>
+        new(new JobOutcome("Nuevo o cambiado", []), tables.Select(t => new RealDataTableChanges(t, 0, 1, 0)).ToList());
 }
 
 // Una base de entorno y otra de datos reales, cada una con sus migraciones.

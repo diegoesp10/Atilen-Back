@@ -73,8 +73,14 @@ internal sealed class RealDataCopyWorker(
                 var manual = await scheduler.WaitAsync(job.Name, due, stoppingToken);
                 try
                 {
-                    // A su hora solo si la base real ha cambiado; a mano o tras una descarga, siempre.
-                    await scheduler.RunAsync(job.Name, manual, ct => copier.CopyIfChangedAsync(force: manual, ct), stoppingToken);
+                    // A su hora solo si la base real ha cambiado; a mano o tras una descarga, siempre. Después, lo que
+                    // dependa de lo que ha cambiado.
+                    await scheduler.RunAsync(job.Name, manual, async ct =>
+                    {
+                        var copy = await copier.CopyIfChangedAsync(force: manual, ct);
+                        RealDataCopyFollowUps.Launch(scheduler, copy);
+                        return copy.Outcome;
+                    }, stoppingToken);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                 {
