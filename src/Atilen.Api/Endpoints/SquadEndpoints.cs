@@ -66,11 +66,28 @@ internal static class SquadEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        group.MapPost("/{squadId:guid}/players/import", (Guid squadId, ISquadsRepository squads, CancellationToken ct) => squads.ImportRosterAsync(squadId, ct))
-            .WithName("ImportSquadRoster")
-            .WithSummary("Importar la plantilla publicada por el proveedor")
-            .WithDescription("Añade las fichas de futbolasturiano.es que aún no estén en la plantilla. Las que causaron baja no vuelven: se reincorporan a mano.")
+        group.MapGet("/{squadId:guid}/players/import", (Guid squadId, ISquadsRepository squads, CancellationToken ct) => squads.GetFederationRosterSourceAsync(squadId, ct))
+            .WithName("GetSquadFederationRosterSource")
+            .WithSummary("De qué federación se traen las fichas de la plantilla")
+            .WithDescription("Solo el cuerpo técnico. La comunidad del equipo (la que eligió su club o, si no, la de la provincia de su ficha o la de su liga) y si se pueden traer las fichas de su federación: Available o el motivo (NoSource: la app aún no lee esa federación; PastSeason; NotPublished: la federación no publica esa categoría; TeamNotLinked). No pide nada a la federación.")
             .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        group.MapPost("/{squadId:guid}/players/import/preview", (Guid squadId, ISquadsRepository squads, CancellationToken ct) => squads.PreviewFederationRosterAsync(squadId, ct))
+            .WithName("PreviewSquadFederationRoster")
+            .WithSummary("Leer las fichas de la federación y ver cuáles faltan")
+            .WithDescription("Solo el cuerpo técnico. Lee las fichas de jugadores que publica la federación de la comunidad del equipo (una petición a su web, con sus límites: puede tardar un par de minutos; si se leyó hace menos de una hora, se usa esa) y las compara con la plantilla, sin añadir nada: las que ya están (también con otro nombre, por apellidos), las que están de baja (no se duplican) y las nuevas, con la posición de su ficha publicada si la hay para proponerla. 422 si no se puede importar (el motivo); 503 si la web de la federación no deja consultar ahora (con la hora a partir de la que se puede) o no responde.")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        group.MapPost("/{squadId:guid}/players/import", (Guid squadId, FederationRosterImportRequest request, ISquadsRepository squads, CancellationToken ct) => squads.ImportFederationRosterAsync(squadId, request, ct))
+            .WithName("ImportSquadFederationRoster")
+            .WithSummary("Añadir fichas de la federación a la plantilla")
+            .WithDescription("Solo el cuerpo técnico. Añade las fichas nuevas elegidas en la vista previa, cada una con su posición (obligatoria) y sin dorsal. Se vuelve a comparar con la plantilla de ese momento y con la página que se acaba de leer: lo que ya está no se repite y quien está de baja no vuelve a entrar (se reincorpora desde «De baja»). 422 con un nombre que no publica la federación para el equipo.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         group.MapPut("/{squadId:guid}/visibility", (Guid squadId, SquadVisibilityRequest request, ISquadsRepository squads, CancellationToken ct) => squads.SetVisibilityAsync(squadId, request, ct))
             .WithName("SetSquadVisibility")

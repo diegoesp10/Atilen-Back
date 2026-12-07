@@ -50,8 +50,6 @@ public static class TeamStaffSummary
     // temporada); con tres, un delegado que falta a un partido sigue siendo de los actuales.
     private const int RecentSheets = 3;
 
-    private static readonly HashSet<string> Particles = ["de", "del", "la", "las", "los", "y", "e", "da", "do"];
-
     public static TeamStaffDto Build(
         IReadOnlyList<SheetStaffEntry> rows, IReadOnlyList<AppStaffEntry> appointed, bool includeAppOnly, bool includeProfiles,
         Atilen.Application.Squads.Suspensions.StaffDiscipline? discipline = null)
@@ -91,7 +89,7 @@ public static class TeamStaffSummary
             var last = personRows.Max(r => r.KickoffAt);
 
             members.Add(new TeamStaffMemberDto(
-                app?.Name ?? Display(personRows[0].FullName),
+                app?.Name ?? PersonName.DisplayFromSheet(personRows[0].FullName),
                 label,
                 role,
                 includeProfiles ? app?.Role : null,
@@ -132,16 +130,4 @@ public static class TeamStaffSummary
             StaffRole.Physio => (int)OfficialStaffRole.Physio,
             _ => (int)OfficialStaffRole.Other,
         };
-
-    // «FERNANDEZ PEÑA, MIGUEL» → «Miguel Fernandez Peña»: las actas lo escriben en mayúsculas y casi siempre sin tildes,
-    // que no se pueden adivinar sin riesgo de inventarse un apellido.
-    public static string Display(string sheetFullName)
-    {
-        var name = PersonName.FromSheet(sheetFullName);
-        if (name.Any(char.IsLower)) return name;
-
-        var words = CultureInfo.GetCultureInfo("es-ES").TextInfo.ToTitleCase(name.ToLowerInvariant())
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return string.Join(' ', words.Select((w, i) => i > 0 && Particles.Contains(w.ToLowerInvariant()) ? w.ToLowerInvariant() : w));
-    }
 }

@@ -60,7 +60,7 @@ internal static class SquadMapper
 
     public static SquadPlayerDto ToPlayerDto(SquadPlayer player, IReadOnlyDictionary<Guid, Player>? linkedPlayers, IReadOnlyDictionary<Guid, InjuryDto>? injuries = null) =>
         new(player.Id, player.FullName, player.Position, player.ShirtNumber,
-            player.RosterEntryId is not null,
+            player.Source,
             player.IsLinked,
             player.PlayerId is { } id && linkedPlayers is not null && linkedPlayers.TryGetValue(id, out var linked) ? linked.DisplayName : null,
             player.Status,

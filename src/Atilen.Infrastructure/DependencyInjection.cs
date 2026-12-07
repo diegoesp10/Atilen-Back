@@ -373,6 +373,8 @@ public static class DependencyInjection
 
         services.AddScoped<IOfficialSheetProvider, AsturfutbolOfficialSheetProvider>();
         services.AddScoped<ITeamProfileProvider, AsturfutbolTeamProfileProvider>();
+        // Fichas de jugadores de la federación de cada comunidad: una fuente por federación (hoy, la asturiana).
+        services.AddScoped<Atilen.Application.Abstractions.Federations.IFederationRosterSource, AsturfutbolRosterSource>();
 
         // Webs del acta pública (OfficialSheets:Sources): hoy solo la federación.
         services.AddOptions<Atilen.Application.OfficialSheets.PublicSheetOptions>()

@@ -49,7 +49,8 @@ public sealed record SquadPlayerDto(
     string FullName,
     Position? Position,
     int? ShirtNumber,
-    bool FromRoster,
+    [property: System.ComponentModel.Description("De dónde salió la ficha: Manual (la puso el club), PublishedRoster (entró con la plantilla publicada al abrirla) o Federation (se trajo de las fichas de la federación de su comunidad).")]
+    SquadPlayerSource Source,
     bool Linked,
     string? LinkedPlayerName,
     SquadPlayerStatus Status,

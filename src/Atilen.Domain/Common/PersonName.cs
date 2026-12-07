@@ -14,6 +14,21 @@ public static class PersonName
         return comma <= 0 ? fullName.Trim() : $"{fullName[(comma + 1)..].Trim()} {fullName[..comma].Trim()}".Trim();
     }
 
+    // «FERNANDEZ PEÑA, MIGUEL» → «Miguel Fernandez Peña»: las actas y las fichas de la federación lo escriben en
+    // mayúsculas y casi siempre sin tildes, que no se pueden adivinar sin riesgo de inventarse un apellido. Con alguna
+    // minúscula se deja como viene.
+    public static string DisplayFromSheet(string sheetFullName)
+    {
+        var name = FromSheet(sheetFullName);
+        if (name.Any(char.IsLower)) return name;
+
+        var words = System.Globalization.CultureInfo.GetCultureInfo("es-ES").TextInfo.ToTitleCase(name.ToLowerInvariant())
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return string.Join(' ', words.Select((w, i) => i > 0 && Particles.Contains(w.ToLowerInvariant()) ? w.ToLowerInvariant() : w));
+    }
+
+    private static readonly HashSet<string> Particles = ["de", "del", "la", "las", "los", "y", "e", "da", "do"];
+
     // ¿Es la misma persona un nombre de acta oficial y uno de la app (ya normalizado)?
     public static bool SameAsSheet(string sheetFullName, string normalizedName) =>
         SamePerson(NameNormalizer.Normalize(FromSheet(sheetFullName)), normalizedName);

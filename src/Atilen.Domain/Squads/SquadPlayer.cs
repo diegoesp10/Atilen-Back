@@ -12,6 +12,7 @@ public sealed class SquadPlayer : Entity
     public Position? Position { get; private set; }
     public int? ShirtNumber { get; private set; }
     public Guid? RosterEntryId { get; private set; }
+    public SquadPlayerSource Source { get; private set; } = SquadPlayerSource.Manual;
     public Guid? PlayerId { get; private set; }
     public string? InviteCode { get; private set; }
     public SquadPlayerStatus Status { get; private set; }
@@ -23,13 +24,15 @@ public sealed class SquadPlayer : Entity
 
     private SquadPlayer() { }
 
-    internal static SquadPlayer Create(Guid squadId, string fullName, Position? position, int? shirtNumber, Guid? rosterEntryId, DateTimeOffset now)
+    internal static SquadPlayer Create(
+        Guid squadId, string fullName, Position? position, int? shirtNumber, Guid? rosterEntryId, SquadPlayerSource source, DateTimeOffset now)
     {
         var player = new SquadPlayer
         {
             Id = NewId(),
             SquadId = Guard.NotEmpty(squadId, nameof(squadId)),
             RosterEntryId = rosterEntryId,
+            Source = source,
             Status = SquadPlayerStatus.Active,
             AddedAt = now,
         };

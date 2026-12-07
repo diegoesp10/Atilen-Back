@@ -4,6 +4,7 @@ using Atilen.Domain.Squads;
 using Atilen.Application.OfficialSheets;
 using Atilen.Application.Squads;
 using Atilen.Application.Squads.Charts;
+using Atilen.Application.Squads.FederationRoster;
 using Atilen.Application.Squads.GetSquad;
 using Atilen.Application.Squads.Injuries;
 using Atilen.Application.Squads.ListMySquads;
@@ -25,7 +26,9 @@ internal sealed class SquadsRepository(
     ICommandHandler<UpdateSquadPlayerCommand, SquadPlayerDto> updatePlayer,
     ICommandHandler<RemoveSquadPlayerCommand, SquadPlayerDto> removePlayer,
     ICommandHandler<ReinstateSquadPlayerCommand, SquadPlayerDto> reinstatePlayer,
-    ICommandHandler<ImportRosterCommand, SquadDetailDto> importRoster,
+    IQueryHandler<GetFederationRosterSourceQuery, FederationRosterSourceDto> getFederationRosterSource,
+    IQueryHandler<PreviewFederationRosterQuery, FederationRosterPreviewDto> previewFederationRoster,
+    ICommandHandler<ImportFederationRosterCommand, SquadDetailDto> importFederationRoster,
     ICommandHandler<SetSquadVisibilityCommand, SquadDetailDto> setVisibility,
     ICommandHandler<SetSquadCallUpSizeCommand, SquadDetailDto> setCallUpSize,
     ICommandHandler<GeneratePlayerInviteCodeCommand, SquadDetailDto> generatePlayerInviteCode,
@@ -82,8 +85,14 @@ internal sealed class SquadsRepository(
     public Task<SquadPlayerDto> ReinstatePlayerAsync(Guid squadId, Guid squadPlayerId, CancellationToken cancellationToken = default) =>
         reinstatePlayer.Handle(new ReinstateSquadPlayerCommand(squadId, squadPlayerId), cancellationToken);
 
-    public Task<SquadDetailDto> ImportRosterAsync(Guid squadId, CancellationToken cancellationToken = default) =>
-        importRoster.Handle(new ImportRosterCommand(squadId), cancellationToken);
+    public Task<FederationRosterSourceDto> GetFederationRosterSourceAsync(Guid squadId, CancellationToken cancellationToken = default) =>
+        getFederationRosterSource.Handle(new GetFederationRosterSourceQuery(squadId), cancellationToken);
+
+    public Task<FederationRosterPreviewDto> PreviewFederationRosterAsync(Guid squadId, CancellationToken cancellationToken = default) =>
+        previewFederationRoster.Handle(new PreviewFederationRosterQuery(squadId), cancellationToken);
+
+    public Task<SquadDetailDto> ImportFederationRosterAsync(Guid squadId, FederationRosterImportRequest request, CancellationToken cancellationToken = default) =>
+        importFederationRoster.Handle(request.ToCommand(squadId), cancellationToken);
 
     public Task<SquadDetailDto> SetVisibilityAsync(Guid squadId, SquadVisibilityRequest request, CancellationToken cancellationToken = default) =>
         setVisibility.Handle(new SetSquadVisibilityCommand(squadId, request.Visibility), cancellationToken);

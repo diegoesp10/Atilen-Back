@@ -28,7 +28,10 @@ internal sealed class AsturfutbolOfficialSheetProvider(
 
     public string ProviderName => Name;
 
-    public bool Publishes(string category) => !NotPublished.Contains(NameNormalizer.Normalize(category));
+    public bool Publishes(string category) => PublishesCategory(category);
+
+    // También sus fichas de equipo: la web tiene los equipos de las ligas que publica.
+    internal static bool PublishesCategory(string category) => !NotPublished.Contains(NameNormalizer.Normalize(category));
 
     public string SheetUrl(string sheetCode) =>
         client.AbsoluteUrl($"NFG_CmpPartido?cod_primaria={_settings.CalendarCode}&CodActa={sheetCode}&cod_acta={sheetCode}");

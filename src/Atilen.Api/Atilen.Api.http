@@ -475,9 +475,26 @@ Content-Type: application/json
   "position": "Defender"
 }
 
-### Cuerpo técnico: importar las fichas publicadas por el proveedor que falten
+### Cuerpo técnico: de qué federación se traen las fichas (la de la comunidad del equipo) y si se puede
+GET {{baseUrl}}/api/squads/{{squadId}}/players/import
+Authorization: Bearer {{token}}
+
+### Cuerpo técnico: fichas de la federación comparadas con la plantilla (nuevas, de baja y por aclarar), sin añadir nada
+# Lee la web de la federación con sus pausas: puede pasar del minuto. 503 con la hora a la que volver a intentarlo.
+POST {{baseUrl}}/api/squads/{{squadId}}/players/import/preview
+Authorization: Bearer {{token}}
+
+### Cuerpo técnico: añadir las fichas nuevas elegidas, cada una con su posición (obligatoria)
 POST {{baseUrl}}/api/squads/{{squadId}}/players/import
 Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "players": [
+    { "fullName": "Marcos Alonso Criado", "position": "Defender" },
+    { "fullName": "Ignacio Cabal González", "position": "Forward" }
+  ]
+}
 
 ### Partidos de la plantilla (con el número de líneas registradas en cada acta)
 GET {{baseUrl}}/api/squads/{{squadId}}/matches

@@ -3299,6 +3299,54 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Code = "federation_roster.no_source",
+                            Language = "es",
+                            Message = "Todavía no podemos traer las fichas de la federación de {0}."
+                        },
+                        new
+                        {
+                            Code = "federation_roster.not_published",
+                            Language = "es",
+                            Message = "La federación de {0} no publica las fichas de los equipos de {1}."
+                        },
+                        new
+                        {
+                            Code = "federation_roster.team_not_linked",
+                            Language = "es",
+                            Message = "Tu equipo todavía no está enlazado con la web de la federación de {0}: se enlaza solo cuando se descarga el acta de uno de sus partidos."
+                        },
+                        new
+                        {
+                            Code = "federation_roster.past_season",
+                            Language = "es",
+                            Message = "La federación solo publica las fichas de la temporada en curso, y esta plantilla es de otra."
+                        },
+                        new
+                        {
+                            Code = "federation_roster.team_not_found",
+                            Language = "es",
+                            Message = "La web de la federación de {0} no tiene la ficha de tu equipo."
+                        },
+                        new
+                        {
+                            Code = "federation_roster.busy",
+                            Language = "es",
+                            Message = "La web de la federación no deja consultar más por ahora: vuelve a intentarlo a partir de {0}."
+                        },
+                        new
+                        {
+                            Code = "federation_roster.unreachable",
+                            Language = "es",
+                            Message = "No se ha podido leer la web de la federación: vuelve a intentarlo dentro de un rato."
+                        },
+                        new
+                        {
+                            Code = "federation_roster.not_listed",
+                            Language = "es",
+                            Message = "«{0}» no está entre las fichas que publica la federación para tu equipo."
+                        },
+                        new
+                        {
                             Code = "highlight.not_found",
                             Language = "es",
                             Message = "Esa jugada no existe o no es tuya."
@@ -9141,6 +9189,11 @@ namespace Atilen.Infrastructure.Persistence.Migrations
 
                     b.Property<int?>("ShirtNumber")
                         .HasColumnType("int");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<Guid>("SquadId")
                         .HasColumnType("uniqueidentifier");

@@ -3,7 +3,8 @@ using Atilen.Application.Abstractions.Teams;
 
 namespace Atilen.Infrastructure.OfficialSheets.Asturfutbol;
 
-// De asturfutbol.es solo se descargan actas: del equipo se ofrece el enlace a su ficha, sin pedirla.
+// Del equipo se ofrece el enlace a su ficha en asturfutbol.es sin pedirla: solo se lee cuando su cuerpo técnico trae
+// sus fichas de jugadores (AsturfutbolRosterSource).
 internal sealed class AsturfutbolTeamProfileProvider(
     AsturfutbolClient client,
     IOptions<OfficialSheetOptions> options) : ITeamProfileProvider

@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using Atilen.Application.Squads.FederationRoster;
 using Atilen.Application.Squads.Injuries;
 using Atilen.Application.Squads.Suggestions;
 using Atilen.Application.Squads.ManagePlayers;
@@ -91,6 +92,13 @@ public sealed record RelapseRequest(
 public sealed record SquadVisibilityRequest(
     [property: Description("Private (solo cuerpo técnico y jugadores vinculados) o Public (cualquiera).")]
     SquadVisibility Visibility);
+
+public sealed record FederationRosterImportRequest(
+    [property: Description("Las fichas nuevas de la vista previa que se añaden, cada una con la posición que elige el cuerpo técnico (obligatoria). Sin dorsal: el de cada partido sale del acta oficial.")]
+    IReadOnlyList<FederationRosterChoice> Players)
+{
+    internal ImportFederationRosterCommand ToCommand(Guid squadId) => new(squadId, Players);
+}
 
 public sealed record SquadCallUpSizeRequest(
     [property: Description("A cuántos se convoca siempre (de 7 a 30); null: se pregunta en cada convocatoria.")]

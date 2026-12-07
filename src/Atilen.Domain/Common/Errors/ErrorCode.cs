@@ -500,6 +500,16 @@ public static class ErrorCode
     public const string RescheduleTextNotAllowed = "reschedule.text_not_allowed";
     public const string FederationCommunityNotFound = "federation.community_not_found";
 
+    // Fichas de la federación de la comunidad del equipo
+    public const string FederationRosterNoSource = "federation_roster.no_source";
+    public const string FederationRosterNotPublished = "federation_roster.not_published";
+    public const string FederationRosterTeamNotLinked = "federation_roster.team_not_linked";
+    public const string FederationRosterPastSeason = "federation_roster.past_season";
+    public const string FederationRosterTeamNotFound = "federation_roster.team_not_found";
+    public const string FederationRosterBusy = "federation_roster.busy";
+    public const string FederationRosterUnreachable = "federation_roster.unreachable";
+    public const string FederationRosterNotListed = "federation_roster.not_listed";
+
     // Jugadas destacadas
     public const string HighlightNotFound = "highlight.not_found";
     public const string HighlightNotAllowed = "highlight.not_allowed";

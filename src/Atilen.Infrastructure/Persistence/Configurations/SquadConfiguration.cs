@@ -65,6 +65,7 @@ internal sealed class SquadPlayerConfiguration : IEntityTypeConfiguration<SquadP
         builder.HasIndex(p => p.InviteCode).IsUnique().HasFilter("[InviteCode] IS NOT NULL");
         builder.Property(p => p.Position).HasConversion<string>().HasMaxLength(20);
         builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.Source).HasConversion<string>().HasMaxLength(20);
         builder.Ignore(p => p.IsActive);
         builder.Ignore(p => p.LeftOn);
         builder.Ignore(p => p.IsLinked);

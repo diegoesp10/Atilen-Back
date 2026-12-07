@@ -146,8 +146,8 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
   (`TeamCrests`), que se sube cuando cambia cómo se hacen para que el navegador no siga con las que ya tenía. Un equipo
   sin escudo muestra sus iniciales en el frontal.
 - **Ficha del equipo** (`Team.Profile`): nombre oficial, sede, web, equipación y campo. Se conservan las que se
-  descargaron de asturfutbol.es hasta el 22-10-2026; ya no se piden a la federación, de la que solo se leen las actas
-  y las sanciones del comité.
+  descargaron de asturfutbol.es hasta el 22-10-2026; ya no se piden a la federación, de la que solo se leen las actas,
+  las sanciones del comité y, a petición del cuerpo técnico, la lista de jugadores del equipo.
   `ITeamProfileProvider` solo da el enlace a la ficha del equipo en la federación. Las **medidas del terreno de
   juego** (`PitchLengthM` × `PitchWidthM`, en metros) no vienen de ninguna web: las apunta el club del equipo
   (`PUT /api/clubs/me/teams/{teamId}/pitch`) y las usa el analizador de vídeo en los partidos que se juegan en ese campo.
@@ -193,8 +193,10 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
     `Resolvers.SquadForGrantingAccessAsync`; al resto del cuerpo técnico se le responde 403 `squad.head_coach_only`. Si
     la plantilla no tiene primer entrenador vigente, solo lo hace el club. El detalle de la plantilla lo dice en
     `canGrantAccess`.
-  - `SquadPlayer`: fichas de los jugadores, importadas de la plantilla publicada por el proveedor (`RosterEntryId`)
-    o añadidas a mano; sin nombres repetidos. Una baja pasa a «De baja» (`SquadPlayerStatus.Left`, `leftPlayers` del
+  - `SquadPlayer`: fichas de los jugadores, importadas de la plantilla publicada por el proveedor (`RosterEntryId`),
+    traídas de la federación de la comunidad del equipo o añadidas a mano (`Source`: `Manual`, `PublishedRoster`,
+    `Federation`; la migración `SquadPlayerSource` puso `PublishedRoster` a las que tenían `RosterEntryId`); sin nombres
+    repetidos. Una baja pasa a «De baja» (`SquadPlayerStatus.Left`, `leftPlayers` del
     detalle): conserva todo lo que hizo, no entra en nada nuevo y se puede reincorporar. Cada ficha puede estar
     **vinculada** a una cuenta de jugador (`PlayerId`); un jugador solo está vinculado a una plantilla a la vez.
   - `Visibility`: lo interno (actas internas, estadísticas, agenda, lesiones, vídeos) solo lo ven su club, su cuerpo
@@ -394,7 +396,9 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
 | GET | `/api/squads/{id}` | Detalle: staff, fichas y bajas (`leftPlayers`). Solo para su club, su cuerpo técnico, sus jugadores vinculados y el administrador, aunque sea pública; `canManage` (cambiarla: el cuerpo técnico vigente), `canSupervise` (verlo todo: también el club) y los códigos personales solo para el cuerpo técnico; `stamp`, la huella de su página |
 | GET | `/api/squads/{id}/stamp` | **Huella de la página de la plantilla**, para seguirla en directo (la web la pregunta cada 15 s con la pestaña a la vista): cambia con las fichas (nombre, posición, cuenta, código personal, baja), el cuerpo técnico, la visibilidad y los convocados, las lesiones con sus informes, las posibles lesiones de las crónicas, las actas internas y las oficiales de la temporada, y con el día. Si no coincide con el `stamp` del detalle, la web vuelve a pedir la plantilla, la tabla de la temporada, las lesiones y las sanciones. Proyecciones, sin cargar la plantilla (`SquadStore.GetStampRowAsync`); en `Throttling:ExemptRoutes`. Mismos permisos que el detalle |
 | POST / PUT / DELETE | `/api/squads/{id}/players[/{squadPlayerId}]` | Añadir, modificar y dar de baja fichas («De baja»); `POST …/players/{squadPlayerId}/reinstate` la reincorpora con su historial |
-| POST | `/api/squads/{id}/players/import` | Importar las fichas publicadas por el proveedor que falten (las que causaron baja no vuelven) |
+| GET | `/api/squads/{id}/players/import` | Cuerpo técnico vigente: de qué federación se traen las fichas (la de la comunidad del equipo) y si se puede (`availability`: `Available`, `NoSource`, `PastSeason`, `NotPublished`, `TeamNotLinked`), sin leer su web |
+| POST | `/api/squads/{id}/players/import/preview` | Lee las fichas que publica la federación para el equipo y las compara con la plantilla sin tocar nada: `new` (con la posición de su ficha publicada si encaja con una sola, `possibleMatch` y `givenNameOnly`), `left` (de baja) y `unclear` (encajan con una ficha que también encaja con otra persona). POST porque puede pasar del minuto; 503 `federation_roster.busy` con la hora a la que volver a intentarlo |
+| POST | `/api/squads/{id}/players/import` | Añade las fichas elegidas (`{ "players": [{ "fullName", "position" }] }`, posición obligatoria): cada nombre tiene que seguir entre las nuevas de la federación (422 `federation_roster.not_listed`); nadie tiene dos fichas (`squad.player_duplicate`, `squad.player_left_exists`) |
 | PUT | `/api/squads/{id}/visibility` | El club o el cuerpo técnico abre la plantilla a solicitudes de pases (`Public`) o la cierra (`Private`) |
 | PUT | `/api/squads/{id}/call-up-size` | A cuántos se convoca siempre (7-30) o `null` para preguntarlo en cada convocatoria |
 | POST | `/api/squads/{id}/players/{squadPlayerId}/invite-code` | Técnico vigente: generar o renovar el código personal de esa ficha (el club no da códigos) |
@@ -974,14 +978,15 @@ el suyo en cuanto lo trae (puede ser de despacho) y nunca lo borra.
 
 La web de la RFFPA ([asturfutbol.es](https://www.asturfutbol.es)) no tiene API: `AsturfutbolOfficialSheetProvider` lee
 sus páginas (`Infrastructure/OfficialSheets/Asturfutbol`, AngleSharp). **De esta web solo se descargan las actas (con
-el calendario y las jornadas para localizarlas) y la página de sanciones del comité de competición** (trabajo
-`committee-sanctions`, `CommitteeSanctionsWorker`): ni fichas de equipo, ni campos, ni escudos, porque bloquea la IP si
-se le pide deprisa. Particularidades:
+el calendario y las jornadas para localizarlas), la página de sanciones del comité de competición** (trabajo
+`committee-sanctions`, `CommitteeSanctionsWorker`) **y, cuando lo pide el cuerpo técnico de una plantilla, la lista de
+jugadores de su equipo** (ver *Fichas de la federación en la plantilla*): ni la ficha del equipo, ni la de cada jugador
+con sus estadísticas, ni campos, ni escudos, porque bloquea la IP si se le pide deprisa. Particularidades:
 
 - Las páginas son públicas pero exigen una cookie de sesión: la primera petición redirige a `/pnfg/NLogin`, que la fija
   y devuelve a la página pedida (`AsturfutbolClient` conserva las cookies y controla cada redirección). Sin cookie
   responde una página vacía ("No se ha aceptado el cookie"). Las páginas no declaran charset (ISO-8859-1).
-- Todas las lecturas de la federación (calendario, jornadas, actas y sanciones) pasan por el mismo control.
+- Todas las lecturas de la federación (calendario, jornadas, actas, sanciones y listas de jugadores) pasan por el mismo control.
   `FederationHttpCache` guarda páginas y respuestas 404 durante `CacheHours` (24) y los fallos durante
   `FailureRetryMinutes` (60); también reserva la URL para impedir descargas simultáneas entre procesos.
   `FederationRequestStates` guarda los contadores, la tanda en curso y la pausa global. Sobreviven a reinicios y se
@@ -1045,6 +1050,34 @@ se le pide deprisa. Particularidades:
   con una ficha por las palabras del nombre (sin orden ni tildes) y, en caso de duda, por el dorsal; se comparan
   presencia, titularidad, minutos, goles y tarjetas (el acta oficial no recoge asistencias, tiros ni paradas) y se
   listan las líneas oficiales sin ficha para que el cuerpo técnico las añada.
+
+### Fichas de la federación en la plantilla
+
+«Importar fichas de la federación» («Proveedor de datos», en la gestión de la plantilla) trae las fichas de la
+**federación de la comunidad del equipo** (`FederationDirectory.CommunityOfTeamAsync`: la que eligió el club en
+Configuración, la provincia de su ficha, su liga o Asturias), no la del ámbito de la liga: la 3.ª RFEF es del ámbito
+nacional pero sus fichas las publica la federación asturiana.
+
+- Una fuente por federación (`Application/Abstractions/Federations/IFederationRosterSource`: `Community`, qué
+  categorías publica y si conoce al equipo); hoy solo `AsturfutbolRosterSource`. Una federación nueva es una clase más
+  registrada en `AddInfrastructure`; sin fuente para la comunidad, la pantalla lo dice (`NoSource`) en vez de importar.
+- `FederationRosterTargets` resuelve la plantilla (solo su cuerpo técnico vigente), el equipo, su liga de la temporada,
+  la comunidad y la fuente, y por qué no se puede: `NoSource`, `PastSeason` (solo la temporada en curso),
+  `NotPublished` (1.ª y 2.ª RFEF no salen en asturfutbol.es) o `TeamNotLinked` (sin `Team.OfficialRef` de la federación,
+  que se guarda al descargar el acta de uno de sus partidos).
+- asturfutbol.es: **una petición por equipo**, la página del equipo (`NFG_VisEquipos?cod_primaria=1000119&Codigo_Equipo=`),
+  con su tabla «Jugadores (N)» de nombres «APELLIDOS, NOMBRE» (`AsturfutbolPages.ParseTeamPlayers`); la ficha de cada
+  jugador (`NFG_EstadisticasJugador`) no se pide: no trae la posición y serían decenas de peticiones. Pasa por
+  `AsturfutbolClient` con sus pausas, tandas y caché: la consulta reutiliza la página de la última hora y el alta la del
+  día. Si la web está en pausa o se llegó al tope, 503 `federation_roster.busy` con la hora a la que volver a intentarlo.
+- Comparación (`FederationRosterComparison`): la misma persona nunca tiene dos fichas (`PersonName.SameAsSheet` y
+  `SheetMatcher.SurnameScore` ≥ 0,7: sin tildes, con un apellido, nombre abreviado o de siempre; otro segundo apellido
+  es otra persona). Una ficha publicada enlazada solo cuenta si encaja con una sola persona de la federación; con varias
+  candidatas se resuelve por descarte y lo que queda va a `unclear`. Quien encaja con una ficha «De baja» va a `left`
+  (se reincorpora, nunca se duplica). La federación no publica posiciones: se propone la de su ficha publicada si encaja
+  con una sola y el cuerpo técnico elige el resto (obligatoria). Sin dorsal: el de cada partido sale del acta.
+- El alta vuelve a leer y comparar, añade solo nombres que siguen entre los nuevos (`Squad.AddFederationPlayer`, con
+  `Source = Federation` y su ficha publicada si la había), pasa las lesiones abiertas (`InjuryCarryOver`) y guarda.
 
 ## Vídeos de partido
 

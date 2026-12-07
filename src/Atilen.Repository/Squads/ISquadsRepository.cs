@@ -21,7 +21,9 @@ public interface ISquadsRepository
     Task<SquadPlayerDto> UpdatePlayerAsync(Guid squadId, Guid squadPlayerId, SquadPlayerRequest request, CancellationToken cancellationToken = default);
     Task<SquadPlayerDto> RemovePlayerAsync(Guid squadId, Guid squadPlayerId, CancellationToken cancellationToken = default);
     Task<SquadPlayerDto> ReinstatePlayerAsync(Guid squadId, Guid squadPlayerId, CancellationToken cancellationToken = default);
-    Task<SquadDetailDto> ImportRosterAsync(Guid squadId, CancellationToken cancellationToken = default);
+    Task<Application.Squads.FederationRoster.FederationRosterSourceDto> GetFederationRosterSourceAsync(Guid squadId, CancellationToken cancellationToken = default);
+    Task<Application.Squads.FederationRoster.FederationRosterPreviewDto> PreviewFederationRosterAsync(Guid squadId, CancellationToken cancellationToken = default);
+    Task<SquadDetailDto> ImportFederationRosterAsync(Guid squadId, FederationRosterImportRequest request, CancellationToken cancellationToken = default);
 
     Task<SquadDetailDto> SetVisibilityAsync(Guid squadId, SquadVisibilityRequest request, CancellationToken cancellationToken = default);
     Task<SquadDetailDto> SetCallUpSizeAsync(Guid squadId, SquadCallUpSizeRequest request, CancellationToken cancellationToken = default);

@@ -115,7 +115,25 @@ public sealed class Squad : AggregateRoot
         if (_players.FirstOrDefault(p => !p.IsActive && PersonName.SamePerson(p.NormalizedName, normalized)) is { } former)
             throw new DomainException(ErrorCode.SquadPlayerLeftExists, former.FullName);
 
-        var player = SquadPlayer.Create(Id, fullName, position, shirtNumber, rosterEntryId, now);
+        var player = SquadPlayer.Create(Id, fullName, position, shirtNumber, rosterEntryId,
+            rosterEntryId is null ? SquadPlayerSource.Manual : SquadPlayerSource.PublishedRoster, now);
+        _players.Add(player);
+        return player;
+    }
+
+    // Una ficha nueva de la federación, siempre con la posición que elige el cuerpo técnico (la federación no la publica)
+    // y sin dorsal fijo. La misma persona nunca entra dos veces: si ya está, o está su ficha publicada, es la que hay; si
+    // causó baja, se la reincorpora desde «De baja».
+    public SquadPlayer AddFederationPlayer(string fullName, Position position, Guid? rosterEntryId, DateTimeOffset now)
+    {
+        var normalized = NameNormalizer.Normalize(fullName);
+        var same = _players.FirstOrDefault(p => rosterEntryId is { } entry && p.RosterEntryId == entry)
+            ?? _players.FirstOrDefault(p => p.IsActive && PersonName.SamePerson(p.NormalizedName, normalized))
+            ?? _players.FirstOrDefault(p => PersonName.SamePerson(p.NormalizedName, normalized));
+        if (same is not null)
+            throw new DomainException(same.IsActive ? ErrorCode.SquadPlayerDuplicate : ErrorCode.SquadPlayerLeftExists, same.FullName);
+
+        var player = SquadPlayer.Create(Id, fullName, position, null, rosterEntryId, SquadPlayerSource.Federation, now);
         _players.Add(player);
         return player;
     }

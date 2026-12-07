@@ -77,6 +77,7 @@ public static class DependencyInjection
         services.AddScoped<Squads.SquadPlayerMerger>();
         services.AddScoped<Squads.SquadRosterReconciliation>();
         services.AddScoped<Squads.Injuries.InjuryCarryOver>();
+        services.AddScoped<Squads.FederationRoster.FederationRosterTargets>();
         services.AddSingleton<OfficialSheets.OfficialSheetSyncMemory>();
         services.AddScoped<IPublicSheetSource, FederationSheetSource>();
         services.AddSingleton<Common.PublicDataCache>();
