@@ -60,6 +60,17 @@ internal static class RefereeEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        matches.MapPost("/{refereeId:guid}/rating/clips", (Guid matchId, Guid refereeId, RefereeClipsRequest request, IRefereesRepository referees, CancellationToken ct) =>
+                referees.AttachClipsAsync(matchId, refereeId, request, ct))
+            .RequireAuthorization()
+            .WithName("AttachRefereeRatingClips")
+            .WithSummary("Añadir jugadas a una nota ya puesta")
+            .WithDescription("Jugadas del vídeo del partido que se suman a la nota que tu equipo ya puso a este miembro del equipo arbitral (el vídeo suele subirse días después de puntuar). Solo quien la puso: el club que la firmó o el mismo técnico, todavía en el cuerpo técnico y con licencia (403 referee.clips_author_only si la puso otro), porque salen públicas a su nombre. Entre las que llevaba y las nuevas, como mucho 5 (409 referee.clips_no_room); sin nota o con «No votado», 409 referee.clips_need_rating. Las mismas reglas que clips en PUT …/rating (vídeo de tu equipo de este partido, tramo de 3 a 60 s, espacio del club) y tan definitivas como la nota: confirmed tiene que ser true. La nota y su comentario no cambian; myClipsLeft (GET …/officials) dice cuántas caben aún.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         matches.MapPost("/no-vote", (Guid matchId, NoVoteMatchRequest request, IRefereesRepository referees, CancellationToken ct) =>
                 referees.NoVoteAsync(matchId, request, ct))
             .RequireAuthorization()

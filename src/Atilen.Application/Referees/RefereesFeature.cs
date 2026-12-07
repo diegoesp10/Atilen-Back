@@ -179,7 +179,9 @@ public sealed record MatchOfficialDto(
     [property: Description("La nota de tu equipo en este partido, si ya la ha puesto: es definitiva.")]
     int? MyScore,
     [property: Description("true si tu equipo decidió no votarle en este partido (también definitivo).")]
-    bool MyNoVote);
+    bool MyNoVote,
+    [property: Description("Jugadas que la cuenta aún puede añadir a la nota de su equipo (POST …/rating/clips): solo quien la puso, con licencia, y hasta 5 entre todas; 0 si no hay nota, es «No votado», la puso otro o ya lleva 5.")]
+    int MyClipsLeft);
 
 public sealed record MatchOfficialsDto(
     Guid MatchId,
@@ -566,11 +568,12 @@ internal sealed class MatchOfficialsBuilder(
         {
             var (count, sum) = totals.GetValueOrDefault((official.RefereeId, official.Role.Duty()));
             var mine = here.Where(r => r.RefereeId == official.RefereeId).ToList();
+            var myRating = raterTeam is null ? null : mine.FirstOrDefault(r => r.TeamId == raterTeam);
+            var clipsLeft = played && licensed && myRating is not null && myRating.IsBy(user.ClubId, user.CoachId) ? myRating.ClipsLeft : 0;
             result.Add(new MatchOfficialDto(
                 official.RefereeId, people.GetValueOrDefault(official.RefereeId)?.Name ?? "Árbitro", official.Role,
                 count == 0 ? null : Math.Round((double)sum / count, 2), count, RefereeAccess.TeamRatings(mine, match, teamMap, clips),
-                raterTeam is null ? null : mine.FirstOrDefault(r => r.TeamId == raterTeam)?.Score,
-                raterTeam is not null && mine.Any(r => r.TeamId == raterTeam && r.NoVote)));
+                myRating?.Score, myRating is { NoVote: true }, clipsLeft));
         }
 
         var teamName = raterTeam is { } id ? teamMap.GetValueOrDefault(id)?.Name : null;

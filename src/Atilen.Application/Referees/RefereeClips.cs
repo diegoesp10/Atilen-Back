@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using FluentValidation;
+using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
@@ -13,6 +14,7 @@ using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Highlights;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Referees;
+using Atilen.Domain.Squads;
 using Atilen.Domain.Videos;
 
 namespace Atilen.Application.Referees;
@@ -137,6 +139,71 @@ internal sealed class RefereeClipAttacher(
             result.Add(new RefereeClipData(clip.Id, request.Verdict, request.Call, request.Minute, request.Note));
         }
         return result;
+    }
+}
+
+// Añadir jugadas a una nota ya puesta: el vídeo del partido suele subirse días después de puntuar. Solo quien la puso (el
+// club que la firmó o el mismo técnico, todavía en el cuerpo técnico), porque salen públicas a su nombre; se suman a las que
+// llevaba sin pasar de 5 y son tan definitivas como ella. La nota y su comentario no cambian.
+public sealed record AttachRefereeClipsCommand(
+    Guid MatchId,
+    Guid RefereeId,
+    [property: Description("Las jugadas que se añaden: entre todas, la nota lleva como mucho 5.")]
+    IReadOnlyList<RefereeClipRequest> Clips,
+    [property: Description("Solo si el club tiene los dos equipos del partido: a la nota de cuál.")]
+    Guid? TeamId = null,
+    [property: Description("Tiene que ser true: las jugadas son definitivas y públicas, y se confirman antes de guardarlas.")]
+    bool Confirmed = false) : ICommand<MatchOfficialsDto>;
+
+internal sealed class AttachRefereeClipsValidator : AbstractValidator<AttachRefereeClipsCommand>
+{
+    public AttachRefereeClipsValidator(CommentModeration moderation)
+    {
+        RuleFor(x => x.MatchId).NotEmpty();
+        RuleFor(x => x.RefereeId).NotEmpty();
+        RuleFor(x => x.Clips).NotEmpty().WithName("Jugadas");
+        RuleFor(x => x.Clips).Must(c => c is null || c.Count <= RefereeRating.MaxClips)
+            .WithCatalogMessage(ErrorCode.RefereeTooManyClips, RefereeRating.MaxClips);
+        RuleForEach(x => x.Clips).SetValidator(new RefereeClipRequestValidator(moderation));
+        RuleFor(x => x.Confirmed).Equal(true).WithCatalogMessage(ErrorCode.RefereeRatingNotConfirmed);
+    }
+}
+
+internal sealed class AttachRefereeClipsHandler(
+    ICurrentUser currentUser,
+    ILicenseGate licenses,
+    IMatchStore matches,
+    IClubStore clubs,
+    ISquadStore squads,
+    IRefereeStore referees,
+    RefereeClipAttacher clipAttacher,
+    MatchOfficialsBuilder builder,
+    IUnitOfWork unitOfWork,
+    TimeProvider clock) : ICommandHandler<AttachRefereeClipsCommand, MatchOfficialsDto>
+{
+    public async Task<MatchOfficialsDto> Handle(AttachRefereeClipsCommand command, CancellationToken cancellationToken)
+    {
+        await RefereeAccess.EnsureRaterAsync(currentUser, licenses, cancellationToken);
+        var match = await matches.GetByIdAsync(command.MatchId, cancellationToken)
+            ?? throw new NotFoundException(ErrorCode.MatchNotFound, command.MatchId);
+        var teamId = await RefereeAccess.RaterTeamAsync(match, currentUser, clubs, squads, clock, command.TeamId, cancellationToken)
+            ?? throw new ForbiddenException(ErrorCode.RefereeTeamNotInMatch);
+
+        var rating = (await referees.GetRatingsByMatchesAsync([match.Id], cancellationToken))
+            .FirstOrDefault(r => r.TeamId == teamId && r.RefereeId == command.RefereeId);
+        if (rating is null || rating.NoVote)
+            throw new ConflictException(ErrorCode.RefereeClipsNeedRating, (await referees.GetByIdAsync(command.RefereeId, cancellationToken))?.Name ?? "este árbitro");
+        if (!rating.IsBy(currentUser.ClubId, currentUser.CoachId))
+            throw new ForbiddenException(ErrorCode.RefereeClipsAuthorOnly, rating.RaterName);
+        // Antes de recortar nada ni mirar el espacio del club: si no caben, no se prepara ninguna.
+        if (command.Clips.Count > rating.ClipsLeft)
+            throw new ConflictException(ErrorCode.RefereeClipsNoRoom, rating.Clips.Count, RefereeRating.MaxClips);
+
+        var clips = await clipAttacher.PrepareAsync(match, teamId, command.Clips, cancellationToken);
+        rating.AttachClips(clips, clock.GetUtcNow());
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await builder.BuildAsync(match, teamId, cancellationToken);
     }
 }
 

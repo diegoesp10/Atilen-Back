@@ -15,6 +15,7 @@ public interface IRefereesRepository
     Task<MatchOfficialsDto> GetMatchOfficialsAsync(Guid matchId, CancellationToken cancellationToken = default);
     Task<MatchOfficialsDto> RateAsync(Guid matchId, Guid refereeId, RefereeRatingRequest request, CancellationToken cancellationToken = default);
     Task<MatchOfficialsDto> NoVoteAsync(Guid matchId, NoVoteMatchRequest request, CancellationToken cancellationToken = default);
+    Task<MatchOfficialsDto> AttachClipsAsync(Guid matchId, Guid refereeId, RefereeClipsRequest request, CancellationToken cancellationToken = default);
 }
 
 public sealed record RefereeRatingRequest(
@@ -31,6 +32,14 @@ public sealed record RefereeRatingRequest(
     [property: Description("Opcional: hasta 5 jugadas del vídeo del partido de tu equipo (aciertos o errores), definitivas y públicas como la nota. Sin ellas con noVote.")]
     IReadOnlyList<RefereeClipRequest>? Clips = null);
 
+public sealed record RefereeClipsRequest(
+    [property: Description("Las jugadas que se añaden a la nota ya puesta: entre todas, como mucho 5.")]
+    IReadOnlyList<RefereeClipRequest> Clips,
+    [property: Description("Solo si el club tiene los dos equipos del partido: a la nota de cuál.")]
+    Guid? TeamId = null,
+    [property: Description("Tiene que ser true: las jugadas son definitivas y públicas.")]
+    bool Confirmed = false);
+
 public sealed record NoVoteMatchRequest(
     [property: Description("Solo si el club tiene los dos equipos del partido: en nombre de cuál.")]
     Guid? TeamId = null,
@@ -44,7 +53,8 @@ internal sealed class RefereesRepository(
     IQueryHandler<ListPendingRefereeRatingsQuery, IReadOnlyList<PendingRefereeRatingDto>> pending,
     IQueryHandler<GetMatchOfficialsQuery, MatchOfficialsDto> officials,
     ICommandHandler<RateRefereeCommand, MatchOfficialsDto> rate,
-    ICommandHandler<NoVoteMatchOfficialsCommand, MatchOfficialsDto> noVote) : IRefereesRepository
+    ICommandHandler<NoVoteMatchOfficialsCommand, MatchOfficialsDto> noVote,
+    ICommandHandler<AttachRefereeClipsCommand, MatchOfficialsDto> attachClips) : IRefereesRepository
 {
     public Task<RefereeCategoryListDto> ListAsync(
         string category, OfficialDuty? duty, string? search, RefereeSort? sort, SortOrder? order, int? take = null, CancellationToken cancellationToken = default) =>
@@ -68,4 +78,7 @@ internal sealed class RefereesRepository(
 
     public Task<MatchOfficialsDto> NoVoteAsync(Guid matchId, NoVoteMatchRequest request, CancellationToken cancellationToken = default) =>
         noVote.Handle(new NoVoteMatchOfficialsCommand(matchId, request.TeamId, request.Confirmed), cancellationToken);
+
+    public Task<MatchOfficialsDto> AttachClipsAsync(Guid matchId, Guid refereeId, RefereeClipsRequest request, CancellationToken cancellationToken = default) =>
+        attachClips.Handle(new AttachRefereeClipsCommand(matchId, refereeId, request.Clips ?? [], request.TeamId, request.Confirmed), cancellationToken);
 }

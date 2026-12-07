@@ -209,6 +209,9 @@ public sealed class RefereeRating : AggregateRoot
     public bool CommentHidden => CommentHiddenAt is not null;
     public string? PublicComment => CommentHidden ? null : Comment;
 
+    // Cuántas jugadas caben todavía: las retiradas por la administración siguen contando; el «No votado» no lleva ninguna.
+    public int ClipsLeft => NoVote ? 0 : MaxClips - _clips.Count;
+
     private RefereeRating() { }
 
     public static RefereeRating Rate(
@@ -242,6 +245,25 @@ public sealed class RefereeRating : AggregateRoot
         rating._clips.AddRange(clips.Select(RefereeRatingClip.From));
         return rating;
     }
+
+    // Quien puso la nota le añade jugadas después (el vídeo del partido suele subirse días más tarde): se suman a las que
+    // llevaba, sin pasar de MaxClips, y son tan definitivas y públicas como ella. La nota y su comentario no cambian.
+    public void AttachClips(IReadOnlyList<RefereeClipData> clips, DateTimeOffset now)
+    {
+        if (clips.Count == 0) return;
+        if (NoVote) throw new DomainException(ErrorCode.RefereeNoVoteClips);
+        if (clips.Count > ClipsLeft) throw new DomainException(ErrorCode.RefereeClipsNoRoom, _clips.Count, MaxClips);
+        if (clips.Select(c => c.ClipId).Concat(_clips.Select(c => c.ClipId)).Distinct().Count() != clips.Count + _clips.Count)
+            throw new DomainException(ErrorCode.RefereeClipRepeated);
+
+        var next = _clips.Count == 0 ? 0 : _clips.Max(c => c.Position) + 1;
+        _clips.AddRange(clips.Select((clip, i) => RefereeRatingClip.From(clip, next + i)));
+        UpdatedAt = now;
+    }
+
+    // Si la cuenta que pide es la que puso la nota: el club que la firmó o el mismo técnico.
+    public bool IsBy(Guid? clubId, Guid? coachId) =>
+        RatedByClubId is { } club ? club == clubId : RatedByCoachId is { } coach && coach == coachId;
 
     // La administración retira una jugada fuera de lugar (o la vuelve a publicar): la nota y las demás jugadas siguen.
     public void HideClip(Guid ratingClipId, Guid? adminUserId, DateTimeOffset now) => ClipOf(ratingClipId).Hide(adminUserId, now);

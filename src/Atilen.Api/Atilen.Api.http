@@ -636,6 +636,20 @@ Content-Type: application/json
   ]
 }
 
+### Árbitros: añadir jugadas a la nota ya puesta (el vídeo suele llegar después). Solo quien la puso (si no, 403
+### referee.clips_author_only) y hasta 5 entre todas (409 referee.clips_no_room); myClipsLeft dice cuántas caben aún
+POST {{baseUrl}}/api/matches/{{matchId}}/officials/{{refereeId}}/rating/clips
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "teamId": "{{teamId}}",
+  "confirmed": true,
+  "clips": [
+    { "videoId": "{{videoId}}", "startSeconds": 2410.0, "endSeconds": 2421.0, "verdict": "Right", "call": "Offside", "minute": 41, "note": "Bien anulado: el delantero sale adelantado" }
+  ]
+}
+
 ### Árbitros: ver una jugada adjunta (pública, sin token: 302 a un enlace firmado y corto); su portada, …/poster
 GET {{mediaUrl}}/media/referee-clips/{{refereeClipId}}/stream
 

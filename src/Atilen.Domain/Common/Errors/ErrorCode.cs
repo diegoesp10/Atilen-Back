@@ -361,6 +361,9 @@ public static class ErrorCode
     public const string RefereeClipMinuteRange = "referee.clip_minute_range";
     public const string RefereeClipNotFound = "referee.clip_not_found";
     public const string RefereeClipNotReady = "referee.clip_not_ready";
+    public const string RefereeClipsNeedRating = "referee.clips_need_rating";
+    public const string RefereeClipsNoRoom = "referee.clips_no_room";
+    public const string RefereeClipsAuthorOnly = "referee.clips_author_only";
 
     // Moderación
     public const string ForbiddenWordInvalid = "moderation.word_invalid";

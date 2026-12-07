@@ -2531,6 +2531,24 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Code = "referee.clips_need_rating",
+                            Language = "es",
+                            Message = "Tu equipo no ha puesto nota a {0} en este partido: las jugadas van con una nota."
+                        },
+                        new
+                        {
+                            Code = "referee.clips_no_room",
+                            Language = "es",
+                            Message = "Esta nota ya lleva {0} jugadas y caben como mucho {1}."
+                        },
+                        new
+                        {
+                            Code = "referee.clips_author_only",
+                            Language = "es",
+                            Message = "Las jugadas las añade quien puso la nota ({0}): salen públicas a su nombre."
+                        },
+                        new
+                        {
                             Code = "moderation.word_invalid",
                             Language = "es",
                             Message = "La palabra o expresión prohibida tiene que tener entre {0} y {1} caracteres, con alguna letra y sin asteriscos."

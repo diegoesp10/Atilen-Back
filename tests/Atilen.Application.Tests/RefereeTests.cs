@@ -391,6 +391,85 @@ public class RefereeTests
         Assert.Equal(ErrorCode.RefereeClipNotFound, Assert.Throws<DomainException>(() => rating.HideClip(Guid.NewGuid(), null, Now)).Code);
     }
 
+    [Fact]
+    public void Clips_are_added_later_to_a_score_up_to_five_and_never_twice()
+    {
+        var official = MatchOfficial.Assign(Guid.NewGuid(), Guid.NewGuid(), OfficialRole.Referee, "asturfutbol", Now);
+        var clubId = Guid.NewGuid();
+        var coachId = Guid.NewGuid();
+        static RefereeClipData Clip(Guid? clipId = null) => new(clipId ?? Guid.NewGuid(), RefereeCallVerdict.Right, RefereeCallKind.Offside, 70, null);
+
+        var first = Clip();
+        var rating = RefereeRating.Rate(official, Guid.NewGuid(), 6, null, new RefereeRater(clubId, null, Guid.NewGuid(), "CD Vallobín"), Now, [first, Clip()]);
+        Assert.Equal(3, rating.ClipsLeft);
+
+        rating.AttachClips([Clip(), Clip(), Clip()], Now.AddDays(3));
+        Assert.Equal([0, 1, 2, 3, 4], rating.Clips.Select(c => c.Position));
+        Assert.Equal((0, (int?)6, Now, Now.AddDays(3)), (rating.ClipsLeft, rating.Score, rating.CreatedAt, rating.UpdatedAt));
+        Assert.Equal(ErrorCode.RefereeClipsNoRoom, Assert.Throws<DomainException>(() => rating.AttachClips([Clip()], Now)).Code);
+
+        var two = RefereeRating.Rate(official, Guid.NewGuid(), 6, null, new RefereeRater(clubId, null, null, "CD Vallobín"), Now, [first]);
+        Assert.Equal(ErrorCode.RefereeClipRepeated, Assert.Throws<DomainException>(() => two.AttachClips([Clip(first.ClipId)], Now)).Code);
+
+        var noVote = RefereeRating.Rate(official, Guid.NewGuid(), null, null, new RefereeRater(clubId, null, null, "CD Vallobín"), Now);
+        Assert.Equal(0, noVote.ClipsLeft);
+        Assert.Equal(ErrorCode.RefereeNoVoteClips, Assert.Throws<DomainException>(() => noVote.AttachClips([Clip()], Now)).Code);
+
+        // Solo quien la firmó: el club que la puso o el mismo técnico.
+        var byCoach = RefereeRating.Rate(official, Guid.NewGuid(), 6, null, new RefereeRater(null, coachId, null, "Pepe Rivero"), Now);
+        Assert.Equal([true, false, true, false, false], new[]
+        {
+            rating.IsBy(clubId, null), rating.IsBy(Guid.NewGuid(), null), byCoach.IsBy(null, coachId), byCoach.IsBy(clubId, null), byCoach.IsBy(null, Guid.NewGuid()),
+        });
+    }
+
+    [Fact]
+    public async Task Whoever_rated_adds_clips_to_the_saved_rating_once_the_video_is_up()
+    {
+        var f = new Fixture();
+        var coach = Coach.Register(Guid.NewGuid(), "Pepe Rivero", Now);
+        f.Coaches.Add(coach);
+        f.Squads.Add(Squad.Create(f.Home.Id, f.Match.SeasonId, coach.Id, Now.AddDays(-30), StaffRole.HeadCoach));
+        var file = f.ReadyClip(100, 112);
+        var request = new RefereeClipRequest(file.VideoId, 100, 112, RefereeCallVerdict.Wrong, RefereeCallKind.Penalty, 67, "Agarrón dentro del área");
+
+        // Sin nota todavía no hay a qué adjuntarlas.
+        Assert.Equal(ErrorCode.RefereeClipsNeedRating, (await Assert.ThrowsAsync<ConflictException>(() => f.AttachClips(f.ClubUser, request))).Code);
+
+        await f.Rate(new User(CoachId: coach.Id), 6, null);
+        Assert.Equal(RefereeRating.MaxClips, Assert.Single((await f.View(new User(CoachId: coach.Id))).Officials).MyClipsLeft);
+        // El club no la puso: no puede añadirle nada, porque salen a nombre del técnico.
+        Assert.Equal(0, Assert.Single((await f.View(f.ClubUser)).Officials).MyClipsLeft);
+        Assert.Equal(0, Assert.Single((await f.View(new Anonymous())).Officials).MyClipsLeft);
+        Assert.Equal(ErrorCode.RefereeClipsAuthorOnly, (await Assert.ThrowsAsync<ForbiddenException>(() => f.AttachClips(f.ClubUser, request))).Code);
+
+        var after = Assert.Single((await f.AttachClips(new User(CoachId: coach.Id), request)).Officials);
+        var saved = Assert.Single(after.TeamRatings);
+        Assert.Equal((6, "Pepe Rivero", RefereeRating.MaxClips - 1), (saved.Score, saved.RatedBy.Name, after.MyClipsLeft));
+        var clip = Assert.Single(saved.Clips);
+        Assert.Equal((RefereeCallVerdict.Wrong, RefereeCallKind.Penalty, (int?)67, HighlightClipStatus.Ready), (clip.Verdict, clip.Call, clip.Minute, clip.Status));
+        Assert.Equal(file.Id, Assert.Single(Assert.Single(f.Store.Ratings).Clips).ClipId);
+
+        // El mismo tramo otra vez no vale, y entre todas caben 5.
+        Assert.Equal(ErrorCode.RefereeClipRepeated, (await Assert.ThrowsAsync<DomainException>(() => f.AttachClips(new User(CoachId: coach.Id), request))).Code);
+        var tooMany = Enumerable.Range(0, RefereeRating.MaxClips).Select(i => request with { StartSeconds = 200 + i * 20, EndSeconds = 210 + i * 20 }).ToArray();
+        Assert.Equal(ErrorCode.RefereeClipsNoRoom, (await Assert.ThrowsAsync<ConflictException>(() => f.AttachClips(new User(CoachId: coach.Id), tooMany))).Code);
+    }
+
+    [Fact]
+    public async Task Adding_clips_needs_at_least_one_confirmed_and_follows_the_clip_rules()
+    {
+        var validator = new AttachRefereeClipsValidator(new CommentModeration(new InMemoryForbiddenWordStore()));
+        var clip = new RefereeClipRequest(Guid.NewGuid(), 100, 112, RefereeCallVerdict.Right, RefereeCallKind.Goal, 12, null);
+
+        Assert.True((await validator.ValidateAsync(new AttachRefereeClipsCommand(Guid.NewGuid(), Guid.NewGuid(), [clip], Confirmed: true))).IsValid);
+        Assert.False((await validator.ValidateAsync(new AttachRefereeClipsCommand(Guid.NewGuid(), Guid.NewGuid(), [], Confirmed: true))).IsValid);
+        Assert.Contains((await validator.ValidateAsync(new AttachRefereeClipsCommand(Guid.NewGuid(), Guid.NewGuid(), [clip]))).Errors,
+            e => e.ErrorCode == ErrorCode.RefereeRatingNotConfirmed);
+        Assert.Contains((await validator.ValidateAsync(new AttachRefereeClipsCommand(Guid.NewGuid(), Guid.NewGuid(), [clip with { Note = "Un payaso con silbato" }], Confirmed: true))).Errors,
+            e => e.ErrorCode == ErrorCode.RefereeCommentNotAllowed);
+    }
+
     private sealed record User(Guid? PlayerId = null, Guid? CoachId = null, Guid? ClubId = null) : ICurrentUser
     {
         public bool IsAuthenticated => true;
@@ -447,9 +526,21 @@ public class RefereeTests
 
         // Los recortes de las jugadas adjuntas; el resto de lo suyo (el vídeo, el espacio del club) lo prueban las pruebas de
         // jugadas destacadas: sin jugadas no se toca.
+        // Los recortes de ReadyClip ya cuentan en el espacio del club (como los de una jugada destacada que cubre): reutilizarlos
+        // no lo mira.
         public List<HighlightClip> ClipFiles { get; } = [];
-        private IHighlightClipStore ClipStore => Stub<IHighlightClipStore>((method, args) => method == nameof(IHighlightClipStore.GetByIdsAsync)
-            ? Task.FromResult<IReadOnlyList<HighlightClip>>(ClipFiles.Where(c => ((IEnumerable<Guid>)args![0]!).Contains(c.Id)).ToList())
+        public List<MatchVideo> Videos { get; } = [];
+        private IHighlightClipStore ClipStore => Stub<IHighlightClipStore>((method, args) => method switch
+        {
+            nameof(IHighlightClipStore.GetByIdsAsync) =>
+                Task.FromResult<IReadOnlyList<HighlightClip>>(ClipFiles.Where(c => ((IEnumerable<Guid>)args![0]!).Contains(c.Id)).ToList()),
+            nameof(IHighlightClipStore.FindAsync) => Task.FromResult(ClipFiles.FirstOrDefault(c =>
+                c.VideoId == (Guid)args![0]! && c.StartSeconds == (decimal)args[1]! && c.EndSeconds == (decimal)args[2]!)),
+            nameof(IHighlightClipStore.CountsForClubAsync) => Task.FromResult(true),
+            _ => throw new NotSupportedException(method),
+        });
+        private IMatchVideoStore VideoStore => Stub<IMatchVideoStore>((method, args) => method == nameof(IMatchVideoStore.GetByIdAsync)
+            ? Task.FromResult(Videos.FirstOrDefault(v => v.Id == (Guid)args![0]!))
             : throw new NotSupportedException(method));
 
         private RefereeClipAttacher Attacher
@@ -458,7 +549,7 @@ public class RefereeTests
             {
                 var space = new ClubVideoSpace(Unused<IMatchVideoStore>(), Unused<IVideoUploadStore>(), ClipStore, Unused<ILicensingCatalog>(), Clock);
                 var alerts = new VideoStorageAlerts(Unused<IAlertStore>(), space, ClubStore, Unused<ILicenseStore>(), Clock);
-                return new RefereeClipAttacher(Unused<IMatchVideoStore>(), ClipStore, ClubStore, Licenses, space, alerts, Unit, Clock);
+                return new RefereeClipAttacher(VideoStore, ClipStore, ClubStore, Licenses, space, alerts, Unit, Clock);
             }
         }
 
@@ -473,6 +564,10 @@ public class RefereeTests
             new NoVoteMatchOfficialsHandler(user, Licenses, Matches, ClubStore, SquadStore, CoachStore, Store, Builder(user), Unit, Clock)
                 .Handle(new NoVoteMatchOfficialsCommand(Match.Id, Confirmed: true), default);
 
+        public Task<MatchOfficialsDto> AttachClips(ICurrentUser user, params RefereeClipRequest[] clips) =>
+            new AttachRefereeClipsHandler(user, Licenses, Matches, ClubStore, SquadStore, Store, Attacher, Builder(user), Unit, Clock)
+                .Handle(new AttachRefereeClipsCommand(Match.Id, Store.Referees[0].Id, clips, Confirmed: true), default);
+
         public Task<MatchOfficialsDto> View(ICurrentUser user) =>
             new GetMatchOfficialsHandler(Matches, Builder(user)).Handle(new GetMatchOfficialsQuery(Match.Id), default);
 
@@ -481,6 +576,7 @@ public class RefereeTests
         {
             var video = MatchVideo.Upload(Guid.NewGuid(), Home.Id, Match.Id, Match.SeasonId, Guid.NewGuid(), VideoPart.Full, "CD Vallobín vs C. Hispano",
                 "partido.mp4", "video/mp4", 2_700_000_000, "clubs/cd-vallobin/partido.mp4", Now);
+            Videos.Add(video);
             var clip = HighlightClip.Cut(video, start, end, Now);
             clip.StartRendering(Now);
             clip.Rendered($"clubs/cd-vallobin/jugadas/{start}.mp4", 4_000_000, 720, Now);
