@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<Alerts.IAlertsRepository, Alerts.AlertsRepository>();
         services.AddScoped<Push.IPushRepository, Push.PushRepository>();
         services.AddScoped<Referees.IRefereesRepository, Referees.RefereesRepository>();
+        services.AddScoped<Referees.IRefereeClipMediaRepository, Referees.RefereeClipMediaRepository>();
         services.AddScoped<Moderation.IModerationRepository, Moderation.ModerationRepository>();
         services.AddScoped<Presence.IPresenceRepository, Presence.PresenceRepository>();
         services.AddScoped<Trainings.ITrainingsRepository, Trainings.TrainingsRepository>();

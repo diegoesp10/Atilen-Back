@@ -73,14 +73,15 @@ internal static class HighlightProtagonists
     }
 }
 
-// Cuando ya ninguna cuenta tiene un recorte, se borra con su archivo (si el almacén falla, el archivo queda como sobrante
-// para la revisión del administrador, y el trabajo de recortes vuelve a intentarlo con los que queden).
+// Cuando ya nadie usa un recorte (ninguna cuenta lo tiene ni va adjunto a una nota a un árbitro), se borra con su archivo
+// (si el almacén falla, el archivo queda como sobrante para la revisión del administrador, y el trabajo de recortes vuelve
+// a intentarlo con los que queden).
 internal static class HighlightClipRelease
 {
     // Uno que se está recortando no se toca: lo recoge después el trabajo de recortes, cuando ya no lo use nadie.
-    public static async Task<bool> ReleaseIfUnusedAsync(HighlightClip clip, IHighlightStore highlights, IHighlightClipStore clips, CancellationToken cancellationToken)
+    public static async Task<bool> ReleaseIfUnusedAsync(HighlightClip clip, IHighlightClipStore clips, CancellationToken cancellationToken)
     {
-        if (clip.Status == HighlightClipStatus.Rendering || await highlights.AnyForClipAsync(clip.Id, cancellationToken)) return false;
+        if (clip.Status == HighlightClipStatus.Rendering || await clips.IsInUseAsync(clip.Id, cancellationToken)) return false;
         clips.Remove(clip);
         return true;
     }

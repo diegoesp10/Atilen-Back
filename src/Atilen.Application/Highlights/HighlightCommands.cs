@@ -60,9 +60,6 @@ internal sealed class CreateHighlightHandler(
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<CreateHighlightCommand, HighlightDto>
 {
-    // Lo que se reserva si no se sabe cuánto ocupa el vídeo por segundo (unos 5 Mbit/s, un 1080p comprimido).
-    private const long FallbackBytesPerSecond = 625_000;
-
     public async Task<HighlightDto> Handle(CreateHighlightCommand command, CancellationToken cancellationToken)
     {
         var owner = HighlightOwners.Current(currentUser);
@@ -94,7 +91,7 @@ internal sealed class CreateHighlightHandler(
         var cover = allowance.NextCover;
         if (cover is not null && holders.All(h => h.CoveredByClubId is null))
         {
-            var size = clip is { IsReady: true } ? clip.SizeBytes : Estimate(video, end - start);
+            var size = clip is { IsReady: true } ? clip.SizeBytes : HighlightClip.EstimateBytes(video, end - start);
             var room = await ClubVideoSpaceGuard.EnsureRoomAsync(club, size, gate, space, storageAlerts, unitOfWork, cancellationToken);
             await storageAlerts.SyncAsync(room.Club, room.SpaceAfter, cancellationToken);
         }
@@ -129,11 +126,6 @@ internal sealed class CreateHighlightHandler(
         if (clip.Status == HighlightClipStatus.Pending) rendering.Wake();
         return await cards.OneAsync(highlight, cancellationToken);
     }
-
-    private static long Estimate(MatchVideo video, decimal seconds) =>
-        video.DurationSeconds is > 0 and var total
-            ? Math.Max(1, (long)(video.SizeBytes / (decimal)total * seconds))
-            : (long)(FallbackBytesPerSecond * seconds);
 }
 
 // Cambiar título, tipo y, en las del técnico, los protagonistas.
@@ -210,7 +202,7 @@ internal sealed class DeleteHighlightHandler(
         try
         {
             if (await clips.GetByIdAsync(highlight.ClipId, cancellationToken) is { } clip
-                && await HighlightClipRelease.ReleaseIfUnusedAsync(clip, highlights, clips, cancellationToken))
+                && await HighlightClipRelease.ReleaseIfUnusedAsync(clip, clips, cancellationToken))
             {
                 await unitOfWork.SaveChangesAsync(cancellationToken);
                 await HighlightClipRelease.DeleteFileAsync(storage, clip.StorageKey);

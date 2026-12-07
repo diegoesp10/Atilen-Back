@@ -31,6 +31,19 @@ internal static class ModerationEndpoints
             .WithDescription("Silencia un comentario fuera de lugar: la nota sigue publicada y el texto se conserva, pero en público sale como retirado por la administración. hidden = false lo vuelve a publicar. Solo administradores.")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        admin.MapGet("/referee-clips", (CommentFilter? filter, string? search, IModerationRepository moderation, CancellationToken ct) =>
+                moderation.ListClipsAsync(filter, search, ct))
+            .WithName("ListRefereeClips")
+            .WithSummary("Jugadas adjuntas a las notas a los árbitros")
+            .WithDescription("Las jugadas de las últimas 300 notas que las llevan, de la más reciente a la más antigua: el acierto o error que enseñan, la decisión, el minuto, su explicación con las palabras de la lista actual que contiene, el estado del recorte y si están retiradas. Las publicadas se ven en GET /media/referee-clips/{clipId}/stream. filter: All, Flagged, Hidden o Visible; search busca en la explicación, el árbitro, el equipo y quién la puso. Solo administradores.");
+
+        admin.MapPut("/referee-clips/{clipId:guid}/hidden", (Guid clipId, CommentHiddenRequest request, IModerationRepository moderation, CancellationToken ct) =>
+                moderation.SetClipHiddenAsync(clipId, request.Hidden, ct))
+            .WithName("SetRefereeClipHidden")
+            .WithSummary("Retirar o volver a publicar una jugada adjunta")
+            .WithDescription("Retira una jugada fuera de lugar (imágenes que no son del partido, de alguien que no quiere salir, una explicación ofensiva…): la nota y las demás jugadas siguen publicadas; la jugada se conserva, pero en público sale como retirada por la administración y ya no se puede ver. hidden = false la vuelve a publicar. Solo administradores.")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         admin.MapGet("/forbidden-words", (IModerationRepository moderation, CancellationToken ct) => moderation.ListWordsAsync(ct))
             .WithName("ListForbiddenWords")
             .WithSummary("Palabras prohibidas")

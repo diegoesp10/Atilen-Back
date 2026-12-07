@@ -27,7 +27,9 @@ public sealed record RefereeRatingRequest(
     [property: Description("Tiene que ser true: la nota es definitiva, no se puede cambiar, y se confirma antes de guardarla.")]
     bool Confirmed = false,
     [property: Description("true para no votar a este árbitro: queda «No votado» con quién lo decidió, sin nota ni comentario.")]
-    bool NoVote = false);
+    bool NoVote = false,
+    [property: Description("Opcional: hasta 5 jugadas del vídeo del partido de tu equipo (aciertos o errores), definitivas y públicas como la nota. Sin ellas con noVote.")]
+    IReadOnlyList<RefereeClipRequest>? Clips = null);
 
 public sealed record NoVoteMatchRequest(
     [property: Description("Solo si el club tiene los dos equipos del partido: en nombre de cuál.")]
@@ -61,7 +63,8 @@ internal sealed class RefereesRepository(
         officials.Handle(new GetMatchOfficialsQuery(matchId), cancellationToken);
 
     public Task<MatchOfficialsDto> RateAsync(Guid matchId, Guid refereeId, RefereeRatingRequest request, CancellationToken cancellationToken = default) =>
-        rate.Handle(new RateRefereeCommand(matchId, refereeId, request.Score, request.Comment, request.TeamId, request.Confirmed, request.NoVote), cancellationToken);
+        rate.Handle(new RateRefereeCommand(
+            matchId, refereeId, request.Score, request.Comment, request.TeamId, request.Confirmed, request.NoVote, request.Clips), cancellationToken);
 
     public Task<MatchOfficialsDto> NoVoteAsync(Guid matchId, NoVoteMatchRequest request, CancellationToken cancellationToken = default) =>
         noVote.Handle(new NoVoteMatchOfficialsCommand(matchId, request.TeamId, request.Confirmed), cancellationToken);

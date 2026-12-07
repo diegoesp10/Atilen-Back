@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
+using Atilen.Domain.Highlights;
 using Atilen.Domain.Matches;
 using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Referees;
@@ -131,6 +132,16 @@ internal sealed class RefereeStore(AppDbContext db) : IRefereeStore
     public Task<RefereeRating?> GetRatingByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.Set<RefereeRating>().FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
 
+    public Task<RefereeRating?> GetRatingByClipAsync(Guid ratingClipId, CancellationToken cancellationToken = default) =>
+        db.Set<RefereeRating>().FirstOrDefaultAsync(r => r.Clips.Any(c => c.Id == ratingClipId), cancellationToken);
+
+    public async Task<IReadOnlyList<RefereeRating>> GetRatingsWithClipsAsync(int max, CancellationToken cancellationToken = default) =>
+        await db.Set<RefereeRating>().AsNoTracking()
+            .Where(r => r.Clips.Any())
+            .OrderByDescending(r => r.CreatedAt)
+            .Take(max)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<RefereeRating>> GetCommentedRatingsAsync(int max, CancellationToken cancellationToken = default) =>
         await db.Set<RefereeRating>().AsNoTracking()
             .Where(r => r.Comment != null)
@@ -207,6 +218,23 @@ internal sealed class RefereeRatingConfiguration : IEntityTypeConfiguration<Refe
         builder.Property(r => r.RaterStaffRole).HasConversion<string>().HasMaxLength(20);
         builder.Ignore(r => r.CommentHidden);
         builder.Ignore(r => r.PublicComment);
+
+        // Las jugadas adjuntas son parte de la nota (se guardan y se borran con ella). Su recorte no se borra mientras haya
+        // una nota que lo use: lo comparte con las jugadas destacadas (el mismo tramo es un solo archivo).
+        builder.OwnsMany(r => r.Clips, clips =>
+        {
+            clips.ToTable("RefereeRatingClips");
+            clips.WithOwner().HasForeignKey("RatingId");
+            clips.HasKey(c => c.Id);
+            clips.Property(c => c.Id).ValueGeneratedNever();
+            clips.Property(c => c.Verdict).HasConversion<string>().HasMaxLength(10);
+            clips.Property(c => c.Call).HasConversion<string>().HasMaxLength(20);
+            clips.Property(c => c.Note).HasMaxLength(RefereeRatingClip.MaxNoteLength);
+            clips.Ignore(c => c.Hidden);
+            clips.HasOne<HighlightClip>().WithMany().HasForeignKey(c => c.ClipId).OnDelete(DeleteBehavior.Restrict);
+            clips.HasIndex(c => c.ClipId);
+        });
+        builder.Navigation(r => r.Clips).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasOne<Match>().WithMany().HasForeignKey(r => r.MatchId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Referee>().WithMany().HasForeignKey(r => r.RefereeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Team>().WithMany().HasForeignKey(r => r.TeamId).OnDelete(DeleteBehavior.Restrict);

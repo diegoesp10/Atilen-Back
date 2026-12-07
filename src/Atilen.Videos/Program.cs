@@ -13,7 +13,7 @@ if (builder.Environment.IsEnvironment(HostEnvironmentExtensions.FakeDatos))
     builder.Configuration.AddUserSecrets<Program>(optional: true);
 
 // Sin los trabajos en segundo plano de la API (descargas, copias, renovaciones): este proceso solo tiene el compresor y
-// el recortador de jugadas destacadas. El análisis lo hace el trabajador de análisis en el equipo con la GPU, que pide trabajo por /media/analyzer con su
+// el recortador de jugadas destacadas (que recorta también las jugadas adjuntas a las notas a los árbitros). El análisis lo hace el trabajador de análisis en el equipo con la GPU, que pide trabajo por /media/analyzer con su
 // propia clave (nunca toca la base ni este disco).
 builder.Services
     .AddApplication()
@@ -57,6 +57,7 @@ app.UseAuthorization();
 
 app.MapMediaEndpoints();
 app.MapHighlightEndpoints();
+app.MapRefereeClipEndpoints();
 app.MapAnalyzerEndpoints();
 app.MapHealthChecks("/media/health").ExcludeFromDescription();
 

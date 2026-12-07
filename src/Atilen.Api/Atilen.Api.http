@@ -31,6 +31,8 @@
 @pushDeviceId = PEGA_AQUI_EL_ID_DE_UN_DISPOSITIVO_DE_GET_PUSH
 # Un identificador por móvil (lo crea la web la primera vez): con él la taquilla da las cifras de cada puerta.
 @deviceId = 0b0e4a52-6f1d-4f43-9a55-2a8c41d1c001
+@refereeId = PEGA_AQUI_EL_REFEREEID_DE_GET_MATCHES_OFFICIALS
+@refereeClipId = PEGA_AQUI_UN_ID_DE_CLIPS_EN_LAS_NOTAS
 
 ### Alta como club (nombre tal y como sale en GET /api/clubs/catalog; con la beta cerrada, el código es la invitación de club)
 POST {{baseUrl}}/api/auth/register
@@ -613,6 +615,40 @@ Authorization: Bearer {{token}}
 ### Jugadas destacadas, con el token de la cuenta del club: las de sus jugadores por equipo, con las que les cubre, y las de quien se fue
 GET {{mediaUrl}}/media/clubs/me/highlights
 Authorization: Bearer {{token}}
+
+### Árbitros: el equipo arbitral de un partido con las notas de los dos equipos y sus jugadas adjuntas (clips[])
+GET {{baseUrl}}/api/matches/{{matchId}}/officials
+Authorization: Bearer {{token}}
+
+### Árbitros: puntuar a uno con jugadas del vídeo de este partido que subió tu equipo (hasta 5, de 3 a 60 s; públicas
+### con la nota y definitivas). Se recortan en el servicio de vídeo y cuentan en el espacio del club; con noVote, ninguna
+PUT {{baseUrl}}/api/matches/{{matchId}}/officials/{{refereeId}}/rating
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "score": 4,
+  "comment": "Dos decisiones clave mal resueltas",
+  "teamId": "{{teamId}}",
+  "confirmed": true,
+  "clips": [
+    { "videoId": "{{videoId}}", "startSeconds": 1200.0, "endSeconds": 1212.5, "verdict": "Wrong", "call": "Penalty", "minute": 34, "note": "El defensa toca balón antes" }
+  ]
+}
+
+### Árbitros: ver una jugada adjunta (pública, sin token: 302 a un enlace firmado y corto); su portada, …/poster
+GET {{mediaUrl}}/media/referee-clips/{{refereeClipId}}/stream
+
+### Administrador: jugadas adjuntas a las notas (filter: All, Flagged, Hidden o Visible; search en explicación, árbitro y equipo)
+GET {{baseUrl}}/api/admin/moderation/referee-clips?filter=All
+Authorization: Bearer {{adminToken}}
+
+### Administrador: retirar una jugada adjunta (hidden: false la vuelve a publicar); la nota y las demás jugadas siguen
+PUT {{baseUrl}}/api/admin/moderation/referee-clips/{{refereeClipId}}/hidden
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "hidden": true }
 
 ### Administrador, servicio de vídeo: todos los vídeos con club, quién lo subió, estado, tamaño, vistas y archivo, y
 ### dónde se guardan (siempre r2: el bucket y la carpeta del entorno)

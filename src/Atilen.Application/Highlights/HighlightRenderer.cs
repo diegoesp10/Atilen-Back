@@ -17,7 +17,6 @@ namespace Atilen.Application.Highlights;
 // queda sin poder prepararse.
 public sealed class HighlightRenderer(
     IHighlightClipStore clips,
-    IHighlightStore highlights,
     IMatchVideoStore videos,
     IMatchStore matches,
     ITeamStore teams,
@@ -123,7 +122,7 @@ public sealed class HighlightRenderer(
         var removed = new List<string?>();
         foreach (var clip in unused)
         {
-            if (await HighlightClipRelease.ReleaseIfUnusedAsync(clip, highlights, clips, cancellationToken))
+            if (await HighlightClipRelease.ReleaseIfUnusedAsync(clip, clips, cancellationToken))
                 removed.Add(clip.StorageKey);
         }
         if (removed.Count == 0) return 0;

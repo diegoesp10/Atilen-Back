@@ -7,6 +7,7 @@ using Atilen.Application.Common;
 using Atilen.Application.Referees;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
+using Atilen.Domain.Highlights;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Moderation;
 using Atilen.Domain.Referees;
@@ -102,6 +103,30 @@ public sealed record ListRefereeCommentsQuery(CommentFilter? Filter = null, stri
 
 public sealed record SetRefereeCommentHiddenCommand(Guid RatingId, bool Hidden) : ICommand<RefereeCommentAdminDto>;
 
+// Lo que la moderación enseña de cada nota: el árbitro, el partido y los equipos, pedidos juntos para todas.
+internal sealed record RatingRowContext(
+    IReadOnlyDictionary<Guid, Referee> People, IReadOnlyDictionary<Guid, Match> Matches, IReadOnlyDictionary<Guid, Team> Teams)
+{
+    public static async Task<RatingRowContext> LoadAsync(
+        IReadOnlyList<RefereeRating> ratings, IRefereeStore referees, IMatchStore matches, ITeamStore teams, CancellationToken cancellationToken)
+    {
+        var people = (await referees.GetByIdsAsync(ratings.Select(r => r.RefereeId), cancellationToken)).ToDictionary(r => r.Id);
+        var matchMap = (await matches.GetByIdsAsync(ratings.Select(r => r.MatchId).Distinct(), cancellationToken)).ToDictionary(m => m.Id);
+        var teamIds = matchMap.Values.SelectMany(m => new[] { m.HomeTeamId, m.AwayTeamId }).Concat(ratings.Select(r => r.TeamId)).Distinct();
+        var teamMap = (await teams.GetByIdsAsync(teamIds, cancellationToken)).ToDictionary(t => t.Id);
+        return new RatingRowContext(people, matchMap, teamMap);
+    }
+
+    public string Team(Guid id) => Teams.GetValueOrDefault(id)?.Name ?? "Equipo";
+
+    public string RefereeName(RefereeRating rating) => People.GetValueOrDefault(rating.RefereeId)?.Name ?? "Árbitro";
+
+    public (DateTimeOffset KickoffAt, string Home, string Away) Fixture(RefereeRating rating) =>
+        Matches.GetValueOrDefault(rating.MatchId) is { } match
+            ? (match.KickoffAt, Team(match.HomeTeamId), Team(match.AwayTeamId))
+            : (rating.CreatedAt, "Local", "Visitante");
+}
+
 internal static class RefereeCommentRows
 {
     public const int Max = 500;
@@ -110,19 +135,13 @@ internal static class RefereeCommentRows
         IReadOnlyList<RefereeRating> ratings, IRefereeStore referees, IMatchStore matches, ITeamStore teams, IReadOnlyList<string> terms,
         CancellationToken cancellationToken)
     {
-        var people = (await referees.GetByIdsAsync(ratings.Select(r => r.RefereeId), cancellationToken)).ToDictionary(r => r.Id);
-        var matchMap = (await matches.GetByIdsAsync(ratings.Select(r => r.MatchId).Distinct(), cancellationToken)).ToDictionary(m => m.Id);
-        var teamIds = matchMap.Values.SelectMany(m => new[] { m.HomeTeamId, m.AwayTeamId }).Concat(ratings.Select(r => r.TeamId)).Distinct();
-        var teamMap = (await teams.GetByIdsAsync(teamIds, cancellationToken)).ToDictionary(t => t.Id);
-        string Name(Guid id) => teamMap.GetValueOrDefault(id)?.Name ?? "Equipo";
-
+        var context = await RatingRowContext.LoadAsync(ratings, referees, matches, teams, cancellationToken);
         return ratings
             .Select(r =>
             {
-                var match = matchMap.GetValueOrDefault(r.MatchId);
+                var (kickoffAt, home, away) = context.Fixture(r);
                 return new RefereeCommentAdminDto(
-                    r.Id, r.RefereeId, people.GetValueOrDefault(r.RefereeId)?.Name ?? "Árbitro", r.MatchId, match?.KickoffAt ?? r.CreatedAt,
-                    match is null ? "Local" : Name(match.HomeTeamId), match is null ? "Visitante" : Name(match.AwayTeamId), Name(r.TeamId),
+                    r.Id, r.RefereeId, context.RefereeName(r), r.MatchId, kickoffAt, home, away, context.Team(r.TeamId),
                     RefereeAccess.Rater(r), r.Role, r.Score, r.Comment ?? string.Empty, r.CommentHidden, r.CommentHiddenAt,
                     ProfanityFilter.Find(r.Comment, terms), r.CreatedAt);
             })
@@ -173,6 +192,123 @@ internal sealed class SetRefereeCommentHiddenHandler(
 
         var rows = await RefereeCommentRows.BuildAsync([rating], referees, matches, teams, await words.GetTermsAsync(cancellationToken), cancellationToken);
         return rows[0];
+    }
+}
+
+// --- Administración: jugadas adjuntas a las notas a los árbitros ---
+
+public sealed record RefereeClipAdminDto(
+    [property: Description("Id de la jugada adjunta (el de GET /media/referee-clips/{id}/stream).")]
+    Guid ClipId,
+    Guid RatingId,
+    Guid RefereeId,
+    string RefereeName,
+    Guid MatchId,
+    DateTimeOffset KickoffAt,
+    string HomeTeamName,
+    string AwayTeamName,
+    [property: Description("Equipo que puso la nota y adjuntó la jugada.")]
+    string TeamName,
+    RefereeRaterDto RatedBy,
+    OfficialRole Role,
+    int? Score,
+    RefereeCallVerdict Verdict,
+    RefereeCallKind Call,
+    int? Minute,
+    [property: Description("La explicación completa, también si la jugada está retirada.")]
+    string? Note,
+    decimal DurationSeconds,
+    HighlightClipStatus Status,
+    [property: Description("Retirada por la administración: la nota sigue, la jugada no se enseña (tampoco aquí se puede ver).")]
+    bool Hidden,
+    DateTimeOffset? HiddenAt,
+    [property: Description("Palabras o expresiones de la lista actual que contiene la explicación.")]
+    IReadOnlyList<string> FlaggedTerms,
+    DateTimeOffset RatedAt);
+
+public sealed record RefereeClipsAdminDto(
+    int Total,
+    int Flagged,
+    int Hidden,
+    [property: Description("Las jugadas del filtro, de la nota más reciente a la más antigua.")]
+    IReadOnlyList<RefereeClipAdminDto> Clips);
+
+public sealed record ListRefereeClipsQuery(CommentFilter? Filter = null, string? Search = null) : IQuery<RefereeClipsAdminDto>;
+
+public sealed record SetRefereeClipHiddenCommand(Guid ClipId, bool Hidden) : ICommand<RefereeClipAdminDto>;
+
+internal static class RefereeClipRows
+{
+    public const int MaxRatings = 300;
+
+    public static async Task<IReadOnlyList<RefereeClipAdminDto>> BuildAsync(
+        IReadOnlyList<RefereeRating> ratings, IRefereeStore referees, IMatchStore matches, ITeamStore teams, RefereeClipCards clipCards,
+        IReadOnlyList<string> terms, CancellationToken cancellationToken)
+    {
+        var context = await RatingRowContext.LoadAsync(ratings, referees, matches, teams, cancellationToken);
+        var files = await clipCards.ForAsync(ratings, cancellationToken);
+        return ratings
+            .SelectMany(r => r.Clips.OrderBy(c => c.Position).Select(c => (Rating: r, Clip: c)))
+            .Select(x =>
+            {
+                var (rating, clip) = x;
+                var (kickoffAt, home, away) = context.Fixture(rating);
+                var file = files.ClipOf(clip);
+                return new RefereeClipAdminDto(
+                    clip.Id, rating.Id, rating.RefereeId, context.RefereeName(rating), rating.MatchId, kickoffAt, home, away, context.Team(rating.TeamId),
+                    RefereeAccess.Rater(rating), rating.Role, rating.Score, clip.Verdict, clip.Call, clip.Minute, clip.Note,
+                    file?.DurationSeconds ?? 0, file?.Status ?? HighlightClipStatus.Failed, clip.Hidden, clip.HiddenAt,
+                    ProfanityFilter.Find(clip.Note, terms), rating.CreatedAt);
+            })
+            .ToList();
+    }
+}
+
+internal sealed class ListRefereeClipsHandler(
+    IRefereeStore referees, IMatchStore matches, ITeamStore teams, RefereeClipCards clipCards, IForbiddenWordStore words)
+    : IQueryHandler<ListRefereeClipsQuery, RefereeClipsAdminDto>
+{
+    public async Task<RefereeClipsAdminDto> Handle(ListRefereeClipsQuery query, CancellationToken cancellationToken)
+    {
+        var ratings = await referees.GetRatingsWithClipsAsync(RefereeClipRows.MaxRatings, cancellationToken);
+        var rows = await RefereeClipRows.BuildAsync(ratings, referees, matches, teams, clipCards, await words.GetTermsAsync(cancellationToken), cancellationToken);
+
+        var search = NameNormalizer.Normalize(query.Search);
+        var shown = rows
+            .Where(r => query.Filter switch
+            {
+                CommentFilter.Flagged => r.FlaggedTerms.Count > 0,
+                CommentFilter.Hidden => r.Hidden,
+                CommentFilter.Visible => !r.Hidden,
+                _ => true,
+            })
+            .Where(r => search.Length == 0
+                || new[] { r.Note ?? string.Empty, r.RefereeName, r.TeamName, r.RatedBy.Name }.Any(text => NameNormalizer.Normalize(text).Contains(search, StringComparison.Ordinal)))
+            .ToList();
+        return new RefereeClipsAdminDto(rows.Count, rows.Count(r => r.FlaggedTerms.Count > 0), rows.Count(r => r.Hidden), shown);
+    }
+}
+
+internal sealed class SetRefereeClipHiddenHandler(
+    ICurrentUser currentUser,
+    IRefereeStore referees,
+    IMatchStore matches,
+    ITeamStore teams,
+    RefereeClipCards clipCards,
+    IForbiddenWordStore words,
+    IUnitOfWork unitOfWork,
+    TimeProvider clock) : ICommandHandler<SetRefereeClipHiddenCommand, RefereeClipAdminDto>
+{
+    public async Task<RefereeClipAdminDto> Handle(SetRefereeClipHiddenCommand command, CancellationToken cancellationToken)
+    {
+        var rating = await referees.GetRatingByClipAsync(command.ClipId, cancellationToken)
+            ?? throw new NotFoundException(ErrorCode.RefereeClipNotFound, command.ClipId);
+        if (command.Hidden) rating.HideClip(command.ClipId, currentUser.UserId, clock.GetUtcNow());
+        else rating.ShowClip(command.ClipId);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var rows = await RefereeClipRows.BuildAsync([rating], referees, matches, teams, clipCards, await words.GetTermsAsync(cancellationToken), cancellationToken);
+        return rows.First(r => r.ClipId == command.ClipId);
     }
 }
 

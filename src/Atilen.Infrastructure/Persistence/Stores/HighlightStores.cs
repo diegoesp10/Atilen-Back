@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Atilen.Domain.Highlights;
+using Atilen.Domain.Referees;
 
 namespace Atilen.Infrastructure.Persistence.Stores;
 
@@ -29,15 +30,28 @@ internal sealed class HighlightClipStore(AppDbContext db) : IHighlightClipStore
 
     public async Task<IReadOnlyList<HighlightClip>> GetUnusedAsync(DateTimeOffset olderThan, int take, CancellationToken cancellationToken = default) =>
         await db.HighlightClips
-            .Where(c => c.CreatedAt < olderThan && c.Status != HighlightClipStatus.Rendering && !db.Highlights.Any(h => h.ClipId == c.Id))
+            .Where(c => c.CreatedAt < olderThan && c.Status != HighlightClipStatus.Rendering
+                && !db.Highlights.Any(h => h.ClipId == c.Id) && !RatingClips.Any(r => r.ClipId == c.Id))
             .OrderBy(c => c.CreatedAt)
             .Take(take)
             .ToListAsync(cancellationToken);
 
-    // Solo los que cubre algún club: los tiene alguien de su cuerpo técnico o un jugador dentro de las que le cubre.
+    public async Task<bool> IsInUseAsync(Guid clipId, CancellationToken cancellationToken = default) =>
+        await db.Highlights.AnyAsync(h => h.ClipId == clipId, cancellationToken) || await RatingClips.AnyAsync(r => r.ClipId == clipId, cancellationToken);
+
+    public async Task<bool> CountsForClubAsync(Guid clipId, CancellationToken cancellationToken = default) =>
+        await db.Highlights.AnyAsync(h => h.ClipId == clipId && h.CoveredByClubId != null, cancellationToken)
+        || await RatingClips.AnyAsync(r => r.ClipId == clipId, cancellationToken);
+
+    // Las jugadas adjuntas a las notas a los árbitros (van dentro de cada nota).
+    private IQueryable<RefereeRatingClip> RatingClips => db.Set<RefereeRating>().SelectMany(r => r.Clips);
+
+    // Solo los que cubre algún club: los tiene alguien de su cuerpo técnico o un jugador dentro de las que le cubre, o van
+    // adjuntos a una nota del equipo a un árbitro (la pone el club o su cuerpo técnico, y es pública mientras exista).
     private IQueryable<HighlightClip> Counted() =>
         db.HighlightClips.AsNoTracking()
-            .Where(c => c.Status == HighlightClipStatus.Ready && db.Highlights.Any(h => h.ClipId == c.Id && h.CoveredByClubId != null));
+            .Where(c => c.Status == HighlightClipStatus.Ready
+                && (db.Highlights.Any(h => h.ClipId == c.Id && h.CoveredByClubId != null) || RatingClips.Any(r => r.ClipId == c.Id)));
 
     public async Task<IReadOnlyDictionary<Guid, long>> SizeByTeamAsync(IReadOnlyCollection<Guid>? teamIds, CancellationToken cancellationToken = default)
     {
@@ -112,9 +126,6 @@ internal sealed class HighlightStore(AppDbContext db) : IHighlightStore
             .Where(h => h.OwnerPlayerId != null && db.HighlightClips.Any(c => c.Id == h.ClipId && list.Contains(c.TeamId)))
             .ToListAsync(cancellationToken);
     }
-
-    public Task<bool> AnyForClipAsync(Guid clipId, CancellationToken cancellationToken = default) =>
-        db.Highlights.AnyAsync(h => h.ClipId == clipId, cancellationToken);
 
     public void Add(Highlight highlight) => db.Highlights.Add(highlight);
 

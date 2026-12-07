@@ -114,6 +114,8 @@ public sealed record TeamRatingDto(
     string? Comment,
     [property: Description("Comentario retirado por la administración por no respetar las normas (la nota sigue).")]
     bool CommentHidden,
+    [property: Description("Jugadas del vídeo del partido que el equipo adjuntó para enseñar aciertos o errores: públicas, como la nota.")]
+    IReadOnlyList<RefereeClipDto> Clips,
     RefereeRaterDto RatedBy,
     DateTimeOffset RatedAt);
 
@@ -136,6 +138,8 @@ public sealed record RefereeRatingDto(
     [property: Description("Null si no lo hay o si la administración lo retiró.")]
     string? Comment,
     bool CommentHidden,
+    [property: Description("Jugadas adjuntas a la nota (aciertos o errores, con su recorte del vídeo).")]
+    IReadOnlyList<RefereeClipDto> Clips,
     RefereeRaterDto RatedBy,
     DateTimeOffset RatedAt);
 
@@ -157,7 +161,7 @@ public sealed record RefereeDetailDto(
     RefereeStatsDto Stats,
     [property: Description("Sus cifras en cada categoría como principal y como asistente, de la categoría más alta a la más baja.")]
     IReadOnlyList<RefereeCategoryStatsDto> ByCategory,
-    [property: Description("Las mejores notas con comentario.")]
+    [property: Description("Las mejores notas con comentario o con jugadas adjuntas.")]
     IReadOnlyList<RefereeRatingDto> Best,
     [property: Description("Todas sus notas, de la más reciente a la más antigua.")]
     IReadOnlyList<RefereeRatingDto> Ratings,
@@ -229,7 +233,9 @@ public sealed record RateRefereeCommand(
     [property: Description("Tiene que ser true: la nota es definitiva y se confirma antes de guardarla.")]
     bool Confirmed = false,
     [property: Description("true para no votar a este árbitro («No votado»): sin nota ni comentario, y también definitivo.")]
-    bool NoVote = false) : ICommand<MatchOfficialsDto>;
+    bool NoVote = false,
+    [property: Description("Opcional: hasta 5 jugadas del vídeo del partido de tu equipo que enseñan aciertos o errores; definitivas y públicas como la nota.")]
+    IReadOnlyList<RefereeClipRequest>? Clips = null) : ICommand<MatchOfficialsDto>;
 
 // No votar a nadie del equipo arbitral de un partido: «No votado» para cada uno al que el equipo aún no ha contestado.
 public sealed record NoVoteMatchOfficialsCommand(
@@ -262,6 +268,10 @@ internal sealed class RateRefereeValidator : AbstractValidator<RateRefereeComman
             if (found.Count > 0) context.AddFailure(CommentModeration.Failure(nameof(RateRefereeCommand.Comment), found));
         });
         RuleFor(x => x.Confirmed).Equal(true).WithCatalogMessage(ErrorCode.RefereeRatingNotConfirmed);
+        RuleFor(x => x.Clips).Empty().WithCatalogMessage(ErrorCode.RefereeNoVoteClips).When(x => x.NoVote);
+        RuleFor(x => x.Clips).Must(c => c is null || c.Count <= RefereeRating.MaxClips)
+            .WithCatalogMessage(ErrorCode.RefereeTooManyClips, RefereeRating.MaxClips);
+        RuleForEach(x => x.Clips).SetValidator(new RefereeClipRequestValidator(moderation));
     }
 }
 
@@ -320,16 +330,18 @@ internal static class RefereeAccess
 
     public static RefereeRaterDto Rater(RefereeRating rating) => new(rating.RaterName, rating.RatedByClubId is not null, rating.RaterStaffRole);
 
-    public static TeamRatingDto TeamRating(RefereeRating rating, IReadOnlyDictionary<Guid, Team> teams)
+    public static TeamRatingDto TeamRating(RefereeRating rating, IReadOnlyDictionary<Guid, Team> teams, RefereeClipCatalog clips)
     {
         var team = teams.GetValueOrDefault(rating.TeamId);
         return new TeamRatingDto(
-            rating.TeamId, team?.Name ?? "Equipo", team?.CrestLink(), rating.Score, rating.NoVote, rating.PublicComment, rating.CommentHidden, Rater(rating), rating.CreatedAt);
+            rating.TeamId, team?.Name ?? "Equipo", team?.CrestLink(), rating.Score, rating.NoVote, rating.PublicComment, rating.CommentHidden,
+            clips.Of(rating), Rater(rating), rating.CreatedAt);
     }
 
     // Las notas de un partido, primero la del equipo local.
-    public static IReadOnlyList<TeamRatingDto> TeamRatings(IEnumerable<RefereeRating> ratings, Match match, IReadOnlyDictionary<Guid, Team> teams) =>
-        ratings.OrderBy(r => r.TeamId == match.HomeTeamId ? 0 : 1).Select(r => TeamRating(r, teams)).ToList();
+    public static IReadOnlyList<TeamRatingDto> TeamRatings(
+        IEnumerable<RefereeRating> ratings, Match match, IReadOnlyDictionary<Guid, Team> teams, RefereeClipCatalog clips) =>
+        ratings.OrderBy(r => r.TeamId == match.HomeTeamId ? 0 : 1).Select(r => TeamRating(r, teams, clips)).ToList();
 
     // Las medias y los recuentos de notas solo cuentan las notas: un «No votado» no es un cero.
     public static IEnumerable<RefereeRating> Scored(IEnumerable<RefereeRating> ratings) => ratings.Where(r => r.Score is not null);
@@ -509,30 +521,31 @@ internal sealed class MatchOfficialsWriter(IRefereeStore referees, TimeProvider 
     }
 }
 
-internal sealed class GetMatchOfficialsHandler(
-    ICurrentUser currentUser,
-    ILicenseGate licenses,
-    IMatchStore matches,
-    ITeamStore teams,
-    IClubStore clubs,
-    ISquadStore squads,
-    IRefereeStore referees,
-    ICompetitionStore competitions,
-    TimeProvider clock) : IQueryHandler<GetMatchOfficialsQuery, MatchOfficialsDto>
+internal sealed class GetMatchOfficialsHandler(IMatchStore matches, MatchOfficialsBuilder builder)
+    : IQueryHandler<GetMatchOfficialsQuery, MatchOfficialsDto>
 {
     public async Task<MatchOfficialsDto> Handle(GetMatchOfficialsQuery query, CancellationToken cancellationToken)
     {
         var match = await matches.GetByIdAsync(query.MatchId, cancellationToken)
             ?? throw new NotFoundException(ErrorCode.MatchNotFound, query.MatchId);
-        return await MatchOfficialsBuilder.BuildAsync(match, null, currentUser, licenses, teams, clubs, squads, referees, competitions, clock, cancellationToken);
+        return await builder.BuildAsync(match, null, cancellationToken);
     }
 }
 
-internal static class MatchOfficialsBuilder
+// El equipo arbitral de un partido con sus notas (y sus jugadas), visto por la cuenta que lo pide: si puede puntuar y en
+// nombre de qué equipo. preferredTeam: el equipo en cuyo nombre acaba de puntuar.
+internal sealed class MatchOfficialsBuilder(
+    ICurrentUser user,
+    ILicenseGate licenses,
+    ITeamStore teams,
+    IClubStore clubs,
+    ISquadStore squads,
+    IRefereeStore referees,
+    ICompetitionStore competitions,
+    RefereeClipCards clipCards,
+    TimeProvider clock)
 {
-    public static async Task<MatchOfficialsDto> BuildAsync(
-        Match match, Guid? preferredTeam, ICurrentUser user, ILicenseGate licenses, ITeamStore teams, IClubStore clubs, ISquadStore squads,
-        IRefereeStore referees, ICompetitionStore competitions, TimeProvider clock, CancellationToken cancellationToken)
+    public async Task<MatchOfficialsDto> BuildAsync(Match match, Guid? preferredTeam, CancellationToken cancellationToken)
     {
         var officials = (await referees.GetOfficialsAsync(match.Id, cancellationToken)).OrderBy(o => o.Role).ToList();
         var people = (await referees.GetByIdsAsync(officials.Select(o => o.RefereeId), cancellationToken)).ToDictionary(r => r.Id);
@@ -540,6 +553,7 @@ internal static class MatchOfficialsBuilder
         var raterTeam = await RefereeAccess.RaterTeamAsync(match, user, clubs, squads, clock, preferredTeam, cancellationToken);
         var licensed = raterTeam is not null && await licenses.IsViewerLicensedAsync(user, cancellationToken);
         var here = await referees.GetRatingsByMatchesAsync([match.Id], cancellationToken);
+        var clips = await clipCards.ForAsync(here, cancellationToken);
         var teamMap = (await teams.GetByIdsAsync([match.HomeTeamId, match.AwayTeamId], cancellationToken)).ToDictionary(t => t.Id);
 
         // Media y número de notas de cada árbitro en su función: una consulta agrupada para todo el equipo arbitral.
@@ -554,7 +568,7 @@ internal static class MatchOfficialsBuilder
             var mine = here.Where(r => r.RefereeId == official.RefereeId).ToList();
             result.Add(new MatchOfficialDto(
                 official.RefereeId, people.GetValueOrDefault(official.RefereeId)?.Name ?? "Árbitro", official.Role,
-                count == 0 ? null : Math.Round((double)sum / count, 2), count, RefereeAccess.TeamRatings(mine, match, teamMap),
+                count == 0 ? null : Math.Round((double)sum / count, 2), count, RefereeAccess.TeamRatings(mine, match, teamMap, clips),
                 raterTeam is null ? null : mine.FirstOrDefault(r => r.TeamId == raterTeam)?.Score,
                 raterTeam is not null && mine.Any(r => r.TeamId == raterTeam && r.NoVote)));
         }
@@ -571,12 +585,12 @@ internal sealed class RateRefereeHandler(
     ICurrentUser currentUser,
     ILicenseGate licenses,
     IMatchStore matches,
-    ITeamStore teams,
     IClubStore clubs,
     ISquadStore squads,
     ICoachStore coaches,
     IRefereeStore referees,
-    ICompetitionStore competitions,
+    RefereeClipAttacher clipAttacher,
+    MatchOfficialsBuilder builder,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<RateRefereeCommand, MatchOfficialsDto>
 {
@@ -600,10 +614,13 @@ internal sealed class RateRefereeHandler(
             throw new ConflictException(ErrorCode.RefereeAlreadyRated, (await referees.GetByIdAsync(official.RefereeId, cancellationToken))?.Name ?? "este árbitro");
 
         var rater = await RefereeAccess.RaterAsync(match, teamId, currentUser, clubs, coaches, squads, clock, cancellationToken);
-        referees.AddRating(RefereeRating.Rate(official, teamId, command.NoVote ? null : command.Score, command.NoVote ? null : command.Comment, rater, now));
+        // Los recortes los prepara después el servicio de vídeo (mira la cola cada Highlights:PollSeconds); la nota ya los lleva.
+        var clips = command.NoVote ? [] : await clipAttacher.PrepareAsync(match, teamId, command.Clips ?? [], cancellationToken);
+        referees.AddRating(RefereeRating.Rate(
+            official, teamId, command.NoVote ? null : command.Score, command.NoVote ? null : command.Comment, rater, now, clips));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await MatchOfficialsBuilder.BuildAsync(match, teamId, currentUser, licenses, teams, clubs, squads, referees, competitions, clock, cancellationToken);
+        return await builder.BuildAsync(match, teamId, cancellationToken);
     }
 }
 
@@ -611,12 +628,11 @@ internal sealed class NoVoteMatchOfficialsHandler(
     ICurrentUser currentUser,
     ILicenseGate licenses,
     IMatchStore matches,
-    ITeamStore teams,
     IClubStore clubs,
     ISquadStore squads,
     ICoachStore coaches,
     IRefereeStore referees,
-    ICompetitionStore competitions,
+    MatchOfficialsBuilder builder,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<NoVoteMatchOfficialsCommand, MatchOfficialsDto>
 {
@@ -640,7 +656,7 @@ internal sealed class NoVoteMatchOfficialsHandler(
             referees.AddRating(RefereeRating.Rate(official, teamId, null, null, rater, now));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await MatchOfficialsBuilder.BuildAsync(match, teamId, currentUser, licenses, teams, clubs, squads, referees, competitions, clock, cancellationToken);
+        return await builder.BuildAsync(match, teamId, cancellationToken);
     }
 }
 
@@ -717,7 +733,8 @@ internal sealed class ListRefereeCategoriesHandler(IRefereeStore referees, IComp
     }
 }
 
-internal sealed class GetRefereeHandler(IRefereeStore referees, IMatchStore matches, ITeamStore teams, ICompetitionStore competitions, ITerritoryStore territories)
+internal sealed class GetRefereeHandler(
+    IRefereeStore referees, IMatchStore matches, ITeamStore teams, ICompetitionStore competitions, ITerritoryStore territories, RefereeClipCards clipCards)
     : IQueryHandler<GetRefereeQuery, RefereeDetailDto>
 {
     private const int BestShown = 5;
@@ -729,6 +746,7 @@ internal sealed class GetRefereeHandler(IRefereeStore referees, IMatchStore matc
 
         var officials = await referees.GetOfficialsByRefereeAsync(referee.Id, cancellationToken);
         var ratings = await referees.GetRatingsByRefereeAsync(referee.Id, cancellationToken);
+        var clips = await clipCards.ForAsync(ratings, cancellationToken);
         var matchMap = (await matches.GetByIdsAsync(officials.Select(o => o.MatchId).Concat(ratings.Select(r => r.MatchId)).Distinct(), cancellationToken))
             .ToDictionary(m => m.Id);
         var teamIds = matchMap.Values.SelectMany(m => new[] { m.HomeTeamId, m.AwayTeamId }).Concat(ratings.Select(r => r.TeamId)).Distinct();
@@ -743,12 +761,13 @@ internal sealed class GetRefereeHandler(IRefereeStore referees, IMatchStore matc
             var category = CategoryOf(m.Id);
             return new RefereeRatingDto(
                 m.Id, m.KickoffAt, teamMap.GetValueOrDefault(m.HomeTeamId)?.Name ?? "Local", teamMap.GetValueOrDefault(m.AwayTeamId)?.Name ?? "Visitante",
-                category?.Key, category?.Name, r.TeamId, team?.Name ?? "Equipo", team?.CrestLink(), r.Role, r.Score, r.NoVote, r.PublicComment, r.CommentHidden, RefereeAccess.Rater(r), r.CreatedAt);
+                category?.Key, category?.Name, r.TeamId, team?.Name ?? "Equipo", team?.CrestLink(), r.Role, r.Score, r.NoVote, r.PublicComment, r.CommentHidden,
+                clips.Of(r), RefereeAccess.Rater(r), r.CreatedAt);
         }
 
         var ratingDtos = ratings.OrderByDescending(r => matchMap.GetValueOrDefault(r.MatchId)?.KickoffAt).ThenByDescending(r => r.CreatedAt)
             .Select(ToDto).OfType<RefereeRatingDto>().ToList();
-        var best = ratingDtos.Where(r => r.Comment is not null).OrderByDescending(r => r.Score).ThenByDescending(r => r.KickoffAt).Take(BestShown).ToList();
+        var best = ratingDtos.Where(r => r.Comment is not null || r.Clips.Any(c => !c.Hidden)).OrderByDescending(r => r.Score).ThenByDescending(r => r.KickoffAt).Take(BestShown).ToList();
 
         var distribution = Enumerable.Range(0, RefereeRating.MaxScore + 1).Select(score => ratings.Count(r => r.Score == score)).ToList();
         var stats = new RefereeStatsDto(
@@ -776,7 +795,7 @@ internal sealed class GetRefereeHandler(IRefereeStore referees, IMatchStore matc
                 var category = CategoryOf(o.MatchId);
                 return new RefereeMatchDto(
                     MatchMapper.ToDto(matchMap[o.MatchId], teamMap), category?.Key, category?.Name, o.Role, RefereeAccess.Scored(notes).Count(), RefereeAccess.Average(notes),
-                    RefereeAccess.TeamRatings(notes, matchMap[o.MatchId], teamMap));
+                    RefereeAccess.TeamRatings(notes, matchMap[o.MatchId], teamMap, clips));
             })
             .ToList();
 

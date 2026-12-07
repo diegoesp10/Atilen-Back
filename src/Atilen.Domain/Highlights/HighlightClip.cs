@@ -16,12 +16,16 @@ public enum HighlightClipStatus
 // El archivo de una jugada: un tramo del vídeo de un partido recortado en su propio MP4 corto. Mientras se edita, la jugada
 // es solo un tramo del vídeo del partido; al guardarla se recorta aquí, así se ve (y más adelante se comparte) sin abrir el
 // partido entero y sigue estando aunque se borre el vídeo. Un mismo tramo se recorta una vez aunque lo guarden varias
-// cuentas (el entrenador y los jugadores a los que se lo manda): cada una tiene su Highlight apuntando a este.
+// cuentas (el entrenador y los jugadores a los que se lo manda): cada una tiene su Highlight apuntando a este. Las jugadas
+// que un equipo adjunta a su nota a un árbitro (RefereeRatingClip) son también recortes de estos.
 public sealed class HighlightClip : AggregateRoot
 {
     public const decimal MinSeconds = 3m;
     public const decimal MaxSeconds = 60m;
     public const int MaxErrorLength = 1000;
+
+    // Lo que se reserva si no se sabe cuánto ocupa el vídeo por segundo (unos 5 Mbit/s, un 1080p comprimido).
+    private const long FallbackBytesPerSecond = 625_000;
 
     public Guid VideoId { get; private set; }
     public Guid SquadId { get; private set; }
@@ -68,6 +72,13 @@ public sealed class HighlightClip : AggregateRoot
             CreatedAt = now,
         };
     }
+
+    // Lo que ocupará un tramo antes de recortarlo, por lo que ocupa el vídeo por segundo: para saber si cabe en el espacio
+    // del club.
+    public static long EstimateBytes(MatchVideo video, decimal seconds) =>
+        video.DurationSeconds is > 0 and var total
+            ? Math.Max(1, (long)(video.SizeBytes / (decimal)total * seconds))
+            : (long)(FallbackBytesPerSecond * seconds);
 
     // El tramo a la décima, entre MinSeconds y MaxSeconds, dentro del vídeo si se sabe cuánto dura (con un segundo de
     // margen: la duración se guarda en segundos enteros).
@@ -185,12 +196,19 @@ public interface IHighlightClipStore
     Task<HighlightClip?> GetNextPendingAsync(int maxAttempts, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<HighlightClip>> GetRenderingAsync(CancellationToken cancellationToken = default);
 
-    // Recortes que ya no tiene ninguna cuenta (se borraron todas sus jugadas), creados antes de olderThan.
+    // Recortes que ya no usa nadie (se borraron todas sus jugadas y no van en ninguna nota a un árbitro), creados antes de
+    // olderThan.
     Task<IReadOnlyList<HighlightClip>> GetUnusedAsync(DateTimeOffset olderThan, int take, CancellationToken cancellationToken = default);
 
-    // Lo que ocupan los recortes listos de cada equipo (null = de todos) que tiene alguien a quien se los cubre el club, sin
-    // cargarlos: esos cuentan en el espacio del club. Los que solo tienen jugadores con su licencia o que ya dejaron el club,
-    // no.
+    // Si alguna cuenta lo tiene en su biblioteca o va adjunto a una nota a un árbitro: mientras tanto no se borra.
+    Task<bool> IsInUseAsync(Guid clipId, CancellationToken cancellationToken = default);
+
+    // Si ya cuenta en el espacio de algún club (ver SizeByTeamAsync): un recorte que vuelve a guardarse no ocupa dos veces.
+    Task<bool> CountsForClubAsync(Guid clipId, CancellationToken cancellationToken = default);
+
+    // Lo que ocupan los recortes listos de cada equipo (null = de todos) que tiene alguien a quien se los cubre el club o que
+    // van adjuntos a una nota del equipo a un árbitro, sin cargarlos: esos cuentan en el espacio del club. Los que solo
+    // tienen jugadores con su licencia o que ya dejaron el club, no.
     Task<IReadOnlyDictionary<Guid, long>> SizeByTeamAsync(IReadOnlyCollection<Guid>? teamIds, CancellationToken cancellationToken = default);
     Task<int> CountByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default);
 

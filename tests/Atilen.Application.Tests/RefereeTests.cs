@@ -1,18 +1,24 @@
 using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
+using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
 using Atilen.Application.Licensing;
 using Atilen.Application.Moderation;
 using Atilen.Application.Referees;
+using Atilen.Application.Videos;
+using Atilen.Domain.Alerts;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
+using Atilen.Domain.Highlights;
+using Atilen.Domain.Licensing;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Referees;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
+using Atilen.Domain.Videos;
 using Atilen.Infrastructure.FootballData.FutbolAsturiano;
 using Atilen.Infrastructure.OfficialSheets.Asturfutbol;
 
@@ -322,6 +328,69 @@ public class RefereeTests
         return reader.ReadToEnd();
     }
 
+    [Fact]
+    public void Clips_go_with_a_score_five_at_most_and_never_twice()
+    {
+        var official = MatchOfficial.Assign(Guid.NewGuid(), Guid.NewGuid(), OfficialRole.Referee, "asturfutbol", Now);
+        var rater = new RefereeRater(Guid.NewGuid(), null, Guid.NewGuid(), "CD Vallobín");
+        static RefereeClipData Clip(Guid? clipId = null, int? minute = 34) =>
+            new(clipId ?? Guid.NewGuid(), RefereeCallVerdict.Wrong, RefereeCallKind.Penalty, minute, "  Agarrón dentro del área  ");
+        RefereeRating Rate(int? score, params RefereeClipData[] clips) => RefereeRating.Rate(official, Guid.NewGuid(), score, null, rater, Now, clips);
+
+        var rating = Rate(4, Clip(), Clip(minute: null));
+        Assert.Equal([(0, "Agarrón dentro del área", (int?)34), (1, "Agarrón dentro del área", null)], rating.Clips.Select(c => (c.Position, c.Note, c.Minute)));
+
+        Assert.Equal(ErrorCode.RefereeNoVoteClips, Assert.Throws<DomainException>(() => Rate(null, Clip())).Code);
+        Assert.Equal(ErrorCode.RefereeTooManyClips, Assert.Throws<DomainException>(() => Rate(4, [.. Enumerable.Range(0, 6).Select(_ => Clip())])).Code);
+        var same = Guid.NewGuid();
+        Assert.Equal(ErrorCode.RefereeClipRepeated, Assert.Throws<DomainException>(() => Rate(4, Clip(same), Clip(same))).Code);
+        Assert.Equal(ErrorCode.RefereeClipMinuteRange, Assert.Throws<DomainException>(() => Rate(4, Clip(minute: 151))).Code);
+    }
+
+    [Fact]
+    public async Task Clip_notes_follow_the_comment_rules_and_a_no_vote_goes_without_clips()
+    {
+        var validator = new RateRefereeValidator(new CommentModeration(new InMemoryForbiddenWordStore()));
+        var clip = new RefereeClipRequest(Guid.NewGuid(), 100, 112, RefereeCallVerdict.Wrong, RefereeCallKind.Offside, 12, "Fuera de juego de un metro");
+        RateRefereeCommand Rating(params RefereeClipRequest[] clips) => new(Guid.NewGuid(), Guid.NewGuid(), 5, null, Confirmed: true, Clips: clips);
+
+        Assert.True((await validator.ValidateAsync(Rating(clip))).IsValid);
+
+        var insult = Assert.Single((await validator.ValidateAsync(Rating(clip, clip with { Note = "Un payaso con silbato" }))).Errors);
+        Assert.Equal((ErrorCode.RefereeCommentNotAllowed, "Clips[1].Note"), (insult.ErrorCode, insult.PropertyName));
+        Assert.Contains((await validator.ValidateAsync(Rating(clip with { Minute = 200 }))).Errors, e => e.ErrorCode == ErrorCode.RefereeClipMinuteRange);
+        Assert.Contains((await validator.ValidateAsync(Rating([.. Enumerable.Repeat(clip, 6)]))).Errors, e => e.ErrorCode == ErrorCode.RefereeTooManyClips);
+
+        var noVote = await validator.ValidateAsync(new RateRefereeCommand(Guid.NewGuid(), Guid.NewGuid(), null, null, Confirmed: true, NoVote: true, Clips: [clip]));
+        Assert.Contains(noVote.Errors, e => e.ErrorCode == ErrorCode.RefereeNoVoteClips);
+    }
+
+    [Fact]
+    public async Task Clips_are_public_with_the_rating_until_the_administration_withdraws_one()
+    {
+        var f = new Fixture();
+        var file = f.ReadyClip(100, 112);
+        var official = f.Store.Officials[0];
+        var rating = RefereeRating.Rate(official, f.Home.Id, 3, "Se comió un penalti", new RefereeRater(f.Club.Id, null, Guid.NewGuid(), "CD Vallobín"), Now,
+            [new(file.Id, RefereeCallVerdict.Wrong, RefereeCallKind.Penalty, 67, "Agarrón dentro del área"),
+             // Un recorte que ya no está (no debería pasar: la base no lo deja borrar): se enseña como no preparado.
+             new(Guid.NewGuid(), RefereeCallVerdict.Right, RefereeCallKind.Offside, 80, null)]);
+        f.Store.Ratings.Add(rating);
+
+        var clips = Assert.Single(Assert.Single((await f.View(new Anonymous())).Officials).TeamRatings).Clips;
+        Assert.Equal(
+            [(RefereeCallVerdict.Wrong, RefereeCallKind.Penalty, (int?)67, "Agarrón dentro del área", HighlightClipStatus.Ready, true, false),
+             (RefereeCallVerdict.Right, RefereeCallKind.Offside, 80, null, HighlightClipStatus.Failed, false, false)],
+            clips.Select(c => (c.Verdict, c.Call, c.Minute, c.Note, c.Status, c.HasPoster, c.Hidden)));
+
+        rating.HideClip(clips[0].Id, Guid.NewGuid(), Now);
+        var hidden = Assert.Single(Assert.Single((await f.View(new Anonymous())).Officials).TeamRatings).Clips[0];
+        Assert.Equal(((string?)null, false, true), (hidden.Note, hidden.HasPoster, hidden.Hidden));
+        rating.ShowClip(clips[0].Id);
+        Assert.False(rating.Clips.First().Hidden);
+        Assert.Equal(ErrorCode.RefereeClipNotFound, Assert.Throws<DomainException>(() => rating.HideClip(Guid.NewGuid(), null, Now)).Code);
+    }
+
     private sealed record User(Guid? PlayerId = null, Guid? CoachId = null, Guid? ClubId = null) : ICurrentUser
     {
         public bool IsAuthenticated => true;
@@ -373,22 +442,53 @@ public class RefereeTests
             Task.FromResult(Squads.FirstOrDefault(s => s.TeamId == (Guid)args![0]! && s.SeasonId == (Guid)args[1]!)));
         private ICoachStore CoachStore => Stub<ICoachStore>((_, args) => Task.FromResult(Coaches.FirstOrDefault(c => c.Id == (Guid)args![0]!)));
         private ICompetitionStore Competitions => Stub<ICompetitionStore>((_, _) => Task.FromResult<Competition?>(null));
+        private IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
+        private static FixedClock Clock => new(Now);
+
+        // Los recortes de las jugadas adjuntas; el resto de lo suyo (el vídeo, el espacio del club) lo prueban las pruebas de
+        // jugadas destacadas: sin jugadas no se toca.
+        public List<HighlightClip> ClipFiles { get; } = [];
+        private IHighlightClipStore ClipStore => Stub<IHighlightClipStore>((method, args) => method == nameof(IHighlightClipStore.GetByIdsAsync)
+            ? Task.FromResult<IReadOnlyList<HighlightClip>>(ClipFiles.Where(c => ((IEnumerable<Guid>)args![0]!).Contains(c.Id)).ToList())
+            : throw new NotSupportedException(method));
+
+        private RefereeClipAttacher Attacher
+        {
+            get
+            {
+                var space = new ClubVideoSpace(Unused<IMatchVideoStore>(), Unused<IVideoUploadStore>(), ClipStore, Unused<ILicensingCatalog>(), Clock);
+                var alerts = new VideoStorageAlerts(Unused<IAlertStore>(), space, ClubStore, Unused<ILicenseStore>(), Clock);
+                return new RefereeClipAttacher(Unused<IMatchVideoStore>(), ClipStore, ClubStore, Licenses, space, alerts, Unit, Clock);
+            }
+        }
+
+        private MatchOfficialsBuilder Builder(ICurrentUser user) =>
+            new(user, Licenses, Teams, ClubStore, SquadStore, Store, Competitions, new RefereeClipCards(ClipStore), Clock);
 
         public Task<MatchOfficialsDto> Rate(ICurrentUser user, int score, string? comment, Guid? refereeId = null) =>
-            new RateRefereeHandler(
-                user, Licenses, Matches, Teams, ClubStore, SquadStore, CoachStore, Store, Competitions,
-                Stub<IUnitOfWork>((_, _) => Task.FromResult(1)),
-                new FixedClock(Now)).Handle(new RateRefereeCommand(Match.Id, refereeId ?? Store.Referees[0].Id, score, comment, Confirmed: true), default);
+            new RateRefereeHandler(user, Licenses, Matches, ClubStore, SquadStore, CoachStore, Store, Attacher, Builder(user), Unit, Clock)
+                .Handle(new RateRefereeCommand(Match.Id, refereeId ?? Store.Referees[0].Id, score, comment, Confirmed: true), default);
 
         public Task<MatchOfficialsDto> NoVote(ICurrentUser user) =>
-            new NoVoteMatchOfficialsHandler(
-                user, Licenses, Matches, Teams, ClubStore, SquadStore, CoachStore, Store, Competitions,
-                Stub<IUnitOfWork>((_, _) => Task.FromResult(1)),
-                new FixedClock(Now)).Handle(new NoVoteMatchOfficialsCommand(Match.Id, Confirmed: true), default);
+            new NoVoteMatchOfficialsHandler(user, Licenses, Matches, ClubStore, SquadStore, CoachStore, Store, Builder(user), Unit, Clock)
+                .Handle(new NoVoteMatchOfficialsCommand(Match.Id, Confirmed: true), default);
 
         public Task<MatchOfficialsDto> View(ICurrentUser user) =>
-            new GetMatchOfficialsHandler(user, Licenses, Matches, Teams, ClubStore, SquadStore, Store, Competitions, new FixedClock(Now))
-                .Handle(new GetMatchOfficialsQuery(Match.Id), default);
+            new GetMatchOfficialsHandler(Matches, Builder(user)).Handle(new GetMatchOfficialsQuery(Match.Id), default);
+
+        // Un recorte listo del vídeo del partido, como lo deja el servicio de vídeo.
+        public HighlightClip ReadyClip(decimal start, decimal end)
+        {
+            var video = MatchVideo.Upload(Guid.NewGuid(), Home.Id, Match.Id, Match.SeasonId, Guid.NewGuid(), VideoPart.Full, "CD Vallobín vs C. Hispano",
+                "partido.mp4", "video/mp4", 2_700_000_000, "clubs/cd-vallobin/partido.mp4", Now);
+            var clip = HighlightClip.Cut(video, start, end, Now);
+            clip.StartRendering(Now);
+            clip.Rendered($"clubs/cd-vallobin/jugadas/{start}.mp4", 4_000_000, 720, Now);
+            ClipFiles.Add(clip);
+            return clip;
+        }
+
+        private static T Unused<T>() where T : class => Stub<T>((method, _) => throw new NotSupportedException(method));
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
@@ -464,6 +564,10 @@ internal sealed class InMemoryRefereeStore : IRefereeStore
             .ToList());
     public void AddRating(RefereeRating rating) => Ratings.Add(rating);
     public Task<RefereeRating?> GetRatingByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(Ratings.FirstOrDefault(r => r.Id == id));
+    public Task<RefereeRating?> GetRatingByClipAsync(Guid ratingClipId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Ratings.FirstOrDefault(r => r.Clips.Any(c => c.Id == ratingClipId)));
+    public Task<IReadOnlyList<RefereeRating>> GetRatingsWithClipsAsync(int max, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<RefereeRating>>(Ratings.Where(r => r.Clips.Count > 0).OrderByDescending(r => r.CreatedAt).Take(max).ToList());
     public Task<IReadOnlyList<RefereeRating>> GetCommentedRatingsAsync(int max, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<RefereeRating>>(Ratings.Where(r => r.Comment != null).OrderByDescending(r => r.CreatedAt).Take(max).ToList());
 }

@@ -92,7 +92,7 @@ public class ModerationTests
 
         rating.HideComment(admin, Now);
         Assert.Equal((true, (string?)null, "Comentario que se coló", 3, admin), (rating.CommentHidden, rating.PublicComment, rating.Comment, rating.Score, rating.CommentHiddenByUserId));
-        var shown = RefereeAccess.TeamRating(rating, new Dictionary<Guid, Domain.Teams.Team>());
+        var shown = RefereeAccess.TeamRating(rating, new Dictionary<Guid, Domain.Teams.Team>(), RefereeClipCatalog.Empty);
         Assert.Equal((true, (string?)null, 3), (shown.CommentHidden, shown.Comment, shown.Score));
 
         rating.ShowComment();

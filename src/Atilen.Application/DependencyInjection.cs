@@ -54,6 +54,9 @@ public static class DependencyInjection
         services.AddScoped<Licensing.LicenseSubscriptions>();
         services.AddScoped<Alerts.LicenseAlertSync>();
         services.AddScoped<Referees.MatchOfficialsWriter>();
+        services.AddScoped<Referees.MatchOfficialsBuilder>();
+        services.AddScoped<Referees.RefereeClipCards>();
+        services.AddScoped<Referees.RefereeClipAttacher>();
         services.AddScoped<Moderation.CommentModeration>();
         services.AddScoped<Stats.Predictions.ForecastSources>();
         services.AddSingleton<Stats.Predictions.LeagueForecastCache>();

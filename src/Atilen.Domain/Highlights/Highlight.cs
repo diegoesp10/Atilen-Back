@@ -166,7 +166,6 @@ public interface IHighlightStore
 
     // Las de jugadores recortadas de vídeos de esos equipos (las que ve el club), sin seguimiento de cambios.
     Task<IReadOnlyList<Highlight>> GetOfPlayersByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default);
-    Task<bool> AnyForClipAsync(Guid clipId, CancellationToken cancellationToken = default);
     void Add(Highlight highlight);
     void Remove(Highlight highlight);
 }

@@ -353,6 +353,14 @@ public static class ErrorCode
     public const string RefereeRatingNotFound = "referee.rating_not_found";
     public const string RefereeRatingNoComment = "referee.rating_no_comment";
     public const string RefereeCommentNotAllowed = "referee.comment_not_allowed";
+    public const string RefereeTooManyClips = "referee.too_many_clips";
+    public const string RefereeNoVoteClips = "referee.no_vote_clips";
+    public const string RefereeClipRepeated = "referee.clip_repeated";
+    public const string RefereeClipVideoInvalid = "referee.clip_video_invalid";
+    public const string RefereeClipCallInvalid = "referee.clip_call_invalid";
+    public const string RefereeClipMinuteRange = "referee.clip_minute_range";
+    public const string RefereeClipNotFound = "referee.clip_not_found";
+    public const string RefereeClipNotReady = "referee.clip_not_ready";
 
     // Moderación
     public const string ForbiddenWordInvalid = "moderation.word_invalid";

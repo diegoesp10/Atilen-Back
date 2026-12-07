@@ -174,11 +174,16 @@ public sealed record RefereeRater(Guid? ClubId, Guid? CoachId, Guid? UserId, str
 // definitiva: no se cambia ni se borra. Es pública, con quién la puso, para que se vea el porqué de cada nota.
 // El equipo también puede no votar: Score queda en null («No votado»), sin comentario, pero con quién lo decidió. Cuenta
 // como contestado (deja de estar pendiente) y no entra en las medias.
+// Con la nota pueden ir jugadas del vídeo del partido que enseñan aciertos o errores (RefereeRatingClip): definitivas y
+// públicas como la nota; el «No votado» va sin ellas.
 public sealed class RefereeRating : AggregateRoot
 {
     public const int MaxScore = 10;
     public const int MaxCommentLength = 1000;
     public const int MaxRaterNameLength = 150;
+    public const int MaxClips = 5;
+
+    private readonly List<RefereeRatingClip> _clips = [];
 
     public Guid MatchId { get; private set; }
     public Guid RefereeId { get; private set; }
@@ -198,19 +203,26 @@ public sealed class RefereeRating : AggregateRoot
     public DateTimeOffset? CommentHiddenAt { get; private set; }
     public Guid? CommentHiddenByUserId { get; private set; }
 
+    public IReadOnlyCollection<RefereeRatingClip> Clips => _clips.AsReadOnly();
+
     public bool NoVote => Score is null;
     public bool CommentHidden => CommentHiddenAt is not null;
     public string? PublicComment => CommentHidden ? null : Comment;
 
     private RefereeRating() { }
 
-    public static RefereeRating Rate(MatchOfficial official, Guid teamId, int? score, string? comment, RefereeRater rater, DateTimeOffset now)
+    public static RefereeRating Rate(
+        MatchOfficial official, Guid teamId, int? score, string? comment, RefereeRater rater, DateTimeOffset now, IReadOnlyList<RefereeClipData>? clips = null)
     {
+        clips ??= [];
         if (score is < 0 or > MaxScore) throw new DomainException(ErrorCode.RefereeScoreRange, MaxScore);
         if (score is null && !string.IsNullOrWhiteSpace(comment)) throw new DomainException(ErrorCode.RefereeNoVoteComment);
+        if (score is null && clips.Count > 0) throw new DomainException(ErrorCode.RefereeNoVoteClips);
+        if (clips.Count > MaxClips) throw new DomainException(ErrorCode.RefereeTooManyClips, MaxClips);
+        if (clips.DistinctBy(c => c.ClipId).Count() != clips.Count) throw new DomainException(ErrorCode.RefereeClipRepeated);
         if (rater.ClubId is null == rater.CoachId is null) throw new DomainException(ErrorCode.RefereeRaterRequired);
 
-        return new RefereeRating
+        var rating = new RefereeRating
         {
             Id = NewId(),
             MatchId = official.MatchId,
@@ -227,7 +239,17 @@ public sealed class RefereeRating : AggregateRoot
             CreatedAt = now,
             UpdatedAt = now,
         };
+        rating._clips.AddRange(clips.Select(RefereeRatingClip.From));
+        return rating;
     }
+
+    // La administración retira una jugada fuera de lugar (o la vuelve a publicar): la nota y las demás jugadas siguen.
+    public void HideClip(Guid ratingClipId, Guid? adminUserId, DateTimeOffset now) => ClipOf(ratingClipId).Hide(adminUserId, now);
+
+    public void ShowClip(Guid ratingClipId) => ClipOf(ratingClipId).Show();
+
+    private RefereeRatingClip ClipOf(Guid ratingClipId) =>
+        _clips.FirstOrDefault(c => c.Id == ratingClipId) ?? throw new DomainException(ErrorCode.RefereeClipNotFound, ratingClipId);
 
     public void HideComment(Guid? adminUserId, DateTimeOffset now)
     {
@@ -292,7 +314,11 @@ public interface IRefereeStore
     Task<IReadOnlyList<RoleScoreTotal>> GetScoreTotalsAsync(IEnumerable<Guid> refereeIds, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<RefereeRating>> GetAllRatingsAsync(CancellationToken cancellationToken = default);
     Task<RefereeRating?> GetRatingByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    // La nota a la que va adjunta una jugada (por el Id de la jugada adjunta, no el de su recorte).
+    Task<RefereeRating?> GetRatingByClipAsync(Guid ratingClipId, CancellationToken cancellationToken = default);
     // Las notas con comentario, de la más reciente a la más antigua (para la moderación).
     Task<IReadOnlyList<RefereeRating>> GetCommentedRatingsAsync(int max, CancellationToken cancellationToken = default);
+    // Las notas con jugadas adjuntas, de la más reciente a la más antigua (para la moderación).
+    Task<IReadOnlyList<RefereeRating>> GetRatingsWithClipsAsync(int max, CancellationToken cancellationToken = default);
     void AddRating(RefereeRating rating);
 }

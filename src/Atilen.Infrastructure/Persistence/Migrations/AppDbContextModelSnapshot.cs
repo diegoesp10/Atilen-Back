@@ -2483,6 +2483,54 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Code = "referee.too_many_clips",
+                            Language = "es",
+                            Message = "Una nota lleva como mucho {0} jugadas."
+                        },
+                        new
+                        {
+                            Code = "referee.no_vote_clips",
+                            Language = "es",
+                            Message = "«No votado» va sin jugadas: si quieres enseñar algo, pon una nota."
+                        },
+                        new
+                        {
+                            Code = "referee.clip_repeated",
+                            Language = "es",
+                            Message = "Has adjuntado dos veces la misma jugada."
+                        },
+                        new
+                        {
+                            Code = "referee.clip_video_invalid",
+                            Language = "es",
+                            Message = "Las jugadas se recortan del vídeo de este partido que subió tu equipo."
+                        },
+                        new
+                        {
+                            Code = "referee.clip_call_invalid",
+                            Language = "es",
+                            Message = "Elige si la jugada es un acierto o un error y de qué decisión."
+                        },
+                        new
+                        {
+                            Code = "referee.clip_minute_range",
+                            Language = "es",
+                            Message = "El minuto del partido va de 0 a {0}."
+                        },
+                        new
+                        {
+                            Code = "referee.clip_not_found",
+                            Language = "es",
+                            Message = "La jugada '{0}' no existe."
+                        },
+                        new
+                        {
+                            Code = "referee.clip_not_ready",
+                            Language = "es",
+                            Message = "La jugada aún se está preparando: vuelve a intentarlo en unos segundos."
+                        },
+                        new
+                        {
                             Code = "moderation.word_invalid",
                             Language = "es",
                             Message = "La palabra o expresión prohibida tiene que tener entre {0} y {1} caracteres, con alguna letra y sin asteriscos."
@@ -11661,6 +11709,63 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TeamId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.OwnsMany("Atilen.Domain.Referees.RefereeRatingClip", "Clips", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("Call")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("nvarchar(20)");
+
+                            b1.Property<Guid>("ClipId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<DateTimeOffset?>("HiddenAt")
+                                .HasColumnType("datetimeoffset");
+
+                            b1.Property<Guid?>("HiddenByUserId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<int?>("Minute")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("Note")
+                                .HasMaxLength(280)
+                                .HasColumnType("nvarchar(280)");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("int");
+
+                            b1.Property<Guid>("RatingId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("Verdict")
+                                .IsRequired()
+                                .HasMaxLength(10)
+                                .HasColumnType("nvarchar(10)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("ClipId");
+
+                            b1.HasIndex("RatingId");
+
+                            b1.ToTable("RefereeRatingClips", (string)null);
+
+                            b1.HasOne("Atilen.Domain.Highlights.HighlightClip", null)
+                                .WithMany()
+                                .HasForeignKey("ClipId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+
+                            b1.WithOwner()
+                                .HasForeignKey("RatingId");
+                        });
+
+                    b.Navigation("Clips");
                 });
 
             modelBuilder.Entity("Atilen.Domain.Reschedules.MatchReschedule", b =>

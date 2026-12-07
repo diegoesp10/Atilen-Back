@@ -17,6 +17,8 @@
     <ProjectReference Include="..\..\src\Atilen.Application\Atilen.Application.csproj" />
     <ProjectReference Include="..\..\src\Atilen.Infrastructure\Atilen.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Atilen.Hosting\Atilen.Hosting.csproj" />
+    <!-- Para comprobar qué repositorios necesitan el almacén de vídeo (VideoStorageBoundaryTests). -->
+    <ProjectReference Include="..\..\src\Atilen.Repository\Atilen.Repository.csproj" />
   </ItemGroup>
 
   <ItemGroup>

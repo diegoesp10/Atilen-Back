@@ -9,6 +9,8 @@ public interface IModerationRepository
     Task<CommentCheckDto> CheckAsync(string? text, CancellationToken cancellationToken = default);
     Task<RefereeCommentsDto> ListCommentsAsync(CommentFilter? filter, string? search, CancellationToken cancellationToken = default);
     Task<RefereeCommentAdminDto> SetCommentHiddenAsync(Guid ratingId, bool hidden, CancellationToken cancellationToken = default);
+    Task<RefereeClipsAdminDto> ListClipsAsync(CommentFilter? filter, string? search, CancellationToken cancellationToken = default);
+    Task<RefereeClipAdminDto> SetClipHiddenAsync(Guid clipId, bool hidden, CancellationToken cancellationToken = default);
     Task<ForbiddenWordsDto> ListWordsAsync(CancellationToken cancellationToken = default);
     Task<ForbiddenWordsDto> AddWordAsync(AddForbiddenWordCommand command, CancellationToken cancellationToken = default);
     Task<ForbiddenWordsDto> RemoveWordAsync(string term, CancellationToken cancellationToken = default);
@@ -26,6 +28,8 @@ internal sealed class ModerationRepository(
     IQueryHandler<CheckCommentQuery, CommentCheckDto> check,
     IQueryHandler<ListRefereeCommentsQuery, RefereeCommentsDto> comments,
     ICommandHandler<SetRefereeCommentHiddenCommand, RefereeCommentAdminDto> hide,
+    IQueryHandler<ListRefereeClipsQuery, RefereeClipsAdminDto> clips,
+    ICommandHandler<SetRefereeClipHiddenCommand, RefereeClipAdminDto> hideClip,
     IQueryHandler<ListForbiddenWordsQuery, ForbiddenWordsDto> words,
     ICommandHandler<AddForbiddenWordCommand, ForbiddenWordsDto> add,
     ICommandHandler<RemoveForbiddenWordCommand, ForbiddenWordsDto> remove) : IModerationRepository
@@ -38,6 +42,12 @@ internal sealed class ModerationRepository(
 
     public Task<RefereeCommentAdminDto> SetCommentHiddenAsync(Guid ratingId, bool hidden, CancellationToken cancellationToken = default) =>
         hide.Handle(new SetRefereeCommentHiddenCommand(ratingId, hidden), cancellationToken);
+
+    public Task<RefereeClipsAdminDto> ListClipsAsync(CommentFilter? filter, string? search, CancellationToken cancellationToken = default) =>
+        clips.Handle(new ListRefereeClipsQuery(filter, search), cancellationToken);
+
+    public Task<RefereeClipAdminDto> SetClipHiddenAsync(Guid clipId, bool hidden, CancellationToken cancellationToken = default) =>
+        hideClip.Handle(new SetRefereeClipHiddenCommand(clipId, hidden), cancellationToken);
 
     public Task<ForbiddenWordsDto> ListWordsAsync(CancellationToken cancellationToken = default) =>
         words.Handle(new ListForbiddenWordsQuery(), cancellationToken);
