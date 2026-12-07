@@ -74,6 +74,15 @@ public sealed record PreviewCompetitionAccuracyDto(
     [property: Description("Los partidos jugados de esa jornada con lo que daba la previa, por fecha.")]
     IReadOnlyList<PreviewCheckDto> Matches);
 
+public sealed record PreviewTeamAccuracyDto(
+    TeamRefDto Team,
+    [property: Description("Liga en la que jugó esos partidos.")]
+    Guid CompetitionId,
+    string CompetitionName,
+    PreviewTallyDto Tally,
+    [property: Description("Sus partidos jugados con lo que daba la previa, jornada a jornada (de la primera a la última).")]
+    IReadOnlyList<PreviewCheckDto> Matches);
+
 public sealed record PreviewAccuracyDto(
     [property: Description("Temporada elegida (X-Season).")]
     string? SeasonLabel,
@@ -86,9 +95,11 @@ public sealed record PreviewAccuracyDto(
     [property: Description("Todas las ligas juntas, según lo clara que veía la previa su resultado.")]
     IReadOnlyList<PreviewConfidenceDto> Confidence,
     [property: Description("La liga pedida (competitionId); null sin ella o si no se jugó en la temporada elegida.")]
-    PreviewCompetitionAccuracyDto? Competition);
+    PreviewCompetitionAccuracyDto? Competition,
+    [property: Description("Los equipos pedidos (teamId) con partidos jugados en la temporada elegida, en el orden pedido: uno por liga en la que jugaron.")]
+    IReadOnlyList<PreviewTeamAccuracyDto> Teams);
 
-public sealed record GetPreviewAccuracyQuery(Guid? CompetitionId, int? Matchday) : IQuery<PreviewAccuracyDto>;
+public sealed record GetPreviewAccuracyQuery(Guid? CompetitionId, int? Matchday, IReadOnlyList<Guid>? TeamIds = null) : IQuery<PreviewAccuracyDto>;
 
 // Se lee de lo que guarda el trabajo «Aciertos de la previa» (RefreshPreviewAccuracyHandler), que lo pone al día en cuanto
 // llegan resultados: aquí solo se cuenta.
@@ -103,6 +114,9 @@ internal sealed class GetPreviewAccuracyHandler(
     // Tramos de la probabilidad que la previa daba a su resultado, en %: cuanto más clara la veía, más debería acertar, y
     // una previa bien medida acierta en cada tramo más o menos lo que decía (del 50 al 60 %, la mitad y algo más).
     private static readonly int[] ConfidenceSteps = [40, 50, 60, 70];
+
+    // Los equipos de un club caben de sobra; más que esto no es «tus equipos».
+    public const int MaxTeams = 40;
 
     public async Task<PreviewAccuracyDto> Handle(GetPreviewAccuracyQuery query, CancellationToken cancellationToken)
     {
@@ -119,8 +133,30 @@ internal sealed class GetPreviewAccuracyHandler(
             snapshot.Leagues.Select(l => new PreviewLeagueTallyDto(l.CompetitionId, l.Name, l.Territory, PreviewTallyDto.Of(l.Checks))).ToList(),
             ByMatchday(all),
             Confidence(all),
-            league is null ? null : Detail(league, query.Matchday, snapshot.Teams));
+            league is null ? null : Detail(league, query.Matchday, snapshot.Teams),
+            Teams(snapshot, query.TeamIds));
     }
+
+    // Lo de cada equipo pedido (los tuyos: «Tu club» y «Tu equipo»), una entrada por liga en la que jugó, en el orden pedido.
+    private static IReadOnlyList<PreviewTeamAccuracyDto> Teams(Snapshot snapshot, IReadOnlyList<Guid>? wanted)
+    {
+        if (wanted is not { Count: > 0 }) return [];
+        return wanted.Distinct().Take(MaxTeams)
+            .SelectMany(teamId => snapshot.ByTeam[teamId]
+                .GroupBy(x => x.League)
+                .Select(g =>
+                {
+                    var played = g.Select(x => x.Check).OrderBy(c => c.KickoffAt).ToList();
+                    return new PreviewTeamAccuracyDto(
+                        snapshot.Teams[teamId], g.Key.CompetitionId, g.Key.Name, PreviewTallyDto.Of(played),
+                        played.Select(c => Row(c, snapshot.Teams)).ToList());
+                }))
+            .ToList();
+    }
+
+    private static PreviewCheckDto Row(MatchPreviewCheck c, IReadOnlyDictionary<Guid, TeamRefDto> teamRefs) =>
+        new(c.MatchId, c.Matchday, c.KickoffAt, teamRefs[c.HomeTeamId], teamRefs[c.AwayTeamId],
+            c.HomeGoals, c.AwayGoals, c.Pick, c.PickProbability, c.MostLikelyScore, c.Hit, c.ExactScore);
 
     private static IReadOnlyList<PreviewMatchdayTallyDto> ByMatchday(IEnumerable<MatchPreviewCheck> checks) =>
         checks.GroupBy(c => c.Matchday).OrderBy(g => g.Key).Select(g => new PreviewMatchdayTallyDto(g.Key, PreviewTallyDto.Of(g.ToList()))).ToList();
@@ -148,9 +184,7 @@ internal sealed class GetPreviewAccuracyHandler(
             .Where(c => c.Matchday == matchday)
             .OrderBy(c => c.KickoffAt)
             .ThenBy(c => teamRefs[c.HomeTeamId].Name, StringComparer.CurrentCulture)
-            .Select(c => new PreviewCheckDto(
-                c.MatchId, c.Matchday, c.KickoffAt, teamRefs[c.HomeTeamId], teamRefs[c.AwayTeamId],
-                c.HomeGoals, c.AwayGoals, c.Pick, c.PickProbability, c.MostLikelyScore, c.Hit, c.ExactScore))
+            .Select(c => Row(c, teamRefs))
             .ToList();
         return new PreviewCompetitionAccuracyDto(
             league.CompetitionId, league.Name, PreviewTallyDto.Of(league.Checks), ByMatchday(league.Checks), playedMatchdays, matchday, rows);
@@ -181,10 +215,17 @@ internal sealed class GetPreviewAccuracyHandler(
         var teamIds = leagues.SelectMany(l => l.Checks).SelectMany(c => new[] { c.HomeTeamId, c.AwayTeamId }).Distinct().ToList();
         var teamMap = (await teams.GetByIdsAsync(teamIds, cancellationToken)).ToDictionary(t => t.Id);
         var teamRefs = teamIds.ToDictionary(id => id, id => MatchMapper.Ref(id, teamMap));
-        return new Snapshot(year?.Label ?? (labels.Count == 1 ? labels.First() : null), leagues, teamRefs);
+        var byTeam = leagues
+            .SelectMany(l => l.Checks.SelectMany(c => new[] { (TeamId: c.HomeTeamId, Entry: new TeamCheck(l, c)), (TeamId: c.AwayTeamId, Entry: new TeamCheck(l, c)) }))
+            .ToLookup(x => x.TeamId, x => x.Entry);
+        return new Snapshot(year?.Label ?? (labels.Count == 1 ? labels.First() : null), leagues, teamRefs, byTeam);
     }
 
-    private sealed record Snapshot(string? SeasonLabel, IReadOnlyList<LeagueChecks> Leagues, IReadOnlyDictionary<Guid, TeamRefDto> Teams);
+    // Cacheada por temporada: lo de un equipo sale del índice sin recorrer todas las ligas en cada petición.
+    private sealed record Snapshot(
+        string? SeasonLabel, IReadOnlyList<LeagueChecks> Leagues, IReadOnlyDictionary<Guid, TeamRefDto> Teams, ILookup<Guid, TeamCheck> ByTeam);
+
+    private sealed record TeamCheck(LeagueChecks League, MatchPreviewCheck Check);
 
     private sealed record LeagueChecks(Guid CompetitionId, string Name, TerritoryDto Territory, IReadOnlyList<MatchPreviewCheck> Checks);
 }

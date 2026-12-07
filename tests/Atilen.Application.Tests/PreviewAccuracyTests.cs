@@ -161,6 +161,34 @@ public class PreviewAccuracyTests
     }
 
     [Fact]
+    public async Task Each_asked_team_gets_its_own_matches_matchday_by_matchday()
+    {
+        League();
+        Add(_secondSeason, 1, 0, 1, 0, 1, 0);
+        await Refresh();
+        var checks = PreviewChecks.Of(_matches.Where(m => m.SeasonId == _season.Id)).ToList();
+
+        var result = await AccuracyHandler().Handle(new GetPreviewAccuracyQuery(null, null, [_teams[3].Id, _teams[0].Id, _teams[3].Id, Guid.NewGuid()]), default);
+
+        // En el orden pedido, sin repetir, sin el equipo que no ha jugado y una entrada por liga: el 0 jugó en las dos.
+        Assert.Equal(
+            [("Equipo 3", "1ª AsturFútbol"), ("Equipo 0", "1ª AsturFútbol"), ("Equipo 0", "2ª AsturFútbol")],
+            result.Teams.Select(t => (t.Team.Name, t.CompetitionName)));
+        var three = result.Teams[0];
+        Assert.Equal([1, 2, 3, 4, 5], three.Matches.Select(m => m.Matchday));
+        Assert.All(three.Matches, m => Assert.True(m.HomeTeam.Id == _teams[3].Id || m.AwayTeam.Id == _teams[3].Id));
+        var own = checks.Where(c => three.Matches.Any(m => m.MatchId == c.MatchId)).ToList();
+        Assert.Equal((5, own.Count(c => c.Hit)), (three.Tally.Matches, three.Tally.Hits));
+        Assert.Equal(own.Select(c => (c.MatchId, c.Hit)).Order(), three.Matches.Select(m => (m.MatchId, m.Hit)).Order());
+        Assert.Single(result.Teams[2].Matches);
+
+        // Sin equipos pedidos, nada; y lo general no cambia por pedirlos.
+        var plain = await AccuracyHandler().Handle(new GetPreviewAccuracyQuery(null, null), default);
+        Assert.Empty(plain.Teams);
+        Assert.Equal(plain.Total, result.Total);
+    }
+
+    [Fact]
     public async Task Refreshing_saves_each_played_match_once_and_then_only_the_new_matchday()
     {
         League();

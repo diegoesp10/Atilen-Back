@@ -887,6 +887,9 @@ GET {{baseUrl}}/api/league/table?competitionId={{competitionId}}
 ### Aciertos de la previa (público): todas las ligas de la temporada y, con competitionId, esa liga y una jornada
 GET {{baseUrl}}/api/league/preview-accuracy?competitionId={{competitionId}}&matchday=3
 
+### Aciertos de la previa de unos equipos (los tuyos), jornada a jornada: teamId se repite, hasta 40
+GET {{baseUrl}}/api/league/preview-accuracy?teamId={{teamId}}
+
 ### Administrador: iniciar sesión (Admin:UserName / Admin:Password de user-secrets). Con Admin:RequireMfa (publicación)
 ### no da el token sino el reto: POST /api/admin/login/mfa con el ticket y el código de la app de autenticación
 POST {{baseUrl}}/api/admin/login

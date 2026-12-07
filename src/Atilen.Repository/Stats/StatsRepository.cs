@@ -21,6 +21,6 @@ internal sealed class StatsRepository(
     public Task<LeaguePredictionEvolutionDto> GetPredictionEvolutionAsync(Guid competitionId, CancellationToken cancellationToken = default) =>
         getEvolution.Handle(new GetLeaguePredictionEvolutionQuery(competitionId), cancellationToken);
 
-    public Task<PreviewAccuracyDto> GetPreviewAccuracyAsync(Guid? competitionId, int? matchday, CancellationToken cancellationToken = default) =>
-        getPreviewAccuracy.Handle(new GetPreviewAccuracyQuery(competitionId, matchday), cancellationToken);
+    public Task<PreviewAccuracyDto> GetPreviewAccuracyAsync(Guid? competitionId, int? matchday, IReadOnlyList<Guid>? teamIds, CancellationToken cancellationToken = default) =>
+        getPreviewAccuracy.Handle(new GetPreviewAccuracyQuery(competitionId, matchday, teamIds), cancellationToken);
 }
