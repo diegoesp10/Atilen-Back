@@ -15,6 +15,8 @@
 *.md
 *.ps1
 compose*.yaml
+# Las reglas de los buckets de R2 se aplican desde fuera (infra/r2/Set-R2Lifecycle.ps1), no van en las imágenes.
+infra
 # El analizador de vídeo (Python + GPU) no va en estas imágenes: su entorno, sus modelos y sus salidas pesan varios GB
 # y, si entran en el contexto, la construcción se queda minutos enviándolos.
 src/Atilen.Analisis

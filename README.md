@@ -1142,8 +1142,28 @@ evita choques y que se adivine el nombre.
   (`R2:PublishPartSizeMb`). Ningún error que se guarda o se registra lleva el enlace (`FfmpegTranscoder.Trim`). El
   navegador ve y descarga el vídeo con un 302 a un enlace firmado del bucket (`R2:LinkMinutes`), y el trabajador de
   análisis lo baja igual (con rangos para reanudar).
-- En el bucket conviene una regla de ciclo de vida que aborte las subidas por partes sin terminar a 1 día; no hace
-  falta ninguna regla CORS (el reproductor no pide el vídeo con `crossorigin`).
+- **Reglas de ciclo de vida de cada bucket, en el repositorio**: `infra/r2/<bucket>.lifecycle.json`, el cuerpo tal cual
+  de la API de Cloudflare (plazos en segundos: 2 592 000 = 30 días, 604 800 = 7 días). Son toda la configuración de
+  ciclo de vida del bucket, porque la API las sustituye enteras. Las aplica
+  `.\infra\r2\Set-R2Lifecycle.ps1 -Bucket <bucket>`: enseña las reglas del bucket y las del fichero, pide confirmación,
+  las aplica y comprueba que el bucket ha quedado igual (con `-WhatIf` solo las enseña). Necesita un token de la API de
+  Cloudflare con «Workers R2 Storage Write» (para `-WhatIf` basta «Read») en `CLOUDFLARE_API_TOKEN`, o lo pide sin
+  enseñarlo y no lo guarda. No vale la clave S3 del servicio de vídeo, que sigue pudiendo solo leer y escribir archivos.
+  - Cada carpeta de entorno (en publicación, el bucket entero) pasa sus archivos a **acceso poco frecuente a los 30
+    días**. Cuesta 0,01 $/GB al mes, frente a los 0,0185 $ de Standard desde 2027, a cambio de 0,01 $ por GB leído y de
+    cobrar al menos 30 días aunque se borre antes. Compensa mientras cada vídeo se lea entero menos de unas 0,85 veces al
+    mes, que es lo normal pasado el primer mes. El primer mes, que es cuando se comprime, se analiza y más se ve, sigue en
+    Standard. Leer uno viejo (verlo, recortar una jugada, volver a analizarlo) cuesta céntimos, y para la app no cambia
+    nada: misma clave y mismo enlace firmado. Las jugadas van en las mismas carpetas y pasan igual (R2 solo filtra por
+    prefijo), pero pesan poco. Al comprimir, el vídeo es un archivo nuevo y vuelve a empezar en Standard.
+  - Las subidas por partes sin terminar se abortan a los 7 días (como la regla por defecto de R2). La app ya descarta las
+    caducadas (24 h sin trozos, contadas desde el último), y la regla, que cuenta desde el principio de la subida, solo
+    recoge lo que se le escape: a 1 día cortaría una subida reanudada al día siguiente.
+  - Ninguna regla borra archivos: solo los borra la app. Si no, la base y el espacio de cada club contarían vídeos que ya
+    no están.
+  `R2LifecycleTests` comprueba que cada entorno del servicio de vídeo tiene su regla en el fichero de su bucket, que no
+  sobra la de ningún entorno, que ningún campo está mal escrito (Cloudflare lo ignoraría sin avisar) y lo anterior. No
+  hace falta ninguna regla CORS (el reproductor no pide el vídeo con `crossorigin`).
 
 **Compresión.** Un partido entero grabado con un móvil a 1080p pesa unos 6 GB (8 Mbps). Al publicarse, el vídeo queda
 `Uploaded` (en cola) y el worker del servicio (`VideoProcessingWorker` → `VideoProcessor` → `FfmpegTranscoder`) lo
@@ -1847,8 +1867,9 @@ Es por proceso: con varias instancias haría falta compartir los contadores (Red
   vídeos al analista...).
 - **Pagos y vídeo**: activar Stripe en las licencias (el código está, pero todos los entornos usan la pasarela
   simulada); una pasarela real para el cobro de los pases y los cobros de los clubes, en lugar de `FakePaymentGateway`
-  y `SimulatedPayoutProvider`; el bucket de R2 de publicación (hoy solo el de pruebas, con una carpeta por entorno)
-  y la retransmisión en directo.
+  y `SimulatedPayoutProvider`; el bucket de R2 de publicación (hoy solo el de pruebas, con una carpeta por entorno;
+  al crearlo, aplicarle sus reglas con `.\infra\r2\Set-R2Lifecycle.ps1 -Bucket atilen-videos`) y la retransmisión en
+  directo.
 - **Estadísticas**: importar las estadísticas oficiales por jugador que publica SportsPress en los eventos jugados.
   La comparativa en la liga (`GetLeagueComparisonQuery`) usa las mismas plantillas que las medias del panel del
   jugador: la suya y las abiertas a solicitudes, y de esas solo nombra a quien ha hecho público su perfil. Los pesos de la nota están en `PerformanceRating` y se pueden afinar

@@ -1,0 +1,34 @@
+{
+  "rules": [
+    {
+      "id": "subidas-sin-terminar",
+      "enabled": true,
+      "conditions": { "prefix": "" },
+      "abortMultipartUploadsTransition": { "condition": { "type": "Age", "maxAge": 604800 } }
+    },
+    {
+      "id": "development-acceso-poco-frecuente",
+      "enabled": true,
+      "conditions": { "prefix": "development/" },
+      "storageClassTransitions": [
+        { "condition": { "type": "Age", "maxAge": 2592000 }, "storageClass": "InfrequentAccess" }
+      ]
+    },
+    {
+      "id": "fakedatos-acceso-poco-frecuente",
+      "enabled": true,
+      "conditions": { "prefix": "fakedatos/" },
+      "storageClassTransitions": [
+        { "condition": { "type": "Age", "maxAge": 2592000 }, "storageClass": "InfrequentAccess" }
+      ]
+    },
+    {
+      "id": "pilot-acceso-poco-frecuente",
+      "enabled": true,
+      "conditions": { "prefix": "pilot/" },
+      "storageClassTransitions": [
+        { "condition": { "type": "Age", "maxAge": 2592000 }, "storageClass": "InfrequentAccess" }
+      ]
+    }
+  ]
+}
