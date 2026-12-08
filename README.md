@@ -1148,7 +1148,9 @@ evita choques y que se adivine el nombre.
   `.\infra\r2\Set-R2Lifecycle.ps1 -Bucket <bucket>`: enseña las reglas del bucket y las del fichero, pide confirmación,
   las aplica y comprueba que el bucket ha quedado igual (con `-WhatIf` solo las enseña). Necesita un token de la API de
   Cloudflare con «Workers R2 Storage Write» (para `-WhatIf` basta «Read») en `CLOUDFLARE_API_TOKEN`, o lo pide sin
-  enseñarlo y no lo guarda. No vale la clave S3 del servicio de vídeo, que sigue pudiendo solo leer y escribir archivos.
+  enseñarlo y no lo guarda. No vale la clave S3 del servicio de vídeo, que sigue pudiendo solo leer y escribir archivos
+  (R2 le contesta 403 al pedir las reglas). En `atilen-videos-pruebas` están aplicadas desde el 08-12-2026; antes solo
+  tenía la regla por defecto, que abortaba las subidas sin terminar a 1 día.
   - Cada carpeta de entorno (en publicación, el bucket entero) pasa sus archivos a **acceso poco frecuente a los 30
     días**. Cuesta 0,01 $/GB al mes, frente a los 0,0185 $ de Standard desde 2027, a cambio de 0,01 $ por GB leído y de
     cobrar al menos 30 días aunque se borre antes. Compensa mientras cada vídeo se lea entero menos de unas 0,85 veces al

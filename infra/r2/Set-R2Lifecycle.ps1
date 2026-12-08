@@ -76,7 +76,11 @@ function Invoke-Lifecycle([string]$Method, [string]$Body) {
 }
 
 function Format-Condition($Condition) {
-    if ($Condition.type -eq 'Age') { return "a los $($Condition.maxAge / 86400) días" }
+    if ($Condition.type -eq 'Age') {
+        $days = $Condition.maxAge / 86400
+        if ($days -eq 1) { return 'a 1 día' }
+        return "a los $days días"
+    }
     return "el $($Condition.date)"
 }
 
