@@ -4,7 +4,7 @@
 # Contexto de build: la raíz de este repositorio.
 FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
 WORKDIR /src
-COPY Directory.Build.props ./
+COPY Directory.Build.props Directory.Packages.props ./
 COPY src/Atilen.Videos/Atilen.Videos.csproj src/Atilen.Videos/
 COPY src/Atilen.Hosting/Atilen.Hosting.csproj src/Atilen.Hosting/
 COPY src/Atilen.Application/Atilen.Application.csproj src/Atilen.Application/
