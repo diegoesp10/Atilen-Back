@@ -5,7 +5,7 @@ using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Matches;
 
-namespace Atilen.Application.Tests;
+namespace Atilen.Application.Tests.Attendance;
 
 // La taquilla en directo: el día del partido se abre, en la puerta se toca un botón por cada persona que entra (desde uno o
 // varios móviles, con la cuenta del club o con el enlace de la puerta) y al cerrarla el partido queda apuntado.

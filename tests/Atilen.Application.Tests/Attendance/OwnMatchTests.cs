@@ -8,7 +8,7 @@ using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
 
-namespace Atilen.Application.Tests;
+namespace Atilen.Application.Tests.Attendance;
 
 // Partidos propios del club en la taquilla: los que no trae la liga (amistosos, copa, torneos...). Se crean desde la
 // taquilla y su taquilla funciona como la de cualquier partido en casa.
