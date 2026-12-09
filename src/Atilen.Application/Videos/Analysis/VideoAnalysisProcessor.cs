@@ -8,39 +8,17 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
-using FluentValidation;
-using FluentValidation.Results;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Videos.Analysis;
-
-// Pone en la cola de análisis un vídeo cuyo archivo ya no va a cambiar. Lo llama el compresor al terminar; el trabajador
-// de análisis lo recoge la próxima vez que pida trabajo.
-public sealed class VideoAnalysisQueue(
-    IMatchVideoAnalysisStore analyses,
-    IOptions<VideoAnalysisOptions> options,
-    IUnitOfWork unitOfWork,
-    TimeProvider clock)
-{
-    // true si el vídeo ha entrado en la cola (false si el análisis está desactivado o ya tenía uno).
-    public async Task<bool> EnqueueAsync(MatchVideo video, CancellationToken cancellationToken)
-    {
-        if (!options.Value.Enabled || !MatchVideoAnalysis.CanAnalyze(video)) return false;
-        if (await analyses.GetByVideoAsync(video.Id, cancellationToken) is not null) return false;
-
-        analyses.Add(MatchVideoAnalysis.Queue(video, clock.GetUtcNow()));
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return true;
-    }
-}
 
 // La cola de análisis vista desde el servicio de vídeo, que es quien la guarda: el trabajador de análisis (en el equipo
 // con la GPU, por /media/analyzer) pide el siguiente vídeo, cuenta cómo va y recibe si sigue, se pausa o lo deja, y al
 // final devuelve la propuesta o el fallo. Los vídeos se analizan de uno en uno por trabajador (la GPU es una). Si falla,
 // el vídeo y el acta siguen como estaban: el análisis queda fallido con el motivo y se puede volver a pedir. Lo que un
 // trabajador deja a medias al morir (sin latido durante Analysis:LeaseMinutes) vuelve a la cola.
-public sealed class VideoAnalysisProcessor(
+public sealed partial class VideoAnalysisProcessor(
     IMatchVideoAnalysisStore analyses,
     IMatchVideoStore videos,
     IMatchStore matches,
@@ -167,137 +145,12 @@ public sealed class VideoAnalysisProcessor(
         }
     }
 
-    // El análisis terminado: la propuesta, su calidad, los modelos y los recortes, en una sola transacción. false si ya no
-    // era de quien lo manda (cancelado, vídeo eliminado, retomado por otro): no se guarda nada.
-    public async Task<AnalyzerAck> CompleteAsync(AnalyzerCaller caller, Guid analysisId, AnalyzerResult result, CancellationToken cancellationToken)
-    {
-        var proposalJson = ValidProposal(result.ProposalJson);
-        var models = ValidModels(result.Models);
-        var crops = ValidCrops(result.Crops);
-
-        var analysis = await analyses.GetByIdAsync(analysisId, cancellationToken);
-        var label = await LabelAsync(analysis, cancellationToken);
-        var outcome = new VideoAnalysisOutcome(
-            OutputPath(result.OutputPath, analysis?.VideoId ?? Guid.Empty), result.AnalyzerName, result.AnalyzerVersion, Truncate(VideoAnalysisModel.Describe(models), 500),
-            proposalJson, result.Frames, result.BallFramesPct, result.CalibratedFramesPct, result.AnalyzedSeconds, result.PitchLengthM, result.PitchWidthM, result.ReadFramesPct);
-        var rows = crops.Select(c => new VideoAnalysisCrop(analysisId, c.Tracklet, c.Content)).ToList();
-
-        for (var attempt = 0; ; attempt++)
-        {
-            if (analysis is null || !Ours(analysis, caller))
-            {
-                await StoppedAsync(analysisId, label, result.JobRunId);
-                return new AnalyzerAck(false);
-            }
-
-            try
-            {
-                analysis.Complete(outcome, clock.GetUtcNow());
-                await analyses.SaveResultAsync(analysis.Id, rows, cancellationToken);
-                break;
-            }
-            catch (ConcurrentChangeException) when (attempt < MaxRetries)
-            {
-                if (!await analyses.DiscardChangesAsync(analysis, cancellationToken)) analysis = null;
-            }
-        }
-
-        var minutes = Math.Max(1, (int)Math.Round((clock.GetUtcNow() - (analysis.StartedAt ?? clock.GetUtcNow())).TotalMinutes - analysis.PausedSeconds / 60.0));
-        var read = result.ReadFramesPct is { } pct && pct < MatchVideoAnalysis.LowReadFramesPct
-            ? string.Create(Spanish, $" Solo se pudo leer el {pct:0.#} % de los fotogramas del tramo.")
-            : "";
-        var proposal = VideoProposal.Parse(proposalJson);
-        var players = proposal.Identified
-            ? $"{proposal.Players.Count} jugadores identificados por el dorsal"
-            : $"{crops.Count} jugadores seguidos";
-        var summary = string.Create(Spanish,
-            $"{label}: {players}, balón a la vista en el {result.BallFramesPct:0.#} % de los fotogramas y campo calibrado en el {result.CalibratedFramesPct:0.#} %, en {minutes} min con {analysis.Analyzer}.{read}");
-        logger.LogInformation("Vídeo {Video}: {Summary} ({Worker})", analysis.VideoId, summary, caller.WorkerId);
-        await jobs.FinishedAsync(result.JobRunId, true, summary, null, CancellationToken.None);
-        return new AnalyzerAck(true);
-    }
-
-    // No se pudo analizar. Un fallo del propio análisis (sin GPU, vídeo ilegible, analizador colgado) no se reintenta; uno
-    // pasajero (la red, el disco) vuelve a la cola mientras queden intentos. El motivo queda en una línea (es lo que lee el
-    // cuerpo técnico); la salida de error entera, con su causa, va aparte para el administrador.
-    public async Task<AnalyzerAck> FailAsync(AnalyzerCaller caller, Guid analysisId, AnalyzerFailure failure, CancellationToken cancellationToken)
-    {
-        var message = Truncate(string.Join(' ', (failure.Message ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), AnalyzerProtocol.MaxFailureLength);
-        if (message.Length == 0) message = "El analizador falló sin dar el motivo.";
-        var cause = failure.Cause is { } known && Enum.IsDefined(known) ? known : VideoAnalysisFailureCause.Unknown;
-        var reported = new VideoAnalysisFailure(message, cause, failure.AnalyzerName, failure.AnalyzerVersion);
-        var diagnostics = VideoAnalysisDiagnostics.Clip(failure.Diagnostics);
-
-        var analysis = await analyses.GetByIdAsync(analysisId, cancellationToken);
-        var label = await LabelAsync(analysis, cancellationToken);
-        var retry = false;
-        for (var attempt = 0; ; attempt++)
-        {
-            if (analysis is null || !Ours(analysis, caller))
-            {
-                await StoppedAsync(analysisId, label, failure.JobRunId);
-                return new AnalyzerAck(false);
-            }
-
-            var now = clock.GetUtcNow();
-            retry = !failure.Definitive && analysis.Attempts < MaxAttempts;
-            if (retry) analysis.RetryLater(reported, now);
-            else analysis.Fail(reported, now);
-            if (diagnostics.Length > 0) await analyses.SetDiagnosticsAsync(analysis.Id, analysis.Attempts, diagnostics, now, cancellationToken);
-            try
-            {
-                await unitOfWork.SaveChangesAsync(cancellationToken);
-                break;
-            }
-            catch (ConcurrentChangeException) when (attempt < MaxRetries)
-            {
-                if (!await analyses.DiscardChangesAsync(analysis, cancellationToken)) analysis = null;
-            }
-        }
-
-        logger.LogWarning("Vídeo {Video} ({Label}): {Worker} no pudo analizarlo{Retry} ({Cause}): {Reason}", analysis.VideoId, label, caller.WorkerId,
-            retry ? " (vuelve a la cola)" : "", cause, message);
-        await jobs.FinishedAsync(failure.JobRunId, false, retry ? $"{label}: falló (se vuelve a intentar)." : $"{label}: no se pudo analizar.", message, CancellationToken.None);
-        return new AnalyzerAck(true);
-    }
-
-    // El trabajador se para a medias (apagado, Ctrl+C): vuelve a la cola sin contar el intento; si estaba en pausa, sigue en
-    // pausa para empezar de nuevo cuando se reanude.
-    public async Task<AnalyzerAck> ReleaseAsync(AnalyzerCaller caller, Guid analysisId, AnalyzerRelease release, CancellationToken cancellationToken)
-    {
-        var analysis = await analyses.GetByIdAsync(analysisId, cancellationToken);
-        var label = await LabelAsync(analysis, cancellationToken);
-        for (var attempt = 0; ; attempt++)
-        {
-            if (analysis is null || !Ours(analysis, caller))
-            {
-                await StoppedAsync(analysisId, label, release.JobRunId);
-                return new AnalyzerAck(false);
-            }
-
-            analysis.Requeue();
-            try
-            {
-                await unitOfWork.SaveChangesAsync(cancellationToken);
-                break;
-            }
-            catch (ConcurrentChangeException) when (attempt < MaxRetries)
-            {
-                if (!await analyses.DiscardChangesAsync(analysis, cancellationToken)) analysis = null;
-            }
-        }
-
-        logger.LogInformation("Vídeo {Video} ({Label}): {Worker} se ha parado a medias; vuelve a la cola", analysis.VideoId, label, caller.WorkerId);
-        await jobs.FinishedAsync(release.JobRunId, false, $"{label}: análisis interrumpido.", null, CancellationToken.None);
-        return new AnalyzerAck(true);
-    }
-
     // De los vídeos de los que el trabajador guarda copia, los que ya no existen: borra la copia y su carpeta de salida.
     public async Task<AnalyzerGoneResponse> GoneAsync(AnalyzerGoneRequest request, CancellationToken cancellationToken)
     {
         var ids = (request.VideoIds ?? []).Distinct().ToList();
         if (ids.Count > AnalyzerProtocol.MaxGoneIds)
-            throw Invalid(nameof(request.VideoIds), $"Como mucho {AnalyzerProtocol.MaxGoneIds} vídeos por consulta.");
+            throw AnalyzerInput.Invalid(nameof(request.VideoIds), $"Como mucho {AnalyzerProtocol.MaxGoneIds} vídeos por consulta.");
 
         var gone = new List<Guid>();
         foreach (var id in ids)
@@ -386,68 +239,6 @@ public sealed class VideoAnalysisProcessor(
     private static AnalyzerCommand CommandFor(MatchVideoAnalysis analysis) =>
         analysis.Status == VideoAnalysisStatus.Paused ? AnalyzerCommand.Pause : AnalyzerCommand.Continue;
 
-    private async Task StoppedAsync(Guid analysisId, string label, Guid? runId)
-    {
-        logger.LogInformation("Análisis {Analysis} ({Label}): el trabajador lo da por terminado, pero ya no era suyo (cancelado, vídeo eliminado u otro trabajador)", analysisId, label);
-        await jobs.FinishedAsync(runId, false, $"{label}: análisis detenido (cancelado o el vídeo cambió mientras se analizaba).", null, CancellationToken.None);
-    }
-
-    // La propuesta tal como la deja el analizador, compacta y de una versión que esta app entiende.
-    private static string ValidProposal(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json)) throw Invalid(nameof(AnalyzerResult.ProposalJson), "Falta la propuesta del análisis.");
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            var version = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var number)
-                ? number
-                : (int?)null;
-            if (version is not { } known || !AnalyzerProtocol.ProposalVersions.Contains(known))
-                throw Invalid(nameof(AnalyzerResult.ProposalJson),
-                    $"La propuesta es de la versión {version?.ToString(CultureInfo.InvariantCulture) ?? "desconocida"} y esta app solo entiende la "
-                    + $"{string.Join(", ", AnalyzerProtocol.ProposalVersions.Order())}: actualiza la app o el analizador para que vayan a la par.");
-            return JsonSerializer.Serialize(root);
-        }
-        catch (JsonException)
-        {
-            throw Invalid(nameof(AnalyzerResult.ProposalJson), "La propuesta no es un JSON que se pueda leer.");
-        }
-    }
-
-    private static IReadOnlyList<VideoAnalysisModel> ValidModels(IReadOnlyList<VideoAnalysisModel>? models)
-    {
-        var list = models ?? [];
-        if (list.Count > VideoAnalysisModel.MaxModels)
-            throw Invalid(nameof(AnalyzerResult.Models), $"Como mucho {VideoAnalysisModel.MaxModels} modelos.");
-        return list
-            .Select(m => new VideoAnalysisModel(Clean(m.Role) ?? "modelo", Clean(m.Model) ?? "desconocido", Clean(m.Training), Clean(m.Engine), Clean(m.Fingerprint)))
-            .ToList();
-
-        static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : Truncate(text.Trim(), VideoAnalysisModel.MaxTextLength);
-    }
-
-    private static IReadOnlyList<AnalyzerCrop> ValidCrops(IReadOnlyList<AnalyzerCrop>? crops)
-    {
-        var list = crops ?? [];
-        if (list.Count > AnalyzerProtocol.MaxCrops)
-            throw Invalid(nameof(AnalyzerResult.Crops), $"Como mucho {AnalyzerProtocol.MaxCrops} recortes.");
-        if (list.Any(c => c.Tracklet < 0 || c.Content is not { Length: > 0 and <= AnalyzerProtocol.MaxCropBytes }))
-            throw Invalid(nameof(AnalyzerResult.Crops), $"Cada recorte tiene que traer su jugador y su imagen (hasta {AnalyzerProtocol.MaxCropBytes / 1024} KB).");
-        if (list.Sum(c => (long)c.Content.Length) > AnalyzerProtocol.MaxCropsTotalBytes)
-            throw Invalid(nameof(AnalyzerResult.Crops), $"Los recortes juntos no pueden pasar de {AnalyzerProtocol.MaxCropsTotalBytes / (1024 * 1024)} MB.");
-        return list.GroupBy(c => c.Tracklet).Select(g => g.First()).ToList();
-    }
-
-    // La carpeta de salida queda apuntada tal como la nombra el trabajador (relativa a la suya); si no dice nada razonable,
-    // la de siempre.
-    private static string OutputPath(string? path, Guid videoId) =>
-        path is { Length: > 0 and <= 200 } && path.All(c => !char.IsControl(c)) ? path.Trim() : $"analysis/{videoId:N}";
-
-    private static ValidationException Invalid(string field, string message) => new([new ValidationFailure(field, message)]);
-
-    private static string Truncate(string text, int length) => text.Length > length ? text[..length] : text;
-
     private async Task TrySaveAsync()
     {
         try
@@ -459,86 +250,6 @@ public sealed class VideoAnalysisProcessor(
             logger.LogWarning(ex, "No se pudo guardar el estado del análisis");
         }
     }
-
-    private async Task<string> LabelAsync(MatchVideoAnalysis? analysis, CancellationToken cancellationToken)
-    {
-        if (analysis is null) return "Vídeo eliminado";
-        var video = await videos.GetByIdAsync(analysis.VideoId, cancellationToken);
-        return video is null ? "Vídeo eliminado" : (await LabelAsync(video, cancellationToken)).Label;
-    }
-
-    private async Task<(string Label, Match? Match, Team? Home, Team? Away)> LabelAsync(MatchVideo video, CancellationToken cancellationToken)
-    {
-        var part = video.Part switch
-        {
-            VideoPart.FirstHalf => "1ª parte",
-            VideoPart.SecondHalf => "2ª parte",
-            _ => "partido completo",
-        };
-        var match = await matches.GetByIdAsync(video.MatchId, cancellationToken);
-        if (match is null) return ($"{video.Title} ({part})", null, null, null);
-
-        var byId = (await teams.GetByIdsAsync([match.HomeTeamId, match.AwayTeamId], cancellationToken)).ToDictionary(t => t.Id);
-        var home = byId.GetValueOrDefault(match.HomeTeamId);
-        var away = byId.GetValueOrDefault(match.AwayTeamId);
-        return ($"{home?.Name ?? "Local"} - {away?.Name ?? "Visitante"} ({part})", match, home, away);
-    }
-
-    // El campo es el del equipo local, que es donde se juega: sus medidas las apunta su club en la ficha del equipo.
-    private async Task<AnalysisContext> ContextAsync(MatchVideo video, CancellationToken cancellationToken)
-    {
-        var (label, match, home, away) = await LabelAsync(video, cancellationToken);
-        if (match is null) return new AnalysisContext(label, "Nuestro equipo", "Rival", null, null, null);
-
-        var ours = video.TeamId == match.AwayTeamId ? away : home;
-        var rival = video.TeamId == match.AwayTeamId ? home : away;
-        return new AnalysisContext(
-            label,
-            ours?.Name ?? "Nuestro equipo",
-            rival?.Name ?? "Rival",
-            home?.Profile.HasPitch == true ? home.Profile.PitchLengthM : null,
-            home?.Profile.HasPitch == true ? home.Profile.PitchWidthM : null,
-            Roster(await sheets.GetByMatchAsync(match.Id, cancellationToken), video.Part));
-    }
-
-    // Del acta oficial (también la provisional, que ya trae las alineaciones), los que jugaron con dorsal: el analizador
-    // solo da por bueno un número que esté aquí y en sus minutos. Cada parte dura la mitad de lo que jugó quien lo jugó
-    // todo (90 → 45; en categorías con partes más cortas, menos).
-    internal static VideoAnalysisRoster? Roster(OfficialMatchSheet? sheet, VideoPart part)
-    {
-        if (sheet is null || !sheet.HasLineups) return null;
-        var full = sheet.Lines.Where(l => l.Played).Select(l => l.MinutesPlayed).DefaultIfEmpty(0).Max();
-        var half = full >= 40 ? (int)Math.Round(full / 2.0) : 45;
-        var teams = new[] { MatchSide.Home, MatchSide.Away }
-            .Select(side => new VideoAnalysisRosterTeam(
-                side,
-                side == MatchSide.Home ? sheet.HomeTeamName : sheet.AwayTeamName,
-                sheet.LinesOf(side)
-                    .Where(l => l.Played && l.ShirtNumber is not null)
-                    .GroupBy(l => l.ShirtNumber!.Value)
-                    .Select(g => g.First())
-                    .OrderBy(l => l.ShirtNumber)
-                    .Select(l => new VideoAnalysisRosterPlayer(l.ShirtNumber!.Value, l.FullName, l.Started, l.Started ? null : l.MinuteIn, l.MinuteOut, l.Goals + l.PenaltyGoals))
-                    .ToList()))
-            .Where(t => t.Players.Count > 0)
-            .ToList();
-        if (teams.Count == 0) return null;
-
-        // La provisional no trae marcador (y le pueden faltar goles): solo la cerrada dice cuántos hubo.
-        if (sheet is not { IsAvailable: true, HomeGoals: { } homeGoals, AwayGoals: { } awayGoals })
-            return new VideoAnalysisRoster(part, half, teams);
-        var goals = sheet.Events
-            .Where(e => e.Type is OfficialEventType.Goal or OfficialEventType.PenaltyGoal or OfficialEventType.OwnGoal)
-            .OrderBy(e => e.Order)
-            .Select(e => new VideoAnalysisGoal(
-                e.Type == OfficialEventType.OwnGoal ? (e.Side == MatchSide.Home ? MatchSide.Away : MatchSide.Home) : e.Side,
-                e.Minute,
-                e.ExtraMinute ?? 0))
-            .ToList();
-        return new VideoAnalysisRoster(part, half, teams, new VideoAnalysisScore(homeGoals, awayGoals), goals);
-    }
-
-    private sealed record AnalysisContext(string Label, string OurTeam, string RivalTeam, decimal? PitchLengthM, decimal? PitchWidthM, VideoAnalysisRoster? Roster);
 }
 
 // El archivo que baja el trabajador (con rangos, para reanudar una descarga cortada) o, con los vídeos en R2, el enlace
