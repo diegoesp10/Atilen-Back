@@ -1819,7 +1819,7 @@ correo de la cuenta un enlace `{Email:WebUrl}/verificar-cuenta#token` y solo abr
 de Identity con su propio proveedor (`VerificationLinkTokenProvider`, 7 días: `AccountVerificationPolicy.LinkLifetime`),
 con la `SecurityStamp` dentro como el de la contraseña (deja de valer si cambia la contraseña) y sin nada guardado en
 la base; abrirlo otra vez no cambia la fecha. Si no llegó o caducó, la cuenta pide otro (`POST /api/auth/verification`,
-desde la banda de aviso o desde «Verifica tu cuenta» en su configuración) y el administrador se lo puede reenviar a un club; como mucho uno cada 2 minutos y 5 al día por cuenta. La insignia de
+desde el aviso «Verifica tu cuenta» de su campanita, que el frontal saca del propio `verifiedAt` de la cuenta sin guardar nada en `Alerts`, o desde la tarjeta del mismo nombre en su configuración) y el administrador se lo puede reenviar a un club; como mucho uno cada 2 minutos y 5 al día por cuenta. La insignia de
 verificado sale con el nombre del club, del técnico o del jugador; en la ficha de un jugador del proveedor, si alguna
 de sus fichas está vinculada a una cuenta verificada. La migración `AccountVerification` deja verificadas desde su alta
 las cuentas inventadas de FakeDatos (`@datosfake.test`) y sin verificar las de verdad que hubiera, que lo piden desde
