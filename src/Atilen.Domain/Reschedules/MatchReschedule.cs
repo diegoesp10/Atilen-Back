@@ -1,51 +1,8 @@
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Matches;
-using Atilen.Domain.Squads;
 
 namespace Atilen.Domain.Reschedules;
-
-public enum RescheduleStatus
-{
-    // Abierta: los dos equipos se mandan propuestas y mensajes hasta que uno acepta la última del otro.
-    Negotiating = 1,
-
-    // Los dos están de acuerdo con la fecha y hora nuevas; falta que la federación lo cambie en el calendario.
-    Agreed = 2,
-
-    // La federación ya ha puesto el partido a la fecha y hora acordadas (lo dice el calendario de la liga).
-    Applied = 3,
-
-    // El equipo al que se le pidió el cambio lo ha rechazado.
-    Declined = 4,
-
-    // El equipo que lo pidió lo ha retirado antes de llegar a un acuerdo.
-    Withdrawn = 5,
-
-    // Uno de los dos ha anulado el acuerdo antes de que la federación lo aplicara (no lo admite, se lo han pensado...).
-    Cancelled = 6,
-
-    // El partido empezó, se jugó o se canceló sin que el cambio llegara a aplicarse.
-    Expired = 7,
-}
-
-public enum RescheduleEntryKind
-{
-    Proposal = 1,
-    Message = 2,
-    Accepted = 3,
-    Declined = 4,
-    Withdrawn = 5,
-    Cancelled = 6,
-    SentToFederation = 7,
-    MarkedSent = 8,
-    Applied = 9,
-    Expired = 10,
-}
-
-// Quien escribe en nombre de su equipo, tal como es en ese momento: la cuenta del club con su nombre o el técnico con su
-// nombre y su función en la plantilla.
-public sealed record RescheduleActor(Guid TeamId, Guid? ClubId, Guid? CoachId, Guid? UserId, string Name, StaffRole? StaffRole = null);
 
 // Cambio de horario de un partido que aún no se ha jugado: la cuenta del club o un técnico con licencia de uno de los dos
 // equipos propone otra fecha y hora; el otro equipo la acepta, propone otra o la rechaza, y entre medias se escriben. Cuando
@@ -277,62 +234,4 @@ public sealed class MatchReschedule : AggregateRoot
         UpdatedAt = now;
         return entry;
     }
-}
-
-// Una línea de la conversación: una propuesta (con su fecha y hora), un mensaje, una decisión o lo que pasa solo (el envío
-// a la federación, que el calendario la recoja, que caduque). Las que pasan solas no tienen equipo ni autor.
-public sealed class RescheduleEntry : Entity
-{
-    public Guid RescheduleId { get; private set; }
-    public int Sequence { get; private set; }
-    public RescheduleEntryKind Kind { get; private set; }
-    public Guid? TeamId { get; private set; }
-    public Guid? ClubId { get; private set; }
-    public Guid? CoachId { get; private set; }
-    public Guid? UserId { get; private set; }
-    public string? AuthorName { get; private set; }
-    public StaffRole? AuthorStaffRole { get; private set; }
-    public DateTimeOffset? KickoffAt { get; private set; }
-    public string? Text { get; private set; }
-    public DateTimeOffset CreatedAt { get; private set; }
-
-    private RescheduleEntry() { }
-
-    internal static RescheduleEntry Create(
-        Guid rescheduleId, int sequence, RescheduleEntryKind kind, RescheduleActor? actor, DateTimeOffset? kickoffAt, string? text, DateTimeOffset now) =>
-        new()
-        {
-            Id = NewId(),
-            RescheduleId = rescheduleId,
-            Sequence = sequence,
-            Kind = kind,
-            TeamId = actor?.TeamId,
-            ClubId = actor?.ClubId,
-            CoachId = actor?.CoachId,
-            UserId = actor?.UserId,
-            AuthorName = actor is null ? null : Guard.NotEmpty(actor.Name, "autor", MatchReschedule.MaxAuthorNameLength),
-            AuthorStaffRole = actor?.CoachId is null ? null : actor.StaffRole,
-            KickoffAt = kickoffAt,
-            Text = string.IsNullOrWhiteSpace(text) ? null : Guard.NotEmpty(text, "texto", MatchReschedule.MaxTextLength),
-            CreatedAt = now,
-        };
-}
-
-public interface IMatchRescheduleStore
-{
-    Task<MatchReschedule?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
-
-    // Todas las del partido, de la más reciente a la más antigua.
-    Task<IReadOnlyList<MatchReschedule>> GetByMatchAsync(Guid matchId, CancellationToken cancellationToken = default);
-
-    // Las de esos equipos que siguen abiertas o se cerraron después de closedAfter, de la más reciente a la más antigua.
-    Task<IReadOnlyList<MatchReschedule>> GetForTeamsAsync(IReadOnlyCollection<Guid> teamIds, DateTimeOffset closedAfter, CancellationToken cancellationToken = default);
-
-    // Las abiertas de cualquier partido (con seguimiento), para ponerlas al día con el calendario.
-    Task<IReadOnlyList<MatchReschedule>> GetOpenAsync(CancellationToken cancellationToken = default);
-
-    // Huella barata de lo de un partido: cuántas hay y cuándo cambió la última (para preguntar a menudo).
-    Task<(int Count, int Entries, DateTimeOffset? LastUpdatedAt)> GetStampAsync(Guid matchId, CancellationToken cancellationToken = default);
-
-    void Add(MatchReschedule reschedule);
 }
