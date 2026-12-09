@@ -4,16 +4,10 @@ namespace Atilen.Application.Tests;
 
 public class PhotoAccessMemoTests
 {
-    private sealed class MovableClock(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now = now;
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
     [Fact]
     public async Task The_decision_is_reused_for_a_minute_and_then_asked_again()
     {
-        var clock = new MovableClock(new DateTimeOffset(2026, 11, 26, 18, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 26, 18, 0, 0, TimeSpan.Zero));
         var memo = new PhotoAccessMemo(clock);
         var asked = 0;
         var allowed = true;
@@ -25,11 +19,11 @@ public class PhotoAccessMemoTests
 
         Assert.True(await memo.GetAsync("cuenta|equipo", Decide));
         allowed = false;
-        clock.Now += TimeSpan.FromSeconds(59);
+        clock.Advance(TimeSpan.FromSeconds(59));
         Assert.True(await memo.GetAsync("cuenta|equipo", Decide));
         Assert.Equal(1, asked);
 
-        clock.Now += TimeSpan.FromSeconds(2);
+        clock.Advance(TimeSpan.FromSeconds(2));
         Assert.False(await memo.GetAsync("cuenta|equipo", Decide));
         Assert.Equal(2, asked);
     }

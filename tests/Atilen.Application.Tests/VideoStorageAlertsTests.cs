@@ -132,7 +132,7 @@ public class VideoStorageAlertsTests
     {
         public static readonly DateOnly Today = DateOnly.FromDateTime(Start.UtcDateTime);
 
-        public MutableClock Clock { get; } = new(Start);
+        public FakeTimeProvider Clock { get; } = new(Start);
         public Club Club { get; }
         public AccountLicense License { get; }
         public Team Team { get; } = Team.Create("CD Vallobín", "VAL", null);
@@ -212,13 +212,6 @@ public class VideoStorageAlertsTests
     {
         public Task<LicensingSettings> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(LicensingSettings.CreateDefault(Start));
         public void Invalidate() { }
-    }
-
-    private sealed class MutableClock(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset _now = now;
-        public void Advance(TimeSpan by) => _now += by;
-        public override DateTimeOffset GetUtcNow() => _now;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

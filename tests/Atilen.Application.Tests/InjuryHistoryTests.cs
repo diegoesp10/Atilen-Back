@@ -178,7 +178,7 @@ public class InjuryHistoryTests
         public RecordInjuryHandler Record() =>
             new(CoachUser, Squads, Coaches, Clubs, InjuryStore, Types, DocumentStore, ProposalStore, AlertStore, Matches, Teams, Trainings, Unit, Clock, new MemoryBodySites());
 
-        private static TimeProvider Clock => new FixedClock();
+        private static TimeProvider Clock => new FakeTimeProvider(Now);
 
         private ISquadStore Squads => Stub<ISquadStore>((method, args) => method switch
         {
@@ -258,11 +258,6 @@ public class InjuryHistoryTests
         private static IInjuryDocumentStorage Storage => Stub<IInjuryDocumentStorage>((_, _) => Task.CompletedTask);
 
         private static IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
-    }
-
-    private sealed class FixedClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

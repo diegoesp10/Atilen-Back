@@ -80,7 +80,7 @@ public class PrivacyTests
                 : throw new NotSupportedException(method)),
             Stub<ISquadStore>((method, _) => throw new NotSupportedException(method)),
             Stub<IUnitOfWork>((_, _) => Task.FromResult(1)),
-            new FixedClock(Now));
+            new FakeTimeProvider(Now));
 
         return handler.Handle(new TrackEventsCommand(_visitor, Guid.NewGuid().ToString(), Guid.NewGuid().ToString(),
         [
@@ -96,11 +96,6 @@ public class PrivacyTests
         var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
         ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
         return result;
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private class Anonymous : ICurrentUser

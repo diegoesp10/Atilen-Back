@@ -124,7 +124,7 @@ public class PaymentEventTests
         new MockGateway(),
         null!,
         Stub<Atilen.Domain.Common.IUnitOfWork>((_, _) => Task.FromResult(1)),
-        new FixedClock(Now));
+        new FakeTimeProvider(Now));
 
     private sealed class Store
     {
@@ -167,11 +167,6 @@ public class PaymentEventTests
         public Task ChangeRenewalAsync(string subscriptionRef, LicenseItem item, BillingInterval interval, LicenseAddOns addOns, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task ChangeAddOnAsync(AddOnChange change, CancellationToken cancellationToken) => Task.CompletedTask;
         public ReceivedWebhook ReadWebhook(string payload, string? signature) => throw new NotSupportedException();
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

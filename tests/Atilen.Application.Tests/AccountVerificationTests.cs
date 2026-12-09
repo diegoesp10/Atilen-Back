@@ -24,7 +24,7 @@ public sealed class AccountVerificationTests
         var userId = Guid.NewGuid();
         var player = Player.Register(userId, "Pelayo Ruiz", Position.Forward, null, Now);
         var outbox = new FakeOutbox();
-        var clock = new ManualClock(Now);
+        var clock = new FakeTimeProvider(Now);
         var scene = new Scene(userId, player: player);
         var sender = scene.Sender(outbox, clock);
 
@@ -67,13 +67,13 @@ public sealed class AccountVerificationTests
     {
         var clubUser = Guid.NewGuid();
         var club = Club.Register(clubUser, "CD Vallobín", Now);
-        var clubVerified = await new Scene(clubUser, club: club).Verify(new ManualClock(Now)).Handle(new VerifyAccountCommand("enlace-bueno"), default);
+        var clubVerified = await new Scene(clubUser, club: club).Verify(new FakeTimeProvider(Now)).Handle(new VerifyAccountCommand("enlace-bueno"), default);
         Assert.Equal((AccountType.Club, "CD Vallobín", Now), (clubVerified.Type, clubVerified.Name, clubVerified.VerifiedAt));
         Assert.True(club.IsVerified);
 
         var coachUser = Guid.NewGuid();
         var coach = Coach.Register(coachUser, "Marta Iglesias", Now);
-        var coachVerified = await new Scene(coachUser, coach: coach).Verify(new ManualClock(Now.AddDays(1))).Handle(new VerifyAccountCommand("enlace-bueno"), default);
+        var coachVerified = await new Scene(coachUser, coach: coach).Verify(new FakeTimeProvider(Now.AddDays(1))).Handle(new VerifyAccountCommand("enlace-bueno"), default);
         Assert.Equal((AccountType.Coach, "Marta Iglesias", Now.AddDays(1)), (coachVerified.Type, coachVerified.Name, coachVerified.VerifiedAt));
 
         // Volver a verificar no cambia la fecha.
@@ -87,7 +87,7 @@ public sealed class AccountVerificationTests
     {
         var userId = Guid.NewGuid();
         var scene = new Scene(userId, player: Player.Register(userId, "Pelayo Ruiz", Position.Forward, null, Now));
-        var sender = scene.Sender(new FakeOutbox(available: false), new ManualClock(Now));
+        var sender = scene.Sender(new FakeOutbox(available: false), new FakeTimeProvider(Now));
 
         Assert.Equal(VerificationEmailResult.Unavailable, (await sender.SendAsync(userId, default)).Result);
         await Assert.ThrowsAsync<ServiceUnavailableException>(() =>
@@ -156,13 +156,6 @@ public sealed class AccountVerificationTests
         }
 
         public string WebLink(string pathAndFragment) => "https://atilen.test" + pathAndFragment;
-    }
-
-    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset _now = now;
-        public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(TimeSpan by) => _now += by;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

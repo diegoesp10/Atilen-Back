@@ -16,7 +16,7 @@ public class StripeLicenseGatewayTests
         new HttpClient(),
         Options.Create(new LicensingOptions { Stripe = new StripeOptions { WebhookSecret = Secret } }),
         new FixedCatalog(),
-        new FixedClock(Now));
+        new FakeTimeProvider(Now));
 
     private sealed class FixedCatalog : ILicensingCatalog
     {
@@ -256,7 +256,7 @@ public class StripeLicenseGatewayTests
         new HttpClient(stripe) { BaseAddress = new Uri("https://api.stripe.test/") },
         Options.Create(new LicensingOptions { Stripe = new StripeOptions { SecretKey = "sk_test", WebhookSecret = Secret } }),
         new FixedCatalog(),
-        new FixedClock(Now));
+        new FakeTimeProvider(Now));
 
     // Suscripción con la línea de club y, si se pide, la de técnicos y la de espacio (con la marca «item» en sus productos).
     private static string Subscription(bool withSeats, bool withStorage = false)
@@ -280,10 +280,5 @@ public class StripeLicenseGatewayTests
             Requests.Add((request.Method, request.RequestUri!.PathAndQuery, form));
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(respond(request)) };
         }
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }

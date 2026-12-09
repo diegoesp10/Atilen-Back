@@ -110,12 +110,7 @@ public class StaffDisciplineTests
         var committee = Stub<ICommitteeSanctionStore>((method, _) => method == nameof(ICommitteeSanctionStore.GetBySeasonAsync)
             ? Task.FromResult<IReadOnlyList<CommitteeResolution>>(_resolutions.ToList())
             : throw new NotSupportedException(method));
-        return new StaffDisciplineReader(matches, sheets, committee, Stub<ITeamStore>(), new FixedClock(Now));
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
+        return new StaffDisciplineReader(matches, sheets, committee, Stub<ITeamStore>(), new FakeTimeProvider(Now));
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?>? call = null) where T : class

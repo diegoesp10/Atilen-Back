@@ -521,7 +521,7 @@ public class RefereeTests
         private ICoachStore CoachStore => Stub<ICoachStore>((_, args) => Task.FromResult(Coaches.FirstOrDefault(c => c.Id == (Guid)args![0]!)));
         private ICompetitionStore Competitions => Stub<ICompetitionStore>((_, _) => Task.FromResult<Competition?>(null));
         private IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
-        private static FixedClock Clock => new(Now);
+        private static FakeTimeProvider Clock => new(Now);
 
         // Los recortes de las jugadas adjuntas; el resto de lo suyo (el vídeo, el espacio del equipo) lo prueban las pruebas de
         // jugadas destacadas: sin jugadas no se toca.
@@ -584,11 +584,6 @@ public class RefereeTests
         }
 
         private static T Unused<T>() where T : class => Stub<T>((method, _) => throw new NotSupportedException(method));
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

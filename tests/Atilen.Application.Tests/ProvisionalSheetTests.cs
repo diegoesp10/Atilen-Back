@@ -124,7 +124,7 @@ public class ProvisionalSheetTests
             nameof(IOfficialSheetProvider.GetSheetAsync) => Record(refreshes, (bool)args![1]!),
             _ => throw new InvalidOperationException(method),
         });
-        var source = new FederationSheetSource(provider, null!, new OfficialSheetSyncMemory(), new FixedClock(FirstDownload));
+        var source = new FederationSheetSource(provider, null!, new OfficialSheetSyncMemory(), new FakeTimeProvider(FirstDownload));
 
         var provisional = OfficialMatchSheet.Create(match.Id, "asturfutbol", "25744818", null, FirstDownload);
         provisional.Apply(NotClosed, FirstDownload, closed: false);
@@ -164,7 +164,7 @@ public class ProvisionalSheetTests
             store,
             Stub<IUnitOfWork>((_, _) => Task.FromResult(0)),
             new OfficialSheetSyncMemory(), new MatchOfficialsWriter(new InMemoryRefereeStore(), TimeProvider.System),
-            new FixedClock(now), NullLogger<SyncOfficialSheetHandler>.Instance);
+            new FakeTimeProvider(now), NullLogger<SyncOfficialSheetHandler>.Instance);
 
         // 15:26: alineaciones sin goles, cambios ni tarjetas.
         var first = await Handler(FirstDownload).Handle(new(match.Id, Background: true), default);
@@ -328,7 +328,7 @@ public class ProvisionalSheetTests
             store,
             Stub<IUnitOfWork>((_, _) => Task.FromResult(0)),
             new OfficialSheetSyncMemory(), new MatchOfficialsWriter(new InMemoryRefereeStore(), TimeProvider.System),
-            new FixedClock(now), NullLogger<SyncOfficialSheetHandler>.Instance);
+            new FakeTimeProvider(now), NullLogger<SyncOfficialSheetHandler>.Instance);
         return handler.Handle(new(match.Id, Background: true), default);
     }
 
@@ -345,11 +345,6 @@ public class ProvisionalSheetTests
             var page = pages[Math.Min(Calls++, pages.Length - 1)];
             return Task.FromResult<SheetFetch?>(new SheetFetch(Name, "25744818", null, page));
         }
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

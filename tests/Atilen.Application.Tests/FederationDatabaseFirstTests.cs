@@ -308,7 +308,7 @@ public class FederationDatabaseFirstTests
                 asked = ((RequestSheetDownloadsCommand)args![0]!).Scope;
                 return Task.FromResult(12);
             }),
-            new FixedClock(new DateTimeOffset(2026, 10, 26, 6, 0, 0, TimeSpan.Zero)));
+            new FakeTimeProvider(new DateTimeOffset(2026, 10, 26, 6, 0, 0, TimeSpan.Zero)));
 
         var result = await handler.Handle(new(7), default);
 
@@ -316,11 +316,6 @@ public class FederationDatabaseFirstTests
         Assert.Equal([regional.Id, tercera.Id], asked!.CompetitionIds);
         Assert.True(asked.IncludeSheets);
         Assert.Equal(new Atilen.Application.Abstractions.FootballData.MatchWindow(new(2026, 10, 19), new(2026, 10, 26)), asked.Window);
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private sealed class FakeSignal(Action onSignal) : ISheetDownloadSignal

@@ -166,7 +166,7 @@ public class MySubscriptionTests
 
         public GetMySubscriptionHandler Handler(ICurrentUser user)
         {
-            var clock = new FixedClock(Now);
+            var clock = new FakeTimeProvider(Now);
             var catalog = Stub<ILicensingCatalog>((method, _) => method == nameof(ILicensingCatalog.GetAsync)
                 ? Task.FromResult(LicensingSettings.CreateDefault(Now))
                 : throw new NotSupportedException(method));
@@ -276,11 +276,6 @@ public class MySubscriptionTests
             ClubId is not null ? Abstractions.Identity.AccountType.Club
             : CoachId is not null ? Abstractions.Identity.AccountType.Coach
             : Abstractions.Identity.AccountType.Player;
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

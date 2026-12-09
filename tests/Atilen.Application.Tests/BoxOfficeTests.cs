@@ -55,9 +55,9 @@ public class BoxOfficeTests
     {
         var f = new AttendanceFixture();
         var general = (await Open(f)).Tickets[0].Id;
-        var first = Enter(general, f.Clock.Now);
+        var first = Enter(general, f.Clock.GetUtcNow());
 
-        var result = await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [first, Enter(general, f.Clock.Now), Enter(null, f.Clock.Now)]), default);
+        var result = await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [first, Enter(general, f.Clock.GetUtcNow()), Enter(null, f.Clock.GetUtcNow())]), default);
 
         Assert.Empty(result.Rejected);
         Assert.Equal((3, 1_000L, 2, 1), (result.BoxOffice.People, result.BoxOffice.RevenueCents, result.BoxOffice.Tickets[0].Count, result.BoxOffice.FreeEntries));
@@ -74,16 +74,16 @@ public class BoxOfficeTests
     {
         var f = new AttendanceFixture();
         var general = (await Open(f)).Tickets[0].Id;
-        var tap = Enter(general, f.Clock.Now);
-        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [tap, Enter(null, f.Clock.Now)]), default);
+        var tap = Enter(general, f.Clock.GetUtcNow());
+        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [tap, Enter(null, f.Clock.GetUtcNow())]), default);
 
-        var undone = await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Undo(tap.Id, f.Clock.Now)]), default);
+        var undone = await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Undo(tap.Id, f.Clock.GetUtcNow())]), default);
 
         Assert.Equal((1, 0, 0L), (undone.BoxOffice.People, undone.BoxOffice.Tickets[0].Count, undone.BoxOffice.RevenueCents));
         var saves = f.Saves;
-        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Undo(tap.Id, f.Clock.Now)]), default);
+        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Undo(tap.Id, f.Clock.GetUtcNow())]), default);
         // Deshacer uno que nunca llegó (se quedó sin cobertura y se deshizo antes de mandarlo) tampoco hace nada.
-        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Undo(Guid.NewGuid(), f.Clock.Now)]), default);
+        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Undo(Guid.NewGuid(), f.Clock.GetUtcNow())]), default);
         Assert.Equal(saves, f.Saves);
         Assert.Equal(1, (await f.BoxOffice(f.ClubUser).Handle(new(Club(f), Device), default)).People);
     }
@@ -93,9 +93,9 @@ public class BoxOfficeTests
     {
         var f = new AttendanceFixture();
         var general = (await Open(f)).Tickets[0].Id;
-        var tap = Enter(general, f.Clock.Now);
+        var tap = Enter(general, f.Clock.GetUtcNow());
 
-        var result = await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [tap, Enter(null, f.Clock.Now), Undo(tap.Id, f.Clock.Now)]), default);
+        var result = await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [tap, Enter(null, f.Clock.GetUtcNow()), Undo(tap.Id, f.Clock.GetUtcNow())]), default);
 
         Assert.Empty(result.Rejected);
         Assert.Equal((1, 0L), (result.BoxOffice.People, result.BoxOffice.RevenueCents));
@@ -109,8 +109,8 @@ public class BoxOfficeTests
         var (general, socios) = (box.Tickets[0].Id, box.Tickets[1].Id);
         var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
 
-        await f.Entries(f.ClubUser).Handle(new(Club(f), a, [Enter(general, f.Clock.Now), Enter(general, f.Clock.Now)]), default);
-        var fromB = (await f.Entries(f.ClubUser).Handle(new(Club(f), b, [Enter(socios, f.Clock.Now), Enter(null, f.Clock.Now)]), default)).BoxOffice;
+        await f.Entries(f.ClubUser).Handle(new(Club(f), a, [Enter(general, f.Clock.GetUtcNow()), Enter(general, f.Clock.GetUtcNow())]), default);
+        var fromB = (await f.Entries(f.ClubUser).Handle(new(Club(f), b, [Enter(socios, f.Clock.GetUtcNow()), Enter(null, f.Clock.GetUtcNow())]), default)).BoxOffice;
 
         Assert.Equal((4, 1_300L), (fromB.People, fromB.RevenueCents));
         Assert.Equal((2, 300L, 1, 1), (fromB.PeopleMine, fromB.RevenueMineCents, fromB.FreeEntriesMine, fromB.OtherDevices));
@@ -124,9 +124,9 @@ public class BoxOfficeTests
     {
         var f = new AttendanceFixture();
         var general = (await Open(f)).Tickets[0].Id;
-        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Enter(general, f.Clock.Now)]), default);
-        f.Clock.Now = f.Clock.Now.AddHours(2);
-        var closedAt = f.Clock.Now;
+        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Enter(general, f.Clock.GetUtcNow())]), default);
+        f.Clock.Advance(TimeSpan.FromHours(2));
+        var closedAt = f.Clock.GetUtcNow();
 
         var closed = await f.Close(f.ClubUser).Handle(new(Club(f), Device), default);
 
@@ -137,7 +137,7 @@ public class BoxOfficeTests
         Assert.Equal(saves, f.Saves);
 
         // Un móvil que estaba sin cobertura manda su cola al rato: cuenta lo que se tocó antes de cerrar, no lo de después.
-        f.Clock.Now = closedAt.AddMinutes(10);
+        f.Clock.SetUtcNow(closedAt.AddMinutes(10));
         var late = await f.Entries(f.ClubUser).Handle(new(Club(f), Guid.NewGuid(),
             [Enter(general, closedAt.AddMinutes(-1)), Enter(general, closedAt.AddMinutes(5))]), default);
         Assert.Equal([ErrorCode.AttendanceBoxOfficeClosed], late.Rejected.Select(r => r.Code));
@@ -154,21 +154,21 @@ public class BoxOfficeTests
         var box = await Open(f);
         var (general, socios) = (box.Tickets[0].Id, box.Tickets[1].Id);
         await f.Entries(f.ClubUser).Handle(new(Club(f), Device,
-            [Enter(general, f.Clock.Now), Enter(general, f.Clock.Now), Enter(general, f.Clock.Now), Enter(null, f.Clock.Now), Enter(null, f.Clock.Now)]), default);
+            [Enter(general, f.Clock.GetUtcNow()), Enter(general, f.Clock.GetUtcNow()), Enter(general, f.Clock.GetUtcNow()), Enter(null, f.Clock.GetUtcNow()), Enter(null, f.Clock.GetUtcNow())]), default);
         var stamp = Row(await f.Get(f.ClubUser).Handle(new(null), default), f).Stamp;
 
         var whileOpen = await Assert.ThrowsAsync<ConflictException>(() => f.Record(f.ClubUser).Handle(new(f.Today.Id, 2, [new(general, "General", 500, 5)], null, stamp), default));
         var deleteWhileOpen = await Assert.ThrowsAsync<ConflictException>(() => f.Delete(f.ClubUser).Handle(new(f.Today.Id), default));
         Assert.All(new[] { whileOpen, deleteWhileOpen }, e => Assert.Equal(ErrorCode.AttendanceBoxOfficeOpen, e.Code));
 
-        f.Clock.Now = f.Clock.Now.AddHours(2);
-        var closedAt = f.Clock.Now;
+        f.Clock.Advance(TimeSpan.FromHours(2));
+        var closedAt = f.Clock.GetUtcNow();
         await f.Close(f.ClubUser).Handle(new(Club(f), Device), default);
         var row = Row(await f.Get(f.ClubUser).Handle(new(null), default), f);
         Assert.Equal((5, 2, 3), (row.Spectators, row.FreeEntries, row.TicketsSold));
 
         // Al contar las entradas en papel salen dos generales y una de socio más: se corrige con las cifras buenas.
-        f.Clock.Now = f.Clock.Now.AddMinutes(30);
+        f.Clock.Advance(TimeSpan.FromMinutes(30));
         var corrected = await f.Record(f.ClubUser).Handle(new(f.Today.Id, 2,
             [new(general, "General", 500, 5), new(socios, "Socios", 300, 1)], "Contadas a la salida", row.Stamp), default);
 
@@ -187,13 +187,13 @@ public class BoxOfficeTests
     {
         var f = new AttendanceFixture();
         var general = (await Open(f)).Tickets[0].Id;
-        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Enter(general, f.Clock.Now)]), default);
-        f.Clock.Now = f.Clock.Now.AddHours(2);
-        var closedAt = f.Clock.Now;
+        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Enter(general, f.Clock.GetUtcNow())]), default);
+        f.Clock.Advance(TimeSpan.FromHours(2));
+        var closedAt = f.Clock.GetUtcNow();
         await f.Close(f.ClubUser).Handle(new(Club(f), Device), default);
         var stamp = Row(await f.Get(f.ClubUser).Handle(new(null), default), f).Stamp;
 
-        f.Clock.Now = closedAt.AddMinutes(1);
+        f.Clock.SetUtcNow(closedAt.AddMinutes(1));
         await f.Entries(f.ClubUser).Handle(new(Club(f), Guid.NewGuid(), [Enter(general, closedAt.AddSeconds(-30))]), default);
         var error = await Assert.ThrowsAsync<ConflictException>(() =>
             f.Record(f.ClubUser).Handle(new(f.Today.Id, 0, [new(general, "General", 500, 1)], null, stamp), default));
@@ -207,14 +207,14 @@ public class BoxOfficeTests
     {
         var f = new AttendanceFixture();
         var general = (await Open(f)).Tickets[0].Id;
-        var tap = Enter(general, f.Clock.Now);
+        var tap = Enter(general, f.Clock.GetUtcNow());
 
         var before = await StampOf(f);
         await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [tap]), default);
         var after = await StampOf(f);
         await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [tap]), default);
         var repeated = await StampOf(f);
-        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Undo(tap.Id, f.Clock.Now)]), default);
+        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Undo(tap.Id, f.Clock.GetUtcNow())]), default);
         var undone = await StampOf(f);
 
         Assert.NotEqual(before, after);
@@ -229,7 +229,7 @@ public class BoxOfficeTests
         var f = new AttendanceFixture();
         var box = await Open(f);
         var (general, socios) = (box.Tickets[0].Id, box.Tickets[1].Id);
-        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Enter(socios, f.Clock.Now)]), default);
+        await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Enter(socios, f.Clock.GetUtcNow())]), default);
 
         var inUse = await Assert.ThrowsAsync<DomainException>(() => f.SetTickets(f.ClubUser).Handle(new(f.Today.Id, [new(general, "General", 500)]), default));
         Assert.Equal(ErrorCode.AttendanceTicketInUse, inUse.Code);
@@ -238,7 +238,7 @@ public class BoxOfficeTests
         Assert.Equal([("Socios y socias", 400, 1, 400L), ("Niños", 200, 0, 0L)], changed.Tickets.Select(t => (t.Name, t.PriceCents, t.Count, t.AmountCents)));
 
         // Un móvil que aún tenía el tipo quitado: ese toque no se guarda.
-        var stale = await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Enter(general, f.Clock.Now)]), default);
+        var stale = await f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Enter(general, f.Clock.GetUtcNow())]), default);
         Assert.Equal([ErrorCode.AttendanceUnknownTicket], stale.Rejected.Select(r => r.Code));
 
         // Cerrada, ya no se cambian los tipos: se corrige a mano.
@@ -252,14 +252,14 @@ public class BoxOfficeTests
     {
         var f = new AttendanceFixture();
         var general = (await Open(f)).Tickets[0].Id;
-        var other = AttendanceFixture.Recorded(f.Club.Id, f.Team.Id, f.Played.Id, 0, f.Clock.Now);
-        other.Open(f.Clock.Now);
-        var foreignTap = other.Enter(Guid.NewGuid(), null, Guid.NewGuid(), f.Clock.Now, f.Clock.Now);
+        var other = AttendanceFixture.Recorded(f.Club.Id, f.Team.Id, f.Played.Id, 0, f.Clock.GetUtcNow());
+        other.Open(f.Clock.GetUtcNow());
+        var foreignTap = other.Enter(Guid.NewGuid(), null, Guid.NewGuid(), f.Clock.GetUtcNow(), f.Clock.GetUtcNow());
         f.Attendances.Add(other);
         f.Attendances.AddEntry(foreignTap);
 
         var result = await f.Entries(f.ClubUser).Handle(new(Club(f), Device,
-            [new(foreignTap.Id, BoxOfficeOperationKind.Enter, general, f.Clock.Now), new(foreignTap.Id, BoxOfficeOperationKind.Undo, null, f.Clock.Now)]), default);
+            [new(foreignTap.Id, BoxOfficeOperationKind.Enter, general, f.Clock.GetUtcNow()), new(foreignTap.Id, BoxOfficeOperationKind.Undo, null, f.Clock.GetUtcNow())]), default);
 
         Assert.Equal([ErrorCode.AttendanceUnknownEntry, ErrorCode.AttendanceUnknownEntry], result.Rejected.Select(r => r.Code));
         Assert.Equal(0, result.BoxOffice.People);
@@ -272,7 +272,7 @@ public class BoxOfficeTests
         var f = new AttendanceFixture();
 
         var error = await Assert.ThrowsAsync<ConflictException>(() =>
-            f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Enter(null, f.Clock.Now)]), default));
+            f.Entries(f.ClubUser).Handle(new(Club(f), Device, [Enter(null, f.Clock.GetUtcNow())]), default));
         var close = await Assert.ThrowsAsync<ConflictException>(() => f.Close(f.ClubUser).Handle(new(Club(f), Device), default));
 
         Assert.All(new[] { error, close }, e => Assert.Equal(ErrorCode.AttendanceNotOpened, e.Code));
@@ -300,7 +300,7 @@ public class BoxOfficeTests
         var opened = await f.Open(AttendanceFixture.Anonymous).Handle(new(door, [new(null, "Gratis", 0)], Device), default);
         Assert.Equal(BoxOfficeStatus.Open, opened.Status);
         Assert.Equal(["General"], opened.Tickets.Select(t => t.Name));
-        var tapped = await f.Entries(AttendanceFixture.Anonymous).Handle(new(door, Device, [Enter(opened.Tickets[0].Id, f.Clock.Now)]), default);
+        var tapped = await f.Entries(AttendanceFixture.Anonymous).Handle(new(door, Device, [Enter(opened.Tickets[0].Id, f.Clock.GetUtcNow())]), default);
         Assert.Equal((1, 500L), (tapped.BoxOffice.People, tapped.BoxOffice.RevenueCents));
 
         var closed = await f.Close(AttendanceFixture.Anonymous).Handle(new(door, Device), default);
@@ -324,12 +324,13 @@ public class BoxOfficeTests
         await AssertInvalid(f, "ABC");
 
         // El día siguiente al del partido todavía vale, para cuadrar la caja; el otro ya no.
-        f.Clock.Now = AttendanceFixture.Start.AddDays(1);
+        f.Clock.SetUtcNow(AttendanceFixture.Start.AddDays(1));
         await f.BoxOffice(AttendanceFixture.Anonymous).Handle(new(new BoxOfficeKey.OfDoor(second), null), default);
-        f.Clock.Now = AttendanceFixture.Start.AddDays(2);
+        f.Clock.SetUtcNow(AttendanceFixture.Start.AddDays(2));
         await AssertInvalid(f, second);
 
-        f.Clock.Now = AttendanceFixture.Start;
+        // De vuelta al día del partido: AdjustTime deja retrasar el reloj (SetUtcNow no).
+        f.Clock.AdjustTime(AttendanceFixture.Start);
         await f.RemoveLink(f.ClubUser).Handle(new(f.Today.Id), default);
         await AssertInvalid(f, second);
 
@@ -350,7 +351,7 @@ public class BoxOfficeTests
         Assert.Equal(ErrorCode.AttendanceLicenseRequired, unlicensed.Code);
 
         f.Licensed = true;
-        f.Club.AddTeam(f.Third.Id, f.Clock.Now);
+        f.Club.AddTeam(f.Third.Id, f.Clock.GetUtcNow());
         f.Club.RemoveTeam(f.Team.Id);
         await AssertInvalid(f, token);
     }

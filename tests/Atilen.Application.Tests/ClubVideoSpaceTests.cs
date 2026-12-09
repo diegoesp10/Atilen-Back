@@ -138,18 +138,13 @@ public class ClubVideoSpaceTests
                 _ => throw new NotSupportedException(method),
             }),
             new Catalog(),
-            new FixedClock(Now));
+            new FakeTimeProvider(Now));
     }
 
     private sealed class Catalog : ILicensingCatalog
     {
         public Task<LicensingSettings> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(LicensingSettings.CreateDefault(Now));
         public void Invalidate() { }
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

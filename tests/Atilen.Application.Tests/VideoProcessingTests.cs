@@ -229,7 +229,7 @@ public class VideoProcessorTests
         world.Transcoder.Probe = new VideoProbe(100, 1920, 1080, 8_000_000, "h264", "aac", "mp4");
         world.Transcoder.Result = new TranscodeResult(1_000_000, 100, 1080);
         world.Transcoder.ProgressSteps = [10, 20, 30];
-        world.Transcoder.BeforeProgress = () => world.Clock.Now += TimeSpan.FromSeconds(3);
+        world.Transcoder.BeforeProgress = () => world.Clock.Advance(TimeSpan.FromSeconds(3));
 
         await world.Processor.ClaimNextAsync(default);
         var savesBefore = world.UnitOfWork.Saves;
@@ -461,7 +461,7 @@ public class VideoProcessorTests
 
     private sealed class World
     {
-        public readonly ManualClock Clock = new() { Now = Start };
+        public readonly FakeTimeProvider Clock = new(Start);
         public readonly FakeVideos Videos = new();
         public readonly FakeStorage Storage = new();
         public readonly FakeTranscoder Transcoder = new();
@@ -500,12 +500,6 @@ public class VideoProcessorTests
             ((ClubAsStaffTests.StoreProxy)(object)stub).Call = call;
             return stub;
         }
-    }
-
-    private sealed class ManualClock : TimeProvider
-    {
-        public DateTimeOffset Now;
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private sealed class FakeVideos : IMatchVideoStore

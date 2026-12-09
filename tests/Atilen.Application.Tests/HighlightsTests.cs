@@ -620,7 +620,7 @@ public class HighlightsTests
     {
         public const long VideoBytes = 2_700_000_000;
 
-        public Clock Clock { get; } = new(new DateTimeOffset(2026, 12, 6, 18, 0, 0, TimeSpan.Zero));
+        public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 6, 18, 0, 0, TimeSpan.Zero));
         public Club Club { get; }
         public AccountLicense License { get; }
         public Team Team { get; } = Team.Create("CD Vallobín", "VAL", null);
@@ -1059,13 +1059,6 @@ public class HighlightsTests
         public void Add(Highlight highlight) => Items.Add(highlight);
 
         public void Remove(Highlight highlight) => Items.Remove(highlight);
-    }
-
-    public sealed class Clock(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset _now = now;
-        public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(TimeSpan by) => _now += by;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

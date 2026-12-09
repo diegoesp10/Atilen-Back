@@ -137,7 +137,7 @@ public class LicenseAlertTests
                     Stub<ILicenseGate>((method, _) => method == nameof(ILicenseGate.IsCoveredByClubAsync)
                         ? Task.FromResult(covered)
                         : throw new Exception($"Unexpected call: {method}")),
-                    new Clock(new DateTimeOffset(day.ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero)))
+                    new FakeTimeProvider(new DateTimeOffset(day.ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero)))
                 .SyncAsync(license, null, default);
     }
 
@@ -179,10 +179,5 @@ public class LicenseAlertTests
     {
         public Task<LicensingSettings> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(settings);
         public void Invalidate() { }
-    }
-
-    private sealed class Clock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }

@@ -248,7 +248,7 @@ public class VideoViewsTests
 
     private sealed class Fixture
     {
-        public ManualClock Clock { get; } = new(DateTimeOffset.UtcNow);
+        public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
         public Club Club { get; }
         public Coach Uploader { get; }
         public Coach Assistant { get; }
@@ -405,13 +405,6 @@ public class VideoViewsTests
         public void Add(MatchVideoView view) => Rows.Add(view);
 
         public void Remove(MatchVideoView view) => Rows.Remove(view);
-    }
-
-    public sealed class ManualClock(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset _now = now;
-        public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(TimeSpan by) => _now += by;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

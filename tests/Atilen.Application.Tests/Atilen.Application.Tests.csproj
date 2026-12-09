@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
@@ -23,6 +24,9 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- Los dobles comunes (Support/) y el reloj falso de Microsoft, en todos los tests sin repetir el using. -->
+    <Using Include="Atilen.Application.Tests.Support" />
+    <Using Include="Microsoft.Extensions.Time.Testing" />
   </ItemGroup>
 
   <ItemGroup>

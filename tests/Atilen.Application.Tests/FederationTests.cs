@@ -140,7 +140,7 @@ public class FederationTests
     public async Task The_admin_puts_changes_and_removes_the_email_of_the_national_federation_and_of_each_community()
     {
         var world = new World();
-        var handler = new SetFederationHandler(world.Directory(), world.ContactStore(), new NoSaves(), new FixedClock(Now));
+        var handler = new SetFederationHandler(world.Directory(), world.ContactStore(), new NoSaves(), new FakeTimeProvider(Now));
 
         await handler.Handle(new SetFederationCommand(null, "competiciones@rfef.test", "Comité de Competición"), default);
         await handler.Handle(new SetFederationCommand(Community.Asturias, "vieja@rffpa.test", null), default);
@@ -160,7 +160,7 @@ public class FederationTests
     public async Task A_community_outside_the_list_is_refused()
     {
         var world = new World();
-        var handler = new SetFederationHandler(world.Directory(), world.ContactStore(), new NoSaves(), new FixedClock(Now));
+        var handler = new SetFederationHandler(world.Directory(), world.ContactStore(), new NoSaves(), new FakeTimeProvider(Now));
 
         var error = await Assert.ThrowsAsync<NotFoundException>(() => handler.Handle(new SetFederationCommand((Community)99, "a@b.test", null), default));
         Assert.Equal(ErrorCode.FederationCommunityNotFound, error.Code);
@@ -303,11 +303,6 @@ public class FederationTests
     private sealed class NoSaves : IUnitOfWork
     {
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

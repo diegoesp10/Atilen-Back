@@ -822,7 +822,7 @@ public class TrainingAlertTests
 
     private sealed class Fixture
     {
-        public FakeClock Clock { get; } = new(Now);
+        public FakeTimeProvider Clock { get; } = new(Now);
         public Club Club { get; } = Club.Register(Guid.NewGuid(), "CD Vallobín", Now);
         public Team Team { get; } = Team.Create("CD Vallobín", "VAL", null);
         public Team Rival { get; } = Team.Create("Real Titánico", "TIT", null);
@@ -1084,12 +1084,5 @@ public class TrainingAlertTests
     {
         public bool IsAuthenticated => true;
         public AccountType? AccountType => Type;
-    }
-
-    public sealed class FakeClock(DateTimeOffset start) : TimeProvider
-    {
-        private DateTimeOffset _now = start;
-        public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(TimeSpan by) => _now += by;
     }
 }

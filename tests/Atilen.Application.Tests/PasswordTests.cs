@@ -183,13 +183,6 @@ public class PasswordTests
         new Claim(AuthClaims.SessionStamp, stamp),
     ], "test"));
 
-    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset _now = now;
-        public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(TimeSpan by) => _now += by;
-    }
-
     // Identity de verdad (mismas reglas que la API) sobre una base temporal que se borra al terminar.
     private sealed class IdentityFixture : IAsyncDisposable
     {
@@ -200,7 +193,7 @@ public class PasswordTests
         {
             _provider = provider;
             _scope = provider.CreateAsyncScope();
-            Clock = (ManualClock)provider.GetRequiredService<TimeProvider>();
+            Clock = (FakeTimeProvider)provider.GetRequiredService<TimeProvider>();
             Sessions = provider.GetRequiredService<SessionStamps>();
             Users = _scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             Identity = new IdentityService(Users, Sessions, Microsoft.Extensions.Options.Options.Create(new AccountLockoutOptions()), Clock, provider.GetRequiredService<ILogger<IdentityService>>());
@@ -208,7 +201,7 @@ public class PasswordTests
             WithoutLockout = new IdentityService(Users, Sessions, Microsoft.Extensions.Options.Options.Create(new AccountLockoutOptions { Enabled = false }), Clock, provider.GetRequiredService<ILogger<IdentityService>>());
         }
 
-        public ManualClock Clock { get; }
+        public FakeTimeProvider Clock { get; }
         public SessionStamps Sessions { get; }
         public UserManager<ApplicationUser> Users { get; }
         public IdentityService Identity { get; }
@@ -232,7 +225,7 @@ public class PasswordTests
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddMemoryCache();
-            services.AddSingleton<TimeProvider>(new ManualClock(new DateTimeOffset(2026, 10, 27, 12, 0, 0, TimeSpan.Zero)));
+            services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 12, 0, 0, TimeSpan.Zero)));
             services.AddDbContext<AppDbContext>(o => o.UseSqlServer(
                 $"Server=localhost;Database={database};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10"));
             services.AddIdentityCore<ApplicationUser>(IdentitySetup.Configure)

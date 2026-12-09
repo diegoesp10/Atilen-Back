@@ -716,7 +716,7 @@ public class VideoAnalysisProcessorTests
         Assert.Null(await world.Processor.OpenVideoAsync(world.Caller, Guid.NewGuid(), expires, signature, default));
         Assert.Null(await world.Processor.OpenVideoAsync(world.Caller, video.Id, expires + 3600, signature, default));
         Assert.Null(await world.Processor.OpenVideoAsync(world.Caller, video.Id, expires, null, default));
-        world.Clock.Now = job.Video.DownloadExpiresAt.AddSeconds(1);
+        world.Clock.SetUtcNow(job.Video.DownloadExpiresAt.AddSeconds(1));
         Assert.Null(await world.Processor.OpenVideoAsync(world.Caller, video.Id, expires, signature, default));
     }
 
@@ -747,7 +747,7 @@ public class VideoAnalysisProcessorTests
         var first = (await world.Processor.ClaimAsync(world.Caller, default))!;
 
         // Se cortó la conexión antes de la respuesta: el mismo proceso lo vuelve a pedir y recibe el mismo, sin gastar otro intento.
-        world.Clock.Now += TimeSpan.FromMinutes(1);
+        world.Clock.Advance(TimeSpan.FromMinutes(1));
         var again = (await world.Processor.ClaimAsync(world.Caller, default))!;
 
         Assert.Equal((first.AnalysisId, 1), (again.AnalysisId, again.Attempt));
@@ -868,21 +868,21 @@ public class VideoAnalysisProcessorTests
         Assert.Equal(("teams", 0), (analysis.Stage, analysis.Progress));
         Assert.Equal("Equipos separados: CD Vallobín de gris", analysis.Log.Single().Text);
 
-        world.Clock.Now += TimeSpan.FromSeconds(3);
+        world.Clock.Advance(TimeSpan.FromSeconds(3));
         await world.Processor.ReportAsync(world.Caller, job.AnalysisId,
             new AnalyzerReport(30, new VideoAnalysisLive("tracking", false, VideoSecond: 1500, PlayersTracked: 20, BallSeenPct: 55.5m)), default);
         var live = VideoAnalysisProcessor.ReadLive(analysis.LiveJson)!;
         Assert.Equal(("tracking", 30, (int?)1500, (int?)20, (decimal?)55.5m), (analysis.Stage, analysis.Progress, live.VideoSecond, live.PlayersTracked, live.BallSeenPct));
-        Assert.Equal(world.Clock.Now, analysis.HeartbeatAt);
+        Assert.Equal(world.Clock.GetUtcNow(), analysis.HeartbeatAt);
 
         // Sin nada nuevo, el latido del análisis se guarda como mucho cada 15 s (el trabajador pregunta cada pocos).
         var saves = world.UnitOfWork.Saves;
-        world.Clock.Now += TimeSpan.FromSeconds(3);
+        world.Clock.Advance(TimeSpan.FromSeconds(3));
         Assert.Equal(AnalyzerCommand.Continue, await world.Processor.ReportAsync(world.Caller, job.AnalysisId, new AnalyzerReport(), default));
         Assert.Equal(saves, world.UnitOfWork.Saves);
-        world.Clock.Now += TimeSpan.FromSeconds(13);
+        world.Clock.Advance(TimeSpan.FromSeconds(13));
         await world.Processor.ReportAsync(world.Caller, job.AnalysisId, new AnalyzerReport(), default);
-        Assert.Equal((saves + 1, (DateTimeOffset?)world.Clock.Now), (world.UnitOfWork.Saves, analysis.HeartbeatAt));
+        Assert.Equal((saves + 1, (DateTimeOffset?)world.Clock.GetUtcNow()), (world.UnitOfWork.Saves, analysis.HeartbeatAt));
     }
 
     [Fact]
@@ -893,15 +893,15 @@ public class VideoAnalysisProcessorTests
         var job = (await world.Processor.ClaimAsync(world.Caller, default))!;
         var analysis = world.Analyses.Items.Single();
 
-        analysis.Pause(world.Clock.Now);
+        analysis.Pause(world.Clock.GetUtcNow());
         Assert.Equal(AnalyzerCommand.Pause, await world.Processor.ReportAsync(world.Caller, job.AnalysisId, new AnalyzerReport(Live: new VideoAnalysisLive("tracking", true)), default));
         // En pausa sigue siendo suyo: si lo vuelve a pedir, le llega pausado.
         Assert.True((await world.Processor.ClaimAsync(world.Caller, default))!.Paused);
 
-        analysis.Resume(world.Clock.Now.AddMinutes(2));
+        analysis.Resume(world.Clock.GetUtcNow().AddMinutes(2));
         Assert.Equal(AnalyzerCommand.Continue, await world.Processor.ReportAsync(world.Caller, job.AnalysisId, new AnalyzerReport(), default));
 
-        analysis.Cancel(world.Clock.Now);
+        analysis.Cancel(world.Clock.GetUtcNow());
         var saves = world.UnitOfWork.Saves;
         Assert.Equal(AnalyzerCommand.Stop, await world.Processor.ReportAsync(world.Caller, job.AnalysisId, new AnalyzerReport(40, Log: ["sigue"]), default));
         Assert.Equal(saves, world.UnitOfWork.Saves);
@@ -931,7 +931,7 @@ public class VideoAnalysisProcessorTests
         var (expires, signature) = AnalysisWorld.LinkParts(job.Video.DownloadPath);
 
         // Al eliminar el vídeo se va también su análisis.
-        video.Delete(world.Clock.Now);
+        video.Delete(world.Clock.GetUtcNow());
         world.Analyses.Remove(world.Analyses.Items.Single());
 
         Assert.Equal(AnalyzerCommand.Stop, await world.Processor.ReportAsync(world.Caller, job.AnalysisId, new AnalyzerReport(50), default));
@@ -985,16 +985,16 @@ public class VideoAnalysisProcessorTests
         var restarted = new AnalyzerCaller("local", "EQUIPO-GPU:5151");
 
         // Otro trabajador que arranca, o el mismo equipo sin ser su primer latido: lo que está vivo no se toca.
-        world.Clock.Now += TimeSpan.FromMinutes(5);
-        Assert.Equal(0, (await world.Processor.HeartbeatAsync(world.Other, new AnalyzerHeartbeatRequest(world.Clock.Now, Fresh: true), default)).Recovered);
-        Assert.Equal(0, (await world.Processor.HeartbeatAsync(restarted, new AnalyzerHeartbeatRequest(world.Clock.Now), default)).Recovered);
+        world.Clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(0, (await world.Processor.HeartbeatAsync(world.Other, new AnalyzerHeartbeatRequest(world.Clock.GetUtcNow(), Fresh: true), default)).Recovered);
+        Assert.Equal(0, (await world.Processor.HeartbeatAsync(restarted, new AnalyzerHeartbeatRequest(world.Clock.GetUtcNow()), default)).Recovered);
         Assert.Equal(VideoAnalysisStatus.Running, analysis.Status);
 
         // Al arrancar otra vez en ese equipo, lo del proceso anterior (que ya no existe) vuelve a la cola sin esperar a que caduque.
-        Assert.Equal(1, (await world.Processor.HeartbeatAsync(restarted, new AnalyzerHeartbeatRequest(world.Clock.Now, Fresh: true), default)).Recovered);
+        Assert.Equal(1, (await world.Processor.HeartbeatAsync(restarted, new AnalyzerHeartbeatRequest(world.Clock.GetUtcNow(), Fresh: true), default)).Recovered);
         Assert.Equal((VideoAnalysisStatus.Pending, 1, null), (analysis.Status, analysis.Attempts, analysis.WorkerId));
         Assert.Contains("se paró a medias", analysis.Error);
-        Assert.Equal(world.Clock.Now, world.Heartbeats.LastSeen);
+        Assert.Equal(world.Clock.GetUtcNow(), world.Heartbeats.LastSeen);
     }
 
     [Fact]
@@ -1006,13 +1006,13 @@ public class VideoAnalysisProcessorTests
         var analysis = world.Analyses.Items.Single();
 
         // Más de 10 min sin avisos (Analysis:LeaseMinutes): el siguiente latido de cualquiera lo devuelve a la cola.
-        world.Clock.Now += TimeSpan.FromMinutes(11);
-        Assert.Equal(1, (await world.Processor.HeartbeatAsync(world.Other, new AnalyzerHeartbeatRequest(world.Clock.Now), default)).Recovered);
+        world.Clock.Advance(TimeSpan.FromMinutes(11));
+        Assert.Equal(1, (await world.Processor.HeartbeatAsync(world.Other, new AnalyzerHeartbeatRequest(world.Clock.GetUtcNow()), default)).Recovered);
         Assert.Equal(VideoAnalysisStatus.Pending, analysis.Status);
 
         // Segundo intento (MaxAttempts = 2) y vuelve a morir: ya no se reintenta.
         Assert.Equal(analysis.Id, (await world.Processor.ClaimAsync(world.Other, default))!.AnalysisId);
-        world.Clock.Now += TimeSpan.FromMinutes(11);
+        world.Clock.Advance(TimeSpan.FromMinutes(11));
         Assert.Null(await world.Processor.ClaimAsync(world.Caller, default));
         Assert.Equal((VideoAnalysisStatus.Failed, 2), (analysis.Status, analysis.Attempts));
     }
@@ -1026,12 +1026,12 @@ public class VideoAnalysisProcessorTests
         var analysis = world.Analyses.Items.Single();
 
         // Un cuarto de hora sin conexión: el alquiler caducó, pero vuelve el mismo proceso y nadie se lo ha quitado.
-        world.Clock.Now += TimeSpan.FromMinutes(15);
+        world.Clock.Advance(TimeSpan.FromMinutes(15));
         Assert.Equal(0, (await world.Processor.HeartbeatAsync(world.Caller, new AnalyzerHeartbeatRequest(AnalysisWorld.Start), default)).Recovered);
         Assert.Equal(job.AnalysisId, (await world.Processor.ClaimAsync(world.Caller, default))!.AnalysisId);
         Assert.Equal(AnalyzerCommand.Continue, await world.Processor.ReportAsync(world.Caller, job.AnalysisId, new AnalyzerReport(60), default));
 
-        Assert.Equal((VideoAnalysisStatus.Running, 1, (DateTimeOffset?)world.Clock.Now), (analysis.Status, analysis.Attempts, analysis.HeartbeatAt));
+        Assert.Equal((VideoAnalysisStatus.Running, 1, (DateTimeOffset?)world.Clock.GetUtcNow()), (analysis.Status, analysis.Attempts, analysis.HeartbeatAt));
     }
 
     [Fact]
@@ -1041,10 +1041,10 @@ public class VideoAnalysisProcessorTests
         await world.Queue.EnqueueAsync(world.ReadyVideo(), default);
         var analysis = world.Analyses.Items.Single();
 
-        analysis.Pause(world.Clock.Now);
+        analysis.Pause(world.Clock.GetUtcNow());
         Assert.Null(await world.Processor.ClaimAsync(world.Caller, default));
 
-        analysis.Resume(world.Clock.Now.AddMinutes(3));
+        analysis.Resume(world.Clock.GetUtcNow().AddMinutes(3));
         Assert.Equal((VideoAnalysisStatus.Pending, 180), (analysis.Status, analysis.PausedSeconds));
         var job = (await world.Processor.ClaimAsync(world.Caller, default))!;
         Assert.Equal((analysis.Id, false, VideoAnalysisStatus.Running), (job.AnalysisId, job.Paused, analysis.Status));
@@ -1057,14 +1057,14 @@ public class VideoAnalysisProcessorTests
         await world.Queue.EnqueueAsync(world.ReadyVideo(), default);
         await world.Processor.ClaimAsync(world.Caller, default);
         var analysis = world.Analyses.Items.Single();
-        analysis.Pause(world.Clock.Now);
+        analysis.Pause(world.Clock.GetUtcNow());
 
-        world.Clock.Now += TimeSpan.FromMinutes(11);
-        Assert.Equal(1, (await world.Processor.HeartbeatAsync(world.Other, new AnalyzerHeartbeatRequest(world.Clock.Now), default)).Recovered);
+        world.Clock.Advance(TimeSpan.FromMinutes(11));
+        Assert.Equal(1, (await world.Processor.HeartbeatAsync(world.Other, new AnalyzerHeartbeatRequest(world.Clock.GetUtcNow()), default)).Recovered);
         Assert.Equal((VideoAnalysisStatus.Paused, null, false), (analysis.Status, analysis.WorkerId, analysis.IsWorking));
         Assert.Null(await world.Processor.ClaimAsync(world.Other, default));
 
-        analysis.Resume(world.Clock.Now);
+        analysis.Resume(world.Clock.GetUtcNow());
         Assert.Equal(VideoAnalysisStatus.Pending, analysis.Status);
     }
 
@@ -1077,11 +1077,11 @@ public class VideoAnalysisProcessorTests
         var analysis = world.Analyses.Items.Single();
 
         // Lo pausan a los 10 minutos, lo reanudan a la media hora y termina 5 minutos después.
-        world.Clock.Now += TimeSpan.FromMinutes(10);
-        analysis.Pause(world.Clock.Now);
-        world.Clock.Now += TimeSpan.FromMinutes(20);
-        analysis.Resume(world.Clock.Now);
-        world.Clock.Now += TimeSpan.FromMinutes(5);
+        world.Clock.Advance(TimeSpan.FromMinutes(10));
+        analysis.Pause(world.Clock.GetUtcNow());
+        world.Clock.Advance(TimeSpan.FromMinutes(20));
+        analysis.Resume(world.Clock.GetUtcNow());
+        world.Clock.Advance(TimeSpan.FromMinutes(5));
         await world.Processor.CompleteAsync(world.Caller, job.AnalysisId, VideoAnalysisSamples.Result(job.JobRunId), default);
 
         Assert.Equal((VideoAnalysisStatus.Ready, 1200), (analysis.Status, analysis.PausedSeconds));
@@ -1132,7 +1132,7 @@ public class VideoAnalysisProcessorTests
         var world = new AnalysisWorld();
         var kept = world.ReadyVideo();
         var deleted = world.ReadyVideo();
-        deleted.Delete(world.Clock.Now);
+        deleted.Delete(world.Clock.GetUtcNow());
         var unknown = Guid.NewGuid();
 
         var gone = await world.Processor.GoneAsync(new AnalyzerGoneRequest([kept.Id, deleted.Id, unknown, deleted.Id]), default);
@@ -1205,7 +1205,7 @@ internal sealed class AnalysisWorld
 {
     public static readonly DateTimeOffset Start = new(2026, 11, 6, 10, 0, 0, TimeSpan.Zero);
 
-    public readonly ManualClock Clock = new() { Now = Start };
+    public readonly FakeTimeProvider Clock = new(Start);
     public readonly FakeVideoStore Videos = new();
     public readonly FakeAnalysisStore Analyses = new();
     public readonly FakeAnalyzerHeartbeats Heartbeats = new();
@@ -1293,12 +1293,6 @@ internal static class TestStub
         ((ClubAsStaffTests.StoreProxy)(object)stub).Call = call;
         return stub;
     }
-}
-
-internal sealed class ManualClock : TimeProvider
-{
-    public DateTimeOffset Now;
-    public override DateTimeOffset GetUtcNow() => Now;
 }
 
 internal sealed class FakeVideoStore : IMatchVideoStore

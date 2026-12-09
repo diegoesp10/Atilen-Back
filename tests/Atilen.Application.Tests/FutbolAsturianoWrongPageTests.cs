@@ -84,10 +84,11 @@ public class FutbolAsturianoWrongPageTests
     public void A_page_is_the_one_asked_for_only_if_its_body_says_so(string html, bool isThePost) =>
         Assert.Equal(isThePost, WordPressPage.IsPost(html, 15383));
 
+    // Los reintentos esperan 2 s y 4 s: aquí no se espera.
     private static FutbolAsturianoFootballDataProvider Provider(Site site) => new(
         new HttpClient(site) { BaseAddress = new Uri("https://www.futbolasturiano.es/wp-json/") },
         Options.Create(new FootballDataOptions { FutbolAsturiano = new FutbolAsturianoOptions { RequestDelayMs = 0 } }),
-        new NoWaitClock(),
+        new InstantTimers(),
         NullLogger<FutbolAsturianoFootballDataProvider>.Instance);
 
     private static Reply Json(string body) => new(body, "application/json");
@@ -137,12 +138,5 @@ public class FutbolAsturianoWrongPageTests
                 Content = new StringContent(reply.Body, Encoding.UTF8, reply.MediaType),
             });
         }
-    }
-
-    // Los reintentos esperan 2 s y 4 s: aquí no se espera.
-    private sealed class NoWaitClock : TimeProvider
-    {
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
-            base.CreateTimer(callback, state, TimeSpan.Zero, period);
     }
 }

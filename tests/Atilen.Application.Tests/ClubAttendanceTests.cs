@@ -173,7 +173,7 @@ public class ClubAttendanceTests
         var f = new AttendanceFixture();
         await f.Record(f.ClubUser).Handle(new(f.Played.Id, 60, [new(null, "General", 500, 120), new(null, "Socios", 300, 50)], null, null), default);
         // Lo que se apuntó antes de un partido de fuera (antes solo había una taquilla por partido de cualquier lado) no sale.
-        f.Attendances.Add(AttendanceFixture.Recorded(f.Club.Id, f.Team.Id, f.Away.Id, 40, f.Clock.Now));
+        f.Attendances.Add(AttendanceFixture.Recorded(f.Club.Id, f.Team.Id, f.Away.Id, 40, f.Clock.GetUtcNow()));
 
         var season = await f.Get(f.ClubUser).Handle(new(null), default);
 
@@ -197,7 +197,7 @@ public class ClubAttendanceTests
     public async Task A_cancelled_match_is_listed_only_if_it_already_had_its_ticket_office()
     {
         var f = new AttendanceFixture();
-        f.Attendances.Add(AttendanceFixture.Recorded(f.Club.Id, f.Team.Id, f.Cancelled.Id, 35, f.Clock.Now));
+        f.Attendances.Add(AttendanceFixture.Recorded(f.Club.Id, f.Team.Id, f.Cancelled.Id, 35, f.Clock.GetUtcNow()));
 
         var season = await f.Get(f.ClubUser).Handle(new(null), default);
 
@@ -229,7 +229,7 @@ public class ClubAttendanceTests
         var f = new AttendanceFixture();
         await f.Record(f.ClubUser).Handle(new(f.Played.Id, 60, [new(null, "General", 500, 120), new(null, "Socios", 300, 50)], "Lluvia; poca gente", null), default);
         await f.Record(f.ClubUser).Handle(new(f.Today.Id, 10, [new(null, "General", 500, 30)], null, null), default);
-        f.Attendances.Add(AttendanceFixture.Recorded(f.Club.Id, f.Team.Id, f.Away.Id, 40, f.Clock.Now));
+        f.Attendances.Add(AttendanceFixture.Recorded(f.Club.Id, f.Team.Id, f.Away.Id, 40, f.Clock.GetUtcNow()));
 
         var export = await f.Export(f.ClubUser).Handle(new(null), default);
 
@@ -396,7 +396,7 @@ internal sealed class AttendanceFixture
     public Match Foreign { get; }
     public MemoryAttendances Attendances { get; } = new();
     public List<OwnMatch> OwnMatches { get; } = [];
-    public ManualClock Clock { get; } = new() { Now = Start };
+    public FakeTimeProvider Clock { get; } = new(Start);
     public AttendanceUser ClubUser => new(Club.UserId, ClubId: Club.Id, Type: AccountType.Club);
     public static AttendanceUser Anonymous => new(null);
     public int Saves { get; private set; }

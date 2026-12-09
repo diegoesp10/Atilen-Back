@@ -11,7 +11,7 @@ public class DataLoadingTests
     [Fact]
     public async Task Public_data_is_read_once_until_it_changes_or_expires()
     {
-        var clock = new MovableClock(new DateTimeOffset(2026, 11, 16, 10, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 16, 10, 0, 0, TimeSpan.Zero));
         var cache = new PublicDataCache(clock);
         var reads = 0;
         Task<string> Load(CancellationToken _) => Task.FromResult($"lectura {++reads}");
@@ -24,25 +24,25 @@ public class DataLoadingTests
         cache.Invalidate();
         Assert.Equal("lectura 2", await cache.GetAsync("liga", tags, Load, default));
 
-        clock.Now += PublicDataCache.Lifetime + TimeSpan.FromSeconds(1);
+        clock.Advance(PublicDataCache.Lifetime + TimeSpan.FromSeconds(1));
         Assert.Equal("lectura 3", await cache.GetAsync("liga", tags, Load, default));
     }
 
     [Fact]
     public async Task The_cache_drops_what_expired_and_never_grows_past_its_cap()
     {
-        var clock = new MovableClock(new DateTimeOffset(2026, 11, 26, 18, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 26, 18, 0, 0, TimeSpan.Zero));
         var cache = new PublicDataCache(clock);
         string[] tags = [PublicTags.Rosters];
 
         for (var i = 0; i < 10; i++) await cache.GetAsync($"equipo {i}", tags, _ => Task.FromResult("ficha"), default);
-        clock.Now += PublicDataCache.Lifetime + TimeSpan.FromSeconds(1);
+        clock.Advance(PublicDataCache.Lifetime + TimeSpan.FromSeconds(1));
         await cache.GetAsync("otro equipo", tags, _ => Task.FromResult("ficha"), default);
         Assert.Equal(1, cache.Count);
 
         for (var i = 0; i < PublicDataCache.MaxEntries + 50; i++)
         {
-            clock.Now += TimeSpan.FromMilliseconds(1);
+            clock.Advance(TimeSpan.FromMilliseconds(1));
             await cache.GetAsync($"ficha {i}", tags, _ => Task.FromResult("ficha"), default);
         }
         Assert.InRange(cache.Count, 1, PublicDataCache.MaxEntries);
@@ -163,11 +163,5 @@ public class DataLoadingTests
         {
             public void Dispose() => scope.Closed++;
         }
-    }
-
-    private sealed class MovableClock(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 }

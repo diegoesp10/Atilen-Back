@@ -20,7 +20,7 @@ public class PreviewAccuracyTests
     private static readonly DateTimeOffset Start = new(2026, 9, 6, 17, 0, 0, TimeSpan.Zero);
 
     private readonly MemoryChecks _checks = new();
-    private readonly FakeClock _clock = new(Start.AddDays(40));
+    private readonly FakeTimeProvider _clock = new(Start.AddDays(40));
 
     private readonly Team[] _teams = Enumerable.Range(0, 6).Select(i => Team.Create($"Equipo {i}", $"EQ{i}", null)).ToArray();
     private readonly Competition _first = Competition.Create("1ª AsturFútbol", "1ª AsturFútbol", CompetitionLevel.Regional, 1, null, "Asturias", null);
@@ -414,14 +414,5 @@ public class PreviewAccuracyTests
             _removed.Clear();
             return Task.FromResult(count);
         }
-    }
-
-    private sealed class FakeClock(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset _now = now;
-
-        public void Advance(TimeSpan by) => _now += by;
-
-        public override DateTimeOffset GetUtcNow() => _now;
     }
 }

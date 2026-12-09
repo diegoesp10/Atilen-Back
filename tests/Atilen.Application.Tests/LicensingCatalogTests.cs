@@ -23,17 +23,11 @@ public class LicensingCatalogTests
         public void Add(LicensingSettings settings) => Settings = settings;
     }
 
-    private sealed class MovableClock(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
     [Fact]
     public async Task Reads_the_database_once_until_the_cache_expires_or_is_invalidated()
     {
         var store = new CountingStore(LicensingSettings.CreateDefault(Now));
-        var clock = new MovableClock(Now);
+        var clock = new FakeTimeProvider(Now);
         var catalog = new LicensingCatalog(store, new LicensingCatalogCache(), clock);
 
         await catalog.GetAsync();
@@ -44,7 +38,7 @@ public class LicensingCatalogTests
         await catalog.GetAsync();
         Assert.Equal(2, store.Reads);
 
-        clock.Now += LicensingCatalogCache.Lifetime;
+        clock.Advance(LicensingCatalogCache.Lifetime);
         await catalog.GetAsync();
         Assert.Equal(3, store.Reads);
     }
@@ -52,7 +46,7 @@ public class LicensingCatalogTests
     [Fact]
     public async Task Without_a_row_it_falls_back_to_the_default_prices()
     {
-        var catalog = new LicensingCatalog(new CountingStore(null), new LicensingCatalogCache(), new MovableClock(Now));
+        var catalog = new LicensingCatalog(new CountingStore(null), new LicensingCatalogCache(), new FakeTimeProvider(Now));
 
         var settings = await catalog.GetAsync();
 

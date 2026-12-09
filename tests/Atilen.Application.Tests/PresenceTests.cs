@@ -6,7 +6,7 @@ namespace Atilen.Application.Tests;
 // Gente en sesión: cada inicio de sesión con su última señal, solo en memoria.
 public class PresenceTests
 {
-    private readonly ManualClock _clock = new(new DateTimeOffset(2026, 10, 28, 18, 0, 0, TimeSpan.Zero));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 10, 28, 18, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public void A_session_is_online_then_idle_and_disappears_after_thirty_minutes()
@@ -87,12 +87,5 @@ public class PresenceTests
         public Guid? CoachId => null;
         public Guid? ClubId => null;
         public bool IsAdmin => true;
-    }
-
-    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset _now = now;
-        public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(TimeSpan by) => _now += by;
     }
 }

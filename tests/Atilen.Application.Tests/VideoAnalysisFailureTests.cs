@@ -22,7 +22,7 @@ public class VideoAnalysisFailureTests
 
         await ReportStageAsync(world, job, "models", AnalysisWorld.Start.AddSeconds(90));
         await ReportStageAsync(world, job, "tracking", AnalysisWorld.Start.AddSeconds(130));
-        world.Clock.Now = AnalysisWorld.Start.AddMinutes(47).AddSeconds(10);
+        world.Clock.SetUtcNow(AnalysisWorld.Start.AddMinutes(47).AddSeconds(10));
         var ack = await world.Processor.FailAsync(world.Caller, job.AnalysisId, new AnalyzerFailure(
             job.JobRunId, "El analizador devolvió 1:\n  RuntimeError: CUDA out of memory", Definitive: true, VideoAnalysisFailureCause.Crashed,
             "Traceback (most recent call last):\n  File \"<analizador>\\tt_analisis\\analizador.py\", line 300\nRuntimeError: CUDA out of memory",
@@ -56,7 +56,7 @@ public class VideoAnalysisFailureTests
         await world.Processor.FailAsync(world.Caller, job.AnalysisId, new AnalyzerFailure(job.JobRunId, "Se cortó la red", false, Diagnostics: "primer intento"), default);
         Assert.Equal((VideoAnalysisStatus.Pending, VideoAnalysisFailureCause.Unknown, null), (analysis.Status, analysis.FailureCause, analysis.Analyzer));
 
-        world.Clock.Now = AnalysisWorld.Start.AddMinutes(1);
+        world.Clock.SetUtcNow(AnalysisWorld.Start.AddMinutes(1));
         job = (await world.Processor.ClaimAsync(world.Caller, default))!;
         Assert.Null(analysis.FailureCause);
         await world.Processor.FailAsync(world.Caller, job.AnalysisId,
@@ -66,8 +66,8 @@ public class VideoAnalysisFailureTests
         Assert.Equal((2, "segundo intento", VideoAnalysisFailureCause.Hung), (detail.Diagnostics!.Attempt, detail.Diagnostics.Text, detail.FailureCause));
 
         // Volver a analizar: la salida de error de la petición anterior ya no explica nada.
-        world.Clock.Now = AnalysisWorld.Start.AddMinutes(2);
-        analysis.Restart(video, world.Clock.Now);
+        world.Clock.SetUtcNow(AnalysisWorld.Start.AddMinutes(2));
+        analysis.Restart(video, world.Clock.GetUtcNow());
         detail = await AdminQuery(world).Handle(new GetAdminVideoAnalysisQuery(video.Id), default);
         Assert.Equal((null, null, null), (detail.Diagnostics, detail.FailureCause, detail.Analyzer));
         Assert.Empty(detail.Stages);
@@ -81,7 +81,7 @@ public class VideoAnalysisFailureTests
         await world.Queue.EnqueueAsync(video, default);
         var job = (await world.Processor.ClaimAsync(world.Caller, default))!;
         await ReportStageAsync(world, job, "models", AnalysisWorld.Start.AddSeconds(30));
-        world.Clock.Now = AnalysisWorld.Start.AddMinutes(5);
+        world.Clock.SetUtcNow(AnalysisWorld.Start.AddMinutes(5));
 
         var detail = await AdminQuery(world).Handle(new GetAdminVideoAnalysisQuery(video.Id), default);
 
@@ -174,7 +174,7 @@ public class VideoAnalysisFailureTests
 
     private static async Task ReportStageAsync(AnalysisWorld world, AnalyzerJob job, string stage, DateTimeOffset at)
     {
-        world.Clock.Now = at;
+        world.Clock.SetUtcNow(at);
         await world.Processor.ReportAsync(world.Caller, job.AnalysisId, new AnalyzerReport(Live: new VideoAnalysisLive(stage, false)), default);
     }
 

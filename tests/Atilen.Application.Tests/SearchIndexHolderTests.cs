@@ -19,7 +19,7 @@ public class SearchIndexHolderTests
     [Fact]
     public async Task A_search_never_waits_for_the_index_to_be_rebuilt_except_the_first()
     {
-        var clock = new MovableClock(new DateTimeOffset(2026, 11, 26, 10, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 26, 10, 0, 0, TimeSpan.Zero));
         var source = new GatedCorpusSource();
         var holder = new SearchIndexHolder(
             new ServiceCollection().AddSingleton<ISearchCorpusSource>(source).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
@@ -29,7 +29,7 @@ public class SearchIndexHolderTests
         Assert.Equal(1, (await holder.GetAsync(default)).Count);
 
         // Alguien acaba de buscar: al cambiar los datos se empieza a rehacer y mientras tanto se busca en el anterior.
-        clock.Now += SearchIndexHolder.MinRebuildGap + TimeSpan.FromSeconds(1);
+        clock.Advance(SearchIndexHolder.MinRebuildGap + TimeSpan.FromSeconds(1));
         holder.Invalidate();
         var during = holder.GetAsync(default);
         Assert.True(during.IsCompletedSuccessfully);
@@ -39,7 +39,7 @@ public class SearchIndexHolderTests
         Assert.Equal(2, await CountWhenRebuilt(holder, 2));
 
         // Sin búsquedas recientes, un cambio no rehace nada hasta que alguien busca (y esa búsqueda tampoco espera).
-        clock.Now += TimeSpan.FromMinutes(11);
+        clock.Advance(TimeSpan.FromMinutes(11));
         holder.Invalidate();
         Assert.Equal(2, source.Loads);
         Assert.Equal(2, (await holder.GetAsync(default)).Count);
@@ -97,11 +97,5 @@ public class SearchIndexHolderTests
             var teams = Enumerable.Range(1, loads).Select(i => new CorpusTeam(Guid.NewGuid(), $"Equipo {i}", $"E{i}", null, null, null, null)).ToList();
             return new SearchCorpus([], teams, [], [], [], []);
         }
-    }
-
-    private sealed class MovableClock(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 }

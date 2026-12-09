@@ -117,7 +117,7 @@ public class FootballSyncScopeTests
         var provider = new FutbolAsturianoFootballDataProvider(
             new HttpClient(http) { BaseAddress = new Uri("https://www.futbolasturiano.es/wp-json/") },
             Options.Create(new FootballDataOptions { FutbolAsturiano = new FutbolAsturianoOptions { RequestDelayMs = 0 } }),
-            new FixedClock(new DateTimeOffset(2026, 10, 17, 9, 0, 0, TimeSpan.Zero)),
+            new FakeTimeProvider(new DateTimeOffset(2026, 10, 17, 9, 0, 0, TimeSpan.Zero)),
             NullLogger<FutbolAsturianoFootballDataProvider>.Instance);
 
         MatchSnapshot Known(string id, DateTimeOffset kickoff, MatchStatus status = MatchStatus.Scheduled) =>
@@ -151,7 +151,7 @@ public class FootballSyncScopeTests
         var store = Stub<IFootballSyncSettingsStore>((method, _) => method == nameof(IFootballSyncSettingsStore.GetAsync)
             ? Task.FromResult<FootballSyncSettings?>(null)
             : throw new Exception($"Unexpected call: {method}"));
-        var clock = new FixedClock(Now);
+        var clock = new FakeTimeProvider(Now);
 
         return new RunFootballSyncHandler(new FootballSyncSettingsReader(store, competitions, monitor, clock), competitions, monitor, clock);
     }
@@ -161,11 +161,6 @@ public class FootballSyncScopeTests
         var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
         ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
         return result;
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private sealed class CapturingMonitor : IJobsMonitor

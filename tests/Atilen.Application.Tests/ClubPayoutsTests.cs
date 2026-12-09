@@ -229,7 +229,7 @@ public class ClubPayoutsTests
         public Guid UserId { get; } = Guid.NewGuid();
         public Club Club { get; }
         public IClubStore Clubs { get; }
-        public ManualClock Clock { get; } = new(Start);
+        public FakeTimeProvider Clock { get; } = new(Start);
         public TestProvider Provider { get; }
         public MemoryAccounts Accounts { get; } = new();
         public MemoryPayouts Payouts { get; } = new();
@@ -385,13 +385,6 @@ public class ClubPayoutsTests
 
         public Task<PayoutState> GetPayoutAsync(string accountId, string reference, DateTimeOffset? expectedArrivalAt, CancellationToken cancellationToken) =>
             Task.FromResult(new PayoutState(expectedArrivalAt <= clock.GetUtcNow() ? PayoutProgress.Paid : PayoutProgress.InTransit, null));
-    }
-
-    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset _now = now;
-        public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(TimeSpan by) => _now += by;
     }
 
     private sealed class NoSaves : IUnitOfWork

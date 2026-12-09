@@ -71,12 +71,12 @@ public class CommitteeSanctionsSyncTests
         Assert.Equal(10, Assert.Single(f.Store.Checks).PublishedMatchday);
 
         // Una hora después no toca: ni una petición.
-        f.Clock.Now = Now.AddHours(1);
+        f.Clock.SetUtcNow(Now.AddHours(1));
         Assert.Equal(0, (await f.Run()).Checked);
         Assert.Equal(1, f.Requests);
 
         // Jugada la 11, el martes ya puede estar: el comité rebaja la de la jornada 1, retira la de la 10 y publica la 11.
-        f.Clock.Now = Sunday11.AddHours(41);
+        f.Clock.SetUtcNow(Sunday11.AddHours(41));
         f.Pages.Enqueue(
         [
             Meeting(new DateOnly(2026, 9, 15), 1, Sanction("GARCIA, IYAN", 2)),
@@ -87,7 +87,7 @@ public class CommitteeSanctionsSyncTests
 
         Assert.Equal((1, 1, 1, 1), (later.Checked, later.Added, later.Changed, later.Removed));
         Assert.Equal([(1, 2), (11, 3)], f.Store.Resolutions.OrderBy(r => r.Matchday).Select(r => (r.Matchday, r.Sanctions.Single().Matches)));
-        Assert.Equal((11, f.Clock.Now), (f.Store.Checks.Single().PublishedMatchday, f.Store.Checks.Single().CheckedAt));
+        Assert.Equal((11, f.Clock.GetUtcNow()), (f.Store.Checks.Single().PublishedMatchday, f.Store.Checks.Single().CheckedAt));
     }
 
     private static Match Game(Guid season, int matchday, DateTimeOffset kickoff) =>
@@ -104,7 +104,7 @@ public class CommitteeSanctionsSyncTests
         private readonly Season _season;
         private readonly List<Match> _matches;
 
-        public ManualClock Clock { get; } = new() { Now = Now };
+        public FakeTimeProvider Clock { get; } = new(Now);
         public FakeCommitteeStore Store { get; } = new();
         public Queue<IReadOnlyList<CommitteeMeetingData>> Pages { get; } = new();
         public int Requests { get; private set; }

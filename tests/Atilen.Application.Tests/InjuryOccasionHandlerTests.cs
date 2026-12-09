@@ -184,7 +184,7 @@ public class InjuryOccasionHandlerTests
 
         public ListInjuryOccasionsHandler Occasions() => new(CoachUser, Squads, Clubs, Matches, Teams, Trainings, Clock);
 
-        private static TimeProvider Clock => new FixedClock();
+        private static TimeProvider Clock => new FakeTimeProvider(Now);
 
         private ISquadStore Squads => Stub<ISquadStore>((method, args) => method switch
         {
@@ -280,11 +280,6 @@ public class InjuryOccasionHandlerTests
         });
 
         private static IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
-    }
-
-    private sealed class FixedClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

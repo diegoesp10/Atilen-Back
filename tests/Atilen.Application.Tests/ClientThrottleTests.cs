@@ -5,15 +5,9 @@ namespace Atilen.Application.Tests;
 
 public class ClientThrottleTests
 {
-    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
+    private static (ClientThrottle Throttle, FakeTimeProvider Clock) Create(int perWindow = 3, int perEndpoint = 2)
     {
-        public DateTimeOffset Now { get; set; } = now;
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
-    private static (ClientThrottle Throttle, ManualClock Clock) Create(int perWindow = 3, int perEndpoint = 2)
-    {
-        var clock = new ManualClock(new DateTimeOffset(2026, 10, 21, 18, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 21, 18, 0, 0, TimeSpan.Zero));
         var options = Options.Create(new ThrottlingOptions
         {
             WindowSeconds = 60,
@@ -39,11 +33,11 @@ public class ClientThrottleTests
         Assert.Equal(TimeSpan.FromMinutes(5), limited.RetryAfter);
         Assert.Equal(1, limited.Strikes);
 
-        clock.Now += TimeSpan.FromMinutes(2);
+        clock.Advance(TimeSpan.FromMinutes(2));
         Assert.Equal(ThrottleReason.Banned, throttle.Check("1.1.1.1", "GET /a", countEndpoint: false).Reason);
 
         // Pasado el bloqueo vuelve a entrar; otra IP nunca se vio afectada.
-        clock.Now += TimeSpan.FromMinutes(4);
+        clock.Advance(TimeSpan.FromMinutes(4));
         Assert.True(throttle.Check("1.1.1.1", "GET /a", countEndpoint: false).Allowed);
         Assert.True(throttle.Check("2.2.2.2", "GET /a", countEndpoint: false).Allowed);
 
@@ -51,11 +45,11 @@ public class ClientThrottleTests
         for (var i = 0; i < 3; i++) throttle.Check("1.1.1.1", "GET /a", countEndpoint: false);
         Assert.Equal(TimeSpan.FromMinutes(30), throttle.Check("1.1.1.1", "GET /a", countEndpoint: false).RetryAfter);
 
-        clock.Now += TimeSpan.FromMinutes(31);
+        clock.Advance(TimeSpan.FromMinutes(31));
         for (var i = 0; i < 3; i++) throttle.Check("1.1.1.1", "GET /a", countEndpoint: false);
         Assert.Equal(TimeSpan.FromDays(1), throttle.Check("1.1.1.1", "GET /a", countEndpoint: false).RetryAfter);
 
-        clock.Now += TimeSpan.FromDays(1).Add(TimeSpan.FromMinutes(1));
+        clock.Advance(TimeSpan.FromDays(1).Add(TimeSpan.FromMinutes(1)));
         for (var i = 0; i < 3; i++) throttle.Check("1.1.1.1", "GET /a", countEndpoint: false);
         Assert.Equal(TimeSpan.FromDays(2), throttle.Check("1.1.1.1", "GET /a", countEndpoint: false).RetryAfter);
     }
@@ -80,7 +74,7 @@ public class ClientThrottleTests
         var (throttle, clock) = Create();
 
         for (var i = 0; i < 4; i++) throttle.Check("1.1.1.1", "GET /a", countEndpoint: false);
-        clock.Now += TimeSpan.FromDays(8);
+        clock.Advance(TimeSpan.FromDays(8));
 
         for (var i = 0; i < 3; i++) throttle.Check("1.1.1.1", "GET /a", countEndpoint: false);
         var again = throttle.Check("1.1.1.1", "GET /a", countEndpoint: false);

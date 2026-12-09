@@ -257,7 +257,7 @@ public class InjuryCarryOverTests
             _ => throw new NotSupportedException(method),
         });
 
-        private static TimeProvider Clock => new FixedClock();
+        private static TimeProvider Clock => new FakeTimeProvider(Now);
 
         private ISquadStore SquadStore => Stub<ISquadStore>((method, args) => method switch
         {
@@ -324,11 +324,6 @@ public class InjuryCarryOverTests
         private static IInjuryDocumentStorage Storage => Stub<IInjuryDocumentStorage>((_, _) => Task.CompletedTask);
 
         private static IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
-    }
-
-    private sealed class FixedClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

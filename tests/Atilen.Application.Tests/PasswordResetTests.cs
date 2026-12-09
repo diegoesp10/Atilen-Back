@@ -42,7 +42,7 @@ public class PasswordResetTests
             _ => throw new NotSupportedException(name),
         });
         var outbox = new FakeOutbox();
-        var handler = new RequestPasswordResetHandler(identity, outbox, new PasswordResetLimiter(new ManualClock(Now)), NullLogger<RequestPasswordResetHandler>.Instance);
+        var handler = new RequestPasswordResetHandler(identity, outbox, new PasswordResetLimiter(new FakeTimeProvider(Now)), NullLogger<RequestPasswordResetHandler>.Instance);
 
         Assert.True(await handler.Handle(new RequestPasswordResetCommand("nadie@example.com"), default));
         Assert.Empty(outbox.Sent);
@@ -59,7 +59,7 @@ public class PasswordResetTests
     public async Task Without_email_configured_nobody_is_told_the_link_is_on_its_way()
     {
         var identity = Stub<IIdentityService>((name, _) => throw new InvalidOperationException("No debería buscar la cuenta"));
-        var handler = new RequestPasswordResetHandler(identity, new FakeOutbox(available: false), new PasswordResetLimiter(new ManualClock(Now)), NullLogger<RequestPasswordResetHandler>.Instance);
+        var handler = new RequestPasswordResetHandler(identity, new FakeOutbox(available: false), new PasswordResetLimiter(new FakeTimeProvider(Now)), NullLogger<RequestPasswordResetHandler>.Instance);
 
         var unavailable = await Assert.ThrowsAsync<ServiceUnavailableException>(() => handler.Handle(new RequestPasswordResetCommand("pelayo@example.com"), default));
         Assert.Equal(ErrorCode.EmailUnavailable, unavailable.Code);
@@ -68,7 +68,7 @@ public class PasswordResetTests
     [Fact]
     public void One_account_gets_at_most_one_link_every_two_minutes_and_five_a_day()
     {
-        var clock = new ManualClock(Now);
+        var clock = new FakeTimeProvider(Now);
         var limiter = new PasswordResetLimiter(clock);
         var account = Guid.NewGuid();
 
@@ -99,7 +99,7 @@ public class PasswordResetTests
         });
         var sessions = new TestAuthSessions();
         var open = await sessions.OpenAsync(userId, persistent: true, default);
-        var clock = new ManualClock(Now);
+        var clock = new FakeTimeProvider(Now);
         var presence = new PresenceBoard(clock);
         presence.Touch("sesion-1", userId, AccountType.Player, "pelayo@example.com", "/", "Chrome", null);
         var outbox = new FakeOutbox();
@@ -263,7 +263,7 @@ public class PasswordResetTests
                 (setup.Mode, setup.Server, setup.Sender, setup.ReplyTo, setup.HasCredentials, setup.Problem));
             Assert.Equal(new[] { "@atilen.com" }, setup.OnlyTo);
 
-            var handler = new SendTestEmailsHandler(delivery, new FakeOutbox(), new ManualClock(Now));
+            var handler = new SendTestEmailsHandler(delivery, new FakeOutbox(), new FakeTimeProvider(Now));
             var result = await handler.Handle(new SendTestEmailsCommand(" soporte@atilen.com "), default);
 
             Assert.Equal("soporte@atilen.com", result.To);
@@ -295,7 +295,7 @@ public class PasswordResetTests
         try
         {
             var options = Options.Create(new EmailOptions { Provider = "folder", WebUrl = "http://localhost:5173", Folder = folder });
-            var sender = new FolderEmailSender(options, new ManualClock(Now), NullLogger<FolderEmailSender>.Instance);
+            var sender = new FolderEmailSender(options, new FakeTimeProvider(Now), NullLogger<FolderEmailSender>.Instance);
             var email = PasswordResetEmails.Link("pelayo@example.com", "http://localhost:5173/contrasena-nueva#abc", TimeSpan.FromHours(1));
 
             await sender.SendAsync(EmailComposer.Compose(email, options.Value, Now), default);
@@ -437,11 +437,12 @@ public class PasswordResetTests
 
     private static EmailDelivery Delivery(Microsoft.Extensions.Options.IOptions<EmailOptions> options)
     {
-        var clock = new ManualClock(Now);
+        var clock = new FakeTimeProvider(Now);
         var sender = new RoutingEmailSender(options, new FolderEmailSender(options, clock, NullLogger<FolderEmailSender>.Instance), new SmtpEmailSender(options));
         return new EmailDelivery(options, sender, clock, NullLogger<EmailDelivery>.Instance);
     }
 
+    // Los reintentos esperan con TimeProvider: aquí, sin esperar.
     private static EmailOutboxWorker Worker(Microsoft.Extensions.Options.IOptions<EmailOptions> options, IEmailSender sender) =>
         new(new EmailOutbox(options), sender, options, new InstantTimers(), NullLogger<EmailOutboxWorker>.Instance);
 
@@ -487,20 +488,6 @@ public class PasswordResetTests
         }
     }
 
-    // Los reintentos esperan con TimeProvider: aquí, sin esperar.
-    private sealed class InstantTimers : TimeProvider
-    {
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
-            base.CreateTimer(callback, state, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
-    }
-
-    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset _now = now;
-        public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(TimeSpan by) => _now += by;
-    }
-
     // Identity de verdad, con el token del enlace como en la API, sobre una base temporal que se borra al terminar.
     private sealed class ResetFixture : IAsyncDisposable
     {
@@ -511,13 +498,13 @@ public class PasswordResetTests
         {
             _provider = provider;
             _scope = provider.CreateAsyncScope();
-            Clock = (ManualClock)provider.GetRequiredService<TimeProvider>();
+            Clock = (FakeTimeProvider)provider.GetRequiredService<TimeProvider>();
             Sessions = provider.GetRequiredService<SessionStamps>();
             Users = _scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             Identity = new IdentityService(Users, Sessions, Options.Create(new AccountLockoutOptions()), Clock, provider.GetRequiredService<ILogger<IdentityService>>());
         }
 
-        public ManualClock Clock { get; }
+        public FakeTimeProvider Clock { get; }
         public SessionStamps Sessions { get; }
         public UserManager<ApplicationUser> Users { get; }
         public IdentityService Identity { get; }
@@ -545,7 +532,7 @@ public class PasswordResetTests
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddMemoryCache();
-            services.AddSingleton<TimeProvider>(new ManualClock(Now));
+            services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
             services.AddDbContext<AppDbContext>(o => o.UseSqlServer(
                 $"Server=localhost;Database={database};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10"));
             services.AddDataProtection();

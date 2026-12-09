@@ -397,7 +397,8 @@ public class PushNotificationTests
         public FakeQueue Queue { get; } = new();
         public FakeSender Sender { get; } = new();
         public FakeUnitOfWork UnitOfWork { get; } = new();
-        public FixedClock Clock { get; } = new(Now);
+        // El reloj de la prueba: la espera entre reintentos no espera de verdad.
+        public InstantTimers Clock { get; } = new(Now);
 
         public Guid Account(Guid profileId)
         {
@@ -516,14 +517,5 @@ public class PushNotificationTests
         public int Saves { get; private set; }
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(++Saves);
-    }
-
-    // El reloj de la prueba: la espera entre reintentos no espera de verdad.
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
-            base.CreateTimer(callback, state, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
     }
 }

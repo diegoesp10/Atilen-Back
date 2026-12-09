@@ -157,7 +157,7 @@ public class InjuryDocumentTests
             _ => throw new NotSupportedException(method),
         });
 
-        private static TimeProvider Clock => new FixedClock();
+        private static TimeProvider Clock => new FakeTimeProvider(Now);
 
         private ISquadStore Squads => Stub<ISquadStore>((method, args) => method switch
         {
@@ -224,11 +224,6 @@ public class InjuryDocumentTests
             files.Remove(key);
             return Task.CompletedTask;
         }
-    }
-
-    private sealed class FixedClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class

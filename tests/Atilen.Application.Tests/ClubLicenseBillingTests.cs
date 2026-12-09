@@ -129,7 +129,7 @@ public class ClubLicenseBillingTests
             return this;
         }
 
-        public ClubLicenseBilling Billing() => new(new RecordingGateway(Changes), new Catalog(), new FixedClock(Today));
+        public ClubLicenseBilling Billing() => new(new RecordingGateway(Changes), new Catalog(), new FakeTimeProvider(new DateTimeOffset(Today.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero)));
     }
 
     private sealed class RecordingGateway(List<AddOnChange> changes) : ILicensePaymentGateway
@@ -155,10 +155,5 @@ public class ClubLicenseBillingTests
     {
         public Task<LicensingSettings> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(LicensingSettings.CreateDefault(Start));
         public void Invalidate() { }
-    }
-
-    private sealed class FixedClock(DateOnly today) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => new(today.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);
     }
 }
