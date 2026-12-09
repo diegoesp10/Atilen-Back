@@ -180,7 +180,7 @@ internal sealed class BeginVideoUploadHandler(
         var match = await VideoUploads.MatchOfSquadAsync(squad, command.MatchId, matches, clock, cancellationToken);
         await VideoUploads.EnsurePartAvailableAsync(squad, match.Id, command.Part, videos, cancellationToken);
         await VideoUploads.PurgeExpiredAsync(uploader.CoachId, uploader.ClubId, uploads, storage, clock, cancellationToken);
-        // El vídeo entero tiene que caber en el espacio del club; desde ahora su tamaño queda reservado.
+        // El vídeo entero tiene que caber en el espacio de su equipo; desde ahora su tamaño queda reservado.
         var room = await ClubVideoSpaceGuard.EnsureRoomAsync(squad, command.SizeBytes, clubs, gate, space, storageAlerts, unitOfWork, cancellationToken);
 
         var settings = options.Value;

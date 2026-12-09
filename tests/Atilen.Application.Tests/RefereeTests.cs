@@ -524,9 +524,9 @@ public class RefereeTests
         private IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
         private static FixedClock Clock => new(Now);
 
-        // Los recortes de las jugadas adjuntas; el resto de lo suyo (el vídeo, el espacio del club) lo prueban las pruebas de
+        // Los recortes de las jugadas adjuntas; el resto de lo suyo (el vídeo, el espacio del equipo) lo prueban las pruebas de
         // jugadas destacadas: sin jugadas no se toca.
-        // Los recortes de ReadyClip ya cuentan en el espacio del club (como los de una jugada destacada que cubre): reutilizarlos
+        // Los recortes de ReadyClip ya cuentan en el espacio del equipo (como los de una jugada destacada que cubre): reutilizarlos
         // no lo mira.
         public List<HighlightClip> ClipFiles { get; } = [];
         public List<MatchVideo> Videos { get; } = [];

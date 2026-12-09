@@ -9,7 +9,7 @@ using Atilen.Domain.Licensing;
 namespace Atilen.Application.Admin;
 
 public sealed record LicensePriceSettingsDto(
-    [property: Description("Club (la licencia de club), StaffSeat (cada licencia de técnico), StoragePack (cada ampliación del espacio de vídeo), IndividualPlayer o IndividualCoach (las individuales).")]
+    [property: Description("Club (la licencia de club), Team (cada equipo del club), StaffSeat (cada licencia de técnico), StoragePack (cada ampliación del espacio de vídeo de un equipo), IndividualPlayer o IndividualCoach (las individuales).")]
     LicenseItem Item,
     int MonthlyPriceCents,
     int YearlyPriceCents,
@@ -29,11 +29,11 @@ public sealed record LicensingSettingsDto(
     [property: Description("Pasarela en uso (configuración del entorno, no editable aquí): «mock» o «stripe».")]
     string Provider,
     DateTimeOffset UpdatedAt,
-    [property: Description("GB de vídeo que incluye la licencia de club, también durante la prueba (GB decimales, como los factura Cloudflare R2).")]
+    [property: Description("GB de vídeo que incluye cada equipo del club, también durante la prueba (GB decimales, como los factura Cloudflare R2).")]
     int IncludedStorageGb,
     [property: Description("GB de cada ampliación del espacio de vídeo.")]
     int StoragePackGb,
-    [property: Description("Ampliaciones del espacio que puede tener un club como mucho.")]
+    [property: Description("Ampliaciones del espacio que puede tener cada equipo como mucho.")]
     int MaxStoragePacks,
     [property: Description("Jugadas destacadas que la licencia de club cubre a cada jugador a la vez.")]
     int HighlightsPerPlayer,
@@ -80,13 +80,13 @@ public sealed record UpdateLicensingSettingsCommand(
     int MaxStaffSeats,
     [property: Description("Días de antelación de los avisos de caducidad (hasta 5 valores entre 1 y 90; vacío = sin avisos).")]
     IReadOnlyList<int> ExpiryAlertDays,
-    [property: Description("Todos los precios (Club, StaffSeat, StoragePack, IndividualPlayer e IndividualCoach), en céntimos (IVA incluido).")]
+    [property: Description("Todos los precios (Club, Team, StaffSeat, StoragePack, IndividualPlayer e IndividualCoach), en céntimos (IVA incluido).")]
     IReadOnlyList<LicensePriceSettingsDto> Prices,
-    [property: Description("GB de vídeo que incluye la licencia de club (0-100.000).")]
+    [property: Description("GB de vídeo que incluye cada equipo del club (0-100.000).")]
     int IncludedStorageGb = LicensingSettings.DefaultIncludedStorageGb,
     [property: Description("GB de cada ampliación del espacio (1-100.000).")]
     int StoragePackGb = LicensingSettings.DefaultStoragePackGb,
-    [property: Description("Ampliaciones del espacio por club como mucho (0-1.000).")]
+    [property: Description("Ampliaciones del espacio por equipo como mucho (0-1.000).")]
     int MaxStoragePacks = LicensingSettings.DefaultMaxStoragePacks,
     [property: Description("Jugadas destacadas que la licencia de club cubre a cada jugador a la vez (0 hasta las de una cuenta).")]
     int HighlightsPerPlayer = LicensingSettings.DefaultHighlightsPerPlayer,
@@ -105,7 +105,7 @@ internal sealed class UpdateLicensingSettingsValidator : AbstractValidator<Updat
         RuleForEach(x => x.ExpiryAlertDays).InclusiveBetween(1, 90).WithName("Días de aviso");
         RuleFor(x => x.IncludedStorageGb).InclusiveBetween(0, 100_000).WithName("GB de vídeo incluidos");
         RuleFor(x => x.StoragePackGb).InclusiveBetween(1, 100_000).WithName("GB de cada ampliación");
-        RuleFor(x => x.MaxStoragePacks).InclusiveBetween(0, 1_000).WithName("Ampliaciones de espacio por club");
+        RuleFor(x => x.MaxStoragePacks).InclusiveBetween(0, 1_000).WithName("Ampliaciones de espacio por equipo");
         RuleFor(x => x.HighlightsPerAccount).InclusiveBetween(1, 10_000).WithName("Jugadas por cuenta");
         RuleFor(x => x.HighlightsPerPlayer).InclusiveBetween(0, 10_000).LessThanOrEqualTo(x => x.HighlightsPerAccount)
             .WithName("Jugadas que cubre el club a cada jugador");

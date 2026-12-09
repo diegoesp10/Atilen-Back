@@ -207,7 +207,7 @@ public interface IHighlightClipStore
     Task<bool> CountsForClubAsync(Guid clipId, CancellationToken cancellationToken = default);
 
     // Lo que ocupan los recortes listos de cada equipo (null = de todos) que tiene alguien a quien se los cubre el club o que
-    // van adjuntos a una nota del equipo a un árbitro, sin cargarlos: esos cuentan en el espacio del club. Los que solo
+    // van adjuntos a una nota del equipo a un árbitro, sin cargarlos: esos cuentan en el espacio del equipo. Los que solo
     // tienen jugadores con su licencia o que ya dejaron el club, no.
     Task<IReadOnlyDictionary<Guid, long>> SizeByTeamAsync(IReadOnlyCollection<Guid>? teamIds, CancellationToken cancellationToken = default);
     Task<int> CountByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default);

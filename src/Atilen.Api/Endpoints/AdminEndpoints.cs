@@ -183,7 +183,7 @@ internal static class AdminEndpoints
         group.MapGet("/licenses", (IAdminRepository admin, CancellationToken ct) => admin.GetLicensesAsync(ct))
             .WithName("GetLicensesOverview")
             .WithSummary("Licencias y cobros de todos los clubes")
-            .WithDescription("Cada licencia con su estado de cobro (trial, trial-plan, active, grace, unpaid, cancelled, trial-ended), si da acceso, los técnicos y las ampliaciones del espacio de vídeo contratados, el espacio del club y lo que ocupan sus vídeos, la próxima renovación y su importe, lo que debe y desde cuándo, y lo cobrado; un resumen (en prueba, al día, en gracia, impagadas, lo que se debe, lo cobrado y el ingreso mensual recurrente) y los últimos pagos. Solo administradores.");
+            .WithDescription("Cada licencia con su estado de cobro (trial, trial-plan, active, grace, unpaid, cancelled, trial-ended), si da acceso, los técnicos y las ampliaciones del espacio de vídeo contratados, el espacio del club (la suma del de sus equipos) y lo que ocupan sus vídeos, la próxima renovación y su importe, lo que debe y desde cuándo, y lo cobrado; un resumen (en prueba, al día, en gracia, impagadas, lo que se debe, lo cobrado y el ingreso mensual recurrente) y los últimos pagos. Solo administradores.");
 
         group.MapGet("/email", (IAdminRepository admin, CancellationToken ct) => admin.GetEmailSetupAsync(ct))
             .WithName("GetAdminEmailSetup")
@@ -199,7 +199,7 @@ internal static class AdminEndpoints
         group.MapGet("/licensing-settings", (IAdminRepository admin, CancellationToken ct) => admin.GetLicensingSettingsAsync(ct))
             .WithName("GetLicensingSettings")
             .WithSummary("Precios y prueba de las licencias")
-            .WithDescription("Moneda, días de prueba, técnicos de la prueba, tope de licencias de técnico por club, espacio de vídeo (GB que incluye la licencia de club, GB de cada ampliación y ampliaciones por club como mucho) y los precios mensual y anual en céntimos con IVA (con sus ids de precio de Stripe) de la licencia de club (Club), de cada licencia de técnico (StaffSeat), de cada ampliación del espacio (StoragePack) y de las individuales (IndividualPlayer, IndividualCoach). provider es la pasarela del entorno (configuración, no editable aquí). Solo administradores.");
+            .WithDescription("Moneda, días de prueba, técnicos de la prueba, tope de licencias de técnico por club, espacio de vídeo de cada equipo (GB que incluye cada equipo, GB de cada ampliación y ampliaciones por equipo como mucho) y los precios mensual y anual en céntimos con IVA (con sus ids de precio de Stripe) de la licencia de club (Club), de cada equipo (Team), de cada licencia de técnico (StaffSeat), de cada ampliación del espacio (StoragePack) y de las individuales (IndividualPlayer, IndividualCoach). provider es la pasarela del entorno (configuración, no editable aquí). Solo administradores.");
 
         group.MapPut("/licensing-settings", (UpdateLicensingSettingsCommand command, IAdminRepository admin, CancellationToken ct) => admin.UpdateLicensingSettingsAsync(command, ct))
             .WithName("UpdateLicensingSettings")

@@ -323,7 +323,7 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
   es un tramo de 3 a 60 s del vídeo de **este partido que subió la plantilla del equipo que puntúa** (si no, 403
   `referee.clip_video_invalid`), con `verdict` (`Right`/`Wrong`), `call`, `minute` y `note`. `RefereeClipAttacher`
   reutiliza el `HighlightClip` del mismo tramo si ya existe y comprueba **antes de crear ningún recorte** que lo que el
-  club aún no tenía contado cabe en su espacio de vídeo (`ClubVideoSpaceGuard`): si no cabe, ni recorte ni nota. El
+  club aún no tenía contado cabe en el espacio de vídeo de ese equipo (`ClubVideoSpaceGuard`): si no cabe, ni recorte ni nota. El
   recorte va en el mismo guardado que la nota y lo corta el `HighlightRenderWorker` del servicio de vídeo en su
   siguiente vuelta (como mucho `Highlights:PollSeconds`, 30 s; la API es otro proceso y no lo despierta). Las notas dan
   `clips[]` (`RefereeClipDto`: estado del recorte, `hasPoster`, `hidden`) en `GET /api/matches/{id}/officials` y en la
@@ -331,7 +331,7 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
   el servicio de vídeo: `GET /media/referee-clips/{id}/stream` (302 al enlace firmado, `no-store`) y `…/poster` (JPEG,
   una hora de caché, para que una retirada deje de verse pronto); 404 si no existe o está retirada y 409
   `referee.clip_not_ready` mientras se prepara. Un recorte que usa una nota **nunca se purga** aunque ninguna biblioteca
-  lo tenga (`IsInUseAsync`, FK `Restrict`) y cuenta en el espacio del club una sola vez (`CountsForClubAsync`). La
+  lo tenga (`IsInUseAsync`, FK `Restrict`) y cuenta en el espacio de su equipo una sola vez (`CountsForClubAsync`). La
   administración las revisa en `GET /api/admin/moderation/referee-clips` y las retira o vuelve a publicar con
   `PUT …/referee-clips/{clipId}/hidden`.
   **Añadirlas después**: el vídeo suele subirse días después de puntuar, así que `POST …/officials/{refereeId}/rating/clips`
@@ -478,7 +478,7 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
 | GET | `/api/matches/{id}` | Detalle con el acta interna de cada plantilla y sus datos del equipo: los ven los de dentro con licencia y quien tenga un pase del acta de ese partido, este sin las notas del cuerpo técnico; si no, llega vacía con `visible = false` |
 | GET | `/api/matches/{id}/official-sheet` | Acta oficial de la federación (o `NotPlayed` / `Pending` / `Provisional` / `Fetching` / `Unavailable`); con `Provisional` (sin cerrar por el árbitro), `nextCheckAt`: desde cuándo se vuelve a pedir; público |
 | GET | `/api/matches/{id}/videos`, `/api/matches/{id}/videos/progress?id=` | Vídeos del partido con el acceso del usuario a cada uno y su estado de compresión (`status`, `progress`, tamaño original) / solo el estado y el avance de unos vídeos, en una consulta |
-| — | `/media/squads/{id}/matches/{matchId}/video/uploads`, `/media/squads/{id}/video-uploads/{uploadId}/…`, `/media/videos/{id}/ticket`, `/media/videos/{id}/stream?ticket=`, `/media/videos/{id}/download-ticket`, `/media/videos/{id}/download?ticket=`, `DELETE /media/videos/{id}`, `POST`/`GET /media/videos/{id}/views`, `/media/squads/{id}/video-space`, `/media/clubs/me/storage[/check]` | **Servicio de vídeo** (otro proceso, mismo token): subida por trozos, tickets, reproducción y descarga por rangos (206), borrado, visualizaciones (apuntar una y quién lo ha visto) y espacio de vídeo del club. Ver *Vídeos de partido* |
+| — | `/media/squads/{id}/matches/{matchId}/video/uploads`, `/media/squads/{id}/video-uploads/{uploadId}/…`, `/media/videos/{id}/ticket`, `/media/videos/{id}/stream?ticket=`, `/media/videos/{id}/download-ticket`, `/media/videos/{id}/download?ticket=`, `DELETE /media/videos/{id}`, `POST`/`GET /media/videos/{id}/views`, `/media/squads/{id}/video-space`, `/media/clubs/me/storage[/check]` | **Servicio de vídeo** (otro proceso, mismo token): subida por trozos, tickets, reproducción y descarga por rangos (206), borrado, visualizaciones (apuntar una y quién lo ha visto) y espacio de vídeo de cada equipo. Ver *Vídeos de partido* |
 | — | `GET /media/referee-clips/{id}/stream`, `GET /media/referee-clips/{id}/poster` | **Jugadas adjuntas a las notas a los árbitros** (servicio de vídeo): públicas, sin token; 302 al enlace firmado del recorte y su portada |
 | — | `GET /media/videos/{id}/highlight-editor`, `POST /media/videos/{id}/highlights`, `GET /media/highlights`, `PUT`/`DELETE /media/highlights/{id}`, `GET /media/highlights/{id}/recipients`, `POST /media/highlights/{id}/send`, `POST /media/highlights/{id}/ticket`, `GET /media/highlights/{id}/stream?ticket=`, `GET /media/highlights/{id}/poster`, `GET /media/highlights/quota`, `GET /media/clubs/me/highlights` | **Jugadas destacadas** (servicio de vídeo): lo que deja hacer el editor bajo el vídeo, guardar un tramo, la biblioteca de la cuenta, renombrar o quitar una jugada, a quién se puede mandar y mandarla, y verla (ticket y 302 al enlace firmado) con su portada; cuántas le cubre su club y, al club, las de sus jugadores. Ver *Vídeos de partido* |
 | GET | `/api/league/table?competitionId=` | Clasificación de una liga (sin parámetro, la de la plantilla del usuario) |
@@ -572,7 +572,7 @@ traducen a `ProblemDetails` (400 validación o cuerpo malformado, 401, 403, 404,
   renovación (`RenewalGraceDays`). Sin licencia vigente se pierde el acceso a lo privado (que se conserva), no a lo
   público: lo comprueban `RequireLicense(LicenseScope.Squad | Video | Player | Team)` en las rutas e `ILicenseGate`.
 - Moneda, días de prueba (30), técnicos de la prueba (2), tope de técnicos por club (30), días de los avisos de
-  caducidad (15 y 5), el espacio de vídeo (50 GB incluidos, ampliaciones de 50 GB, tope de 40), las jugadas destacadas
+  caducidad (15 y 5), el espacio de vídeo (50 GB por equipo, ampliaciones de 50 GB, tope de 40 por equipo), las jugadas destacadas
   (`HighlightsPerPlayer`, 10 por jugador a la vez, y `HighlightsPerAccount`, 200 por cuenta) y los precios mensual y
   anual con IVA de cada partida son valores de partida de la tabla `LicensingSettings` (con `LicensePrices`), que cambia
   el administrador; valen para las altas y renovaciones nuevas.
@@ -904,7 +904,7 @@ Todo lo que se hace solo son trabajos (`Infrastructure/Jobs/JobScheduler.cs`):
 | `suspension-alerts`, `injury-proposals`, `callup-reminders`, `injury-carry-over` | 1 hora | Avisos de sanciones, posibles lesiones, convocatoria sin enviar el día antes y lesiones abiertas a la temporada nueva; solo leen la base del entorno |
 | `match-reschedules` | 30 min | Pone al día los cambios de horario abiertos con el calendario de la liga (aplicados o sin aplicar; ver *Cambios de horario*) |
 | `preview-accuracy` | 6 horas, al arrancar y en cuanto `real-data` trae resultados | Aciertos de la previa de cada partido jugado, guardados partido a partido en la base del entorno (ver *Aciertos de la previa*) |
-| `license-alerts` | 6 horas | Aviso al club cuando su licencia va a acabar sin renovarse y cuando sus vídeos pasan del 80 % o del 95 % del espacio |
+| `license-alerts` | 6 horas | Aviso al club cuando su licencia va a acabar sin renovarse y cuando los vídeos de un equipo pasan del 80 % o del 95 % de su espacio |
 | `license-renewals` | 1 día | Solo con la pasarela simulada: cobra (sin cobro real) las renovaciones que tocan |
 | `pass-payouts` | 5 min | Cobros de los clubes (ver *Licencias, pases y cobros*) |
 | `real-data` | `RealData:CopyMinutes` (5 min) | Trae a la base del entorno lo nuevo de la base de datos reales |
@@ -1138,14 +1138,14 @@ confirmado, así un reintento nunca corrompe el temporal) y `…/complete` publi
 dice por dónde va para reanudar y `DELETE …/video-uploads/{uploadId}` cancela la subida y borra el temporal. El
 `POST …/video` multipart de una sola vez sigue existiendo para archivos pequeños.
 
-**Espacio de vídeo del club.** R2 no tiene tope de gasto, así que lo pone la app: abrir una subida (y la subida de una
-vez) comprueba que el archivo quepa en el espacio del club (`ClubVideoSpace.EnsureRoomAsync`, 409
+**Espacio de vídeo de cada equipo.** R2 no tiene tope de gasto, así que lo pone la app: abrir una subida (y la subida de
+una vez) comprueba que el archivo quepa en el espacio de su equipo (`ClubVideoSpace.EnsureRoomAsync`, 409
 `video.club_storage_full` con lo que ocupa y lo que queda; un equipo sin club, `video.club_required`) y la subida
 abierta reserva su tamaño hasta completarse, cancelarse o caducar. Cuenta lo que dice la base (`MatchVideo.SizeBytes`,
 que baja al comprimir), no el bucket: la app es la única que escribe en él. Dos subidas que se abren a la vez pueden
 pasarse un poco del espacio (no hay bloqueo entre ellas); la siguiente ya no cabe. `GET /media/squads/{id}/video-space`
-da al cuerpo técnico lo que queda antes de subir; `GET /media/clubs/me/storage` da a la cuenta del club el resumen, lo
-que ocupa cada equipo y cada vídeo y las subidas en curso; y `POST /media/clubs/me/storage/check` lo compara con el
+da al cuerpo técnico lo que le queda a su equipo antes de subir; `GET /media/clubs/me/storage` da a la cuenta del club el
+resumen, el espacio de cada equipo, lo que ocupa cada vídeo y las subidas en curso; y `POST /media/clubs/me/storage/check` lo compara con el
 almacén listando solo las carpetas de los archivos del club (`IVideoStorage.ListFolderAsync`, dentro de la carpeta del
 entorno), sin devolver claves de archivos. El administrador ve en *Licencias* el espacio y lo ocupado de cada club.
 
@@ -1456,7 +1456,7 @@ ocupa el vídeo por segundo). El mismo tramo dos veces en una biblioteca es 409 
   y el cupo del cuerpo técnico o de un jugador sin club daba un 500). Lo cubre `HighlightStoreSqlTests`.
 - **Al dejar el club** (`HighlightCoverRelease`, desde `RemoveSquadPlayerCommand` y `LeaveSquadAsPlayerCommand`): si
   no sigue en otro equipo del mismo club (un filial no cuenta como irse), sus jugadas cubiertas pasan a su cuenta
-  (`ReleaseClubCover`), dejan de ocupar el espacio del club y le llega el aviso `HighlightCoverEnded` («Tus jugadas
+  (`ReleaseClubCover`), dejan de ocupar el espacio de su equipo y le llega el aviso `HighlightCoverEnded` («Tus jugadas
   pasan a tu cuenta», a `/mis-jugadas`) con su push. Las conserva y las ve; para guardar otras necesita su licencia o
   un club nuevo, que le cubre otras tantas.
 - **El club**: `GET /media/clubs/me/highlights` da, por equipo, cada jugador vinculado con las que le cubre ahora y sus

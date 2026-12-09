@@ -89,7 +89,7 @@ public sealed record ClubStorageUploadDto(
     Guid TeamId,
     string TeamName,
     VideoPart Part,
-    [property: Description("Lo que ocupará al terminar: cuenta ya en el espacio del club.")]
+    [property: Description("Lo que ocupará al terminar: cuenta ya en el espacio de su equipo.")]
     long SizeBytes,
     long ReceivedBytes,
     DateTimeOffset ExpiresAt,
@@ -105,7 +105,7 @@ public sealed record ClubStorageReportDto(
     IReadOnlyList<ClubStorageUploadDto> Uploads,
     [property: Description("Recortes de jugadas destacadas de los vídeos del club que cubre el club (los tiene alguien de su cuerpo técnico o un jugador dentro de las que le cubre): cuántos hay. Los que solo cubre la licencia de un jugador, o de quien ya dejó el club, no cuentan.")]
     int Highlights = 0,
-    [property: Description("Lo que ocupan esos recortes, en bytes: cuentan en el espacio del club aunque se borre el vídeo del que salen.")]
+    [property: Description("Lo que ocupan esos recortes, en bytes: cuentan en el espacio del equipo aunque se borre el vídeo del que salen.")]
     long HighlightBytes = 0);
 
 public sealed record ClubStorageCheckTeamDto(
