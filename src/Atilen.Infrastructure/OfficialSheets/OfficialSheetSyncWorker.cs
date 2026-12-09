@@ -1,5 +1,3 @@
-using System.Collections.Concurrent;
-using System.Threading.Channels;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.OfficialSheets;
 using Atilen.Application.Jobs;
@@ -7,8 +5,6 @@ using Atilen.Application.OfficialSheets;
 using Atilen.Application.Sync;
 using Atilen.Application.Teams;
 using Atilen.Domain.Matches;
-using Atilen.Domain.OfficialSheets;
-using Atilen.Domain.Referees;
 using Atilen.Domain.Teams;
 using Atilen.Infrastructure.Jobs;
 using Atilen.Infrastructure.OfficialSheets.Asturfutbol;
@@ -21,77 +17,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Atilen.Infrastructure.OfficialSheets;
-
-// Las actas que piden los usuarios. Si este proceso no es el que descarga los datos reales, la petición va a la cola
-// compartida (SheetDownloads de la base de datos reales) y la atiende el entorno que descarga.
-internal sealed class OfficialSheetQueue(
-    IServiceScopeFactory scopes,
-    IRealDataLease lease,
-    IOptions<OfficialSheetOptions> options,
-    TimeProvider clock,
-    ILogger<OfficialSheetQueue> logger) : IOfficialSheetQueue, ISheetDownloadSignal
-{
-    private static readonly TimeSpan ForwardAgain = TimeSpan.FromMinutes(10);
-
-    private readonly Lock _batchLock = new();
-    private TaskCompletionSource _batch = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    private readonly Channel<Guid> _channel = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true });
-    private readonly ConcurrentDictionary<Guid, byte> _queued = new();
-    private readonly ConcurrentDictionary<Guid, DateTimeOffset> _forwarded = new();
-
-    public bool Enqueue(Guid matchId)
-    {
-        if (lease.IsHeld) return _queued.TryAdd(matchId, 0) && _channel.Writer.TryWrite(matchId);
-
-        var now = clock.GetUtcNow();
-        if (!options.Value.Enabled || (_forwarded.TryGetValue(matchId, out var at) && now - at < ForwardAgain)) return false;
-        _forwarded[matchId] = now;
-        _ = ForwardAsync(matchId, now);
-        return true;
-    }
-
-    private async Task ForwardAsync(Guid matchId, DateTimeOffset now)
-    {
-        try
-        {
-            using var scope = scopes.CreateRealDataScope();
-            await scope.ServiceProvider.GetRequiredService<ISheetDownloadStore>().RequestAsync([matchId], now, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            _forwarded.TryRemove(matchId, out _);
-            logger.LogWarning(ex, "No se pudo pedir el acta del partido {MatchId} al entorno que descarga", matchId);
-        }
-    }
-
-    public bool IsQueued(Guid matchId) => _queued.ContainsKey(matchId);
-
-    public bool TryDequeue(out Guid matchId) => _channel.Reader.TryRead(out matchId);
-
-    public void Done(Guid matchId) => _queued.TryRemove(matchId, out _);
-
-    public ValueTask<bool> WaitAsync(CancellationToken cancellationToken) => _channel.Reader.WaitToReadAsync(cancellationToken);
-
-    public DateTimeOffset? PausedUntil { get; set; }
-
-    // Hay actas nuevas pedidas desde la administración (ver SheetDownloads).
-    public void Signal()
-    {
-        lock (_batchLock) _batch.TrySetResult();
-    }
-
-    public Task WhenBatch()
-    {
-        lock (_batchLock) return _batch.Task;
-    }
-
-    public void ResetBatchSignal()
-    {
-        lock (_batchLock)
-            if (_batch.Task.IsCompleted) _batch = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    }
-}
 
 // Descarga las actas públicas en segundo plano y las guarda en la base de datos, para que abrir un partido no espere a
 // las webs externas. Atiende primero los partidos que piden los usuarios (cola), después las actas pedidas desde la
@@ -241,7 +166,7 @@ internal sealed class OfficialSheetSyncWorker(
                 using var scope = scopeFactory.CreateScope();
                 var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<SyncOfficialSheetCommand, OfficialSheetDto>>();
                 var sheet = await handler.Handle(new SyncOfficialSheetCommand(matchId, Background: true, FederationAllowed: true, StopWhenThrottled: true), cancellationToken);
-                (status, detail) = Describe(sheet);
+                (status, detail) = SheetDownloadSummary.Describe(sheet);
                 if (status == SheetDownloadStatus.Failed) errors.Add($"Partido {matchId}: {detail}");
             }
             catch (ProviderThrottledException ex)
@@ -271,29 +196,6 @@ internal sealed class OfficialSheetSyncWorker(
         var missing = counts.GetValueOrDefault(SheetDownloadStatus.Missing);
         var failed = counts.GetValueOrDefault(SheetDownloadStatus.Failed);
         return new JobOutcome($"{done} actas guardadas, {missing} aún sin publicar, {failed} con error", errors);
-    }
-
-    private static (string Status, string? Detail) Describe(OfficialSheetDto sheet)
-    {
-        if (sheet.Status == OfficialSheetAvailability.Pending && sheet.Message is null)
-            return (SheetDownloadStatus.Missing, "Ya se comprobó hace menos de un día y aún no estaba publicada");
-        if (sheet.Status == OfficialSheetAvailability.Pending && sheet.Message?.StartsWith("No se ha podido", StringComparison.Ordinal) == true)
-            return (SheetDownloadStatus.Failed, sheet.Message);
-        // Sin cerrar: las alineaciones ya están, y se vuelve a pedir sola cada 6 horas hasta que el árbitro la cierra (una
-        // nueva petición de la administración también la vuelve a poner en cola).
-        if (sheet.Status == OfficialSheetAvailability.Provisional)
-            return (SheetDownloadStatus.Provisional, SheetDownloadStatus.ProvisionalDetail);
-        if (sheet.Status != OfficialSheetAvailability.Available)
-            return (SheetDownloadStatus.Missing, sheet.Message ?? "La federación aún no la ha publicado");
-
-        var players = (sheet.Home?.Starters.Count ?? 0) + (sheet.Home?.Bench.Count ?? 0) + (sheet.Away?.Starters.Count ?? 0) + (sheet.Away?.Bench.Count ?? 0);
-        var goals = sheet.Events.Count(e => e.Type is OfficialEventType.Goal or OfficialEventType.PenaltyGoal or OfficialEventType.OwnGoal);
-        var cards = sheet.Events.Count(e => e.Type is OfficialEventType.YellowCard or OfficialEventType.SecondYellow or OfficialEventType.RedCard);
-        List<string> parts = [$"{players} jugadores"];
-        if (goals > 0) parts.Add(goals == 1 ? "1 gol" : $"{goals} goles");
-        if (cards > 0) parts.Add(cards == 1 ? "1 tarjeta" : $"{cards} tarjetas");
-        if (sheet.Referees?.Officials.FirstOrDefault(o => o.Role == OfficialRole.Referee) is { } referee) parts.Add($"árbitro {referee.Name}");
-        return (SheetDownloadStatus.Done, string.Join(" · ", parts));
     }
 
     private async Task DrainQueueAsync(CancellationToken cancellationToken)
