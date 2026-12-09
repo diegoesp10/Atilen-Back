@@ -2,103 +2,9 @@ using System.Data;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.RealData;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Atilen.Infrastructure.OfficialSheets.Asturfutbol;
-
-internal sealed class FederationHttpCache
-{
-    public string Key { get; set; } = "";
-    public string Url { get; set; } = "";
-    public byte[]? Content { get; set; }
-    public string? ContentType { get; set; }
-    public int? StatusCode { get; set; }
-    public DateTimeOffset ExpiresAt { get; set; }
-    // Cuándo se descargó la copia guardada: hay páginas que se quieren más frescas que la caducidad general.
-    public DateTimeOffset? FetchedAt { get; set; }
-    public DateTimeOffset? NextAttemptAt { get; set; }
-    public Guid? LeaseId { get; set; }
-    public DateTimeOffset? LeaseUntil { get; set; }
-}
-
-internal sealed class FederationRequestState
-{
-    public string Id { get; set; } = "asturfutbol";
-    public DateTimeOffset NextRequestAt { get; set; }
-    public DateTimeOffset? PausedUntil { get; set; }
-    public DateTimeOffset HourStartedAt { get; set; }
-    public int HourRequests { get; set; }
-    public DateTimeOffset DayStartedAt { get; set; }
-    public int DayRequests { get; set; }
-    // Tanda en curso: peticiones seguidas desde el último descanso y la última que salió.
-    public int BurstRequests { get; set; }
-    public DateTimeOffset? LastRequestAt { get; set; }
-    // Cambia cada vez que toca empezar con una sesión nueva (cookies vacías); cada proceso lo compara con el suyo.
-    public int SessionEpoch { get; set; }
-    // Por qué está en pausa (PauseKinds) y el detalle para la administración.
-    public string? PauseKind { get; set; }
-    public string? PauseReason { get; set; }
-    // Rechazos seguidos (páginas vacías también con sesión nueva); vuelve a 0 con la primera página buena.
-    public int RejectionStreak { get; set; }
-}
-
-internal static class PauseKinds
-{
-    public const string Rest = "rest";
-    public const string Session = "session";
-    public const string Retry = "retry";
-    public const string Blocked = "blocked";
-    public const string Error = "error";
-}
-
-internal sealed class FederationHttpCacheConfiguration : IEntityTypeConfiguration<FederationHttpCache>
-{
-    public void Configure(EntityTypeBuilder<FederationHttpCache> b)
-    {
-        b.ToTable("FederationHttpCache");
-        b.HasKey(x => x.Key);
-        b.Property(x => x.Key).HasMaxLength(64);
-        b.Property(x => x.Url).HasMaxLength(2048).IsRequired();
-        b.Property(x => x.ContentType).HasMaxLength(200);
-    }
-}
-
-internal sealed class FederationRequestStateConfiguration : IEntityTypeConfiguration<FederationRequestState>
-{
-    public void Configure(EntityTypeBuilder<FederationRequestState> b)
-    {
-        b.ToTable("FederationRequestStates");
-        b.HasKey(x => x.Id);
-        b.Property(x => x.Id).HasMaxLength(50);
-        b.Property(x => x.PauseKind).HasMaxLength(20);
-        b.Property(x => x.PauseReason).HasMaxLength(500);
-    }
-}
-
-internal sealed record FederationResponse(byte[]? Content, string? ContentType);
-internal sealed record FederationReservation(FederationResponse? Cached = null, DateTimeOffset? RetryAt = null, bool Spacing = false, int SessionEpoch = 0);
-
-// Pausa de una web y su motivo; Kind es uno de PauseKinds.
-internal sealed record ProviderPause(DateTimeOffset Until, string Kind, string Reason, bool NewSession = false);
-
-// Límites de una web (su fila en FederationRequestStates): hoy solo asturfutbol.es. Además de los topes por hora y por
-// día, las peticiones van en tandas de MaxRequestsPerBurst con un descanso de BurstRestMinutes entre una y otra.
-internal sealed record SourceLimits(
-    string Provider, bool Enabled, int RequestDelayMs, int MaxRequestsPerHour, int MaxRequestsPerDay, int MaxRequestsPerBurst = 0, int BurstRestMinutes = 0);
-
-internal interface IAsturfutbolRequestStore
-{
-    // refresh: no se devuelve la copia guardada aunque siga vigente (todo lo demás, límites y tandas, igual).
-    // maxAge: la copia guardada solo sirve si se descargó hace menos de eso (aunque no haya caducado).
-    Task<FederationReservation> ReserveAsync(string key, string url, Guid lease, bool redirect, DateTimeOffset now, SourceLimits limits, CancellationToken ct, bool refresh = false, TimeSpan? maxAge = null);
-    Task CompleteAsync(string provider, string key, FederationResponse response, DateTimeOffset fetchedAt, DateTimeOffset expiresAt, CancellationToken ct);
-    Task FailAsync(string provider, string key, int? status, DateTimeOffset retryAt, ProviderPause? pause, CancellationToken ct);
-    Task<ProviderPause> RejectAsync(string provider, string key, int? status, string what, DateTimeOffset now, TimeSpan firstPause, TimeSpan maxPause, CancellationToken ct);
-
-    // Lo que haya guardado de esa página (aunque esté caducado), sin pedir nada a la web.
-    Task<(byte[] Content, string? ContentType)?> PeekAsync(string key, CancellationToken ct);
-}
 
 // Cada operación usa un contexto propio: reservar una llamada nunca guarda cambios de los agregados del solicitante.
 // El bloqueo SQL coordina también dos procesos que compartan esta base de datos y su IP de salida. Cada web tiene sus
@@ -275,40 +181,4 @@ internal sealed class SqlAsturfutbolRequestStore(IServiceScopeFactory scopes) : 
 
     private static string Describe(TimeSpan wait) =>
         wait.TotalMinutes < 60 ? $"{(int)wait.TotalMinutes} min" : wait.TotalMinutes % 60 == 0 ? $"{(int)wait.TotalHours} h" : $"{(int)wait.TotalHours} h {wait.Minutes} min";
-}
-
-internal sealed class AsturfutbolRequestGate
-{
-    public SemaphoreSlim Semaphore { get; } = new(1, 1);
-}
-
-// Cookies de la sesión con la federación (las comparte el HttpClientHandler) y las páginas que ha servido bien. Cuando
-// la base de datos dice que toca sesión nueva (otra época), se tiran las cookies y la siguiente petición vuelve a pasar
-// por NLogin como cualquier visita nueva.
-internal sealed class AsturfutbolSession
-{
-    private int _epoch = int.MinValue;
-
-    public System.Net.CookieContainer Cookies { get; } = new();
-    public int PagesServed { get; private set; }
-
-    public void Use(int epoch)
-    {
-        if (epoch == _epoch) return;
-        if (_epoch != int.MinValue)
-        {
-            foreach (System.Net.Cookie cookie in Cookies.GetAllCookies()) cookie.Expired = true;
-            PagesServed = 0;
-        }
-        _epoch = epoch;
-    }
-
-    public void Served() => PagesServed++;
-
-    // Sesión nueva ya, sin esperar a otra época: para repetir una página que ha llegado vacía.
-    public void Reset()
-    {
-        foreach (System.Net.Cookie cookie in Cookies.GetAllCookies()) cookie.Expired = true;
-        PagesServed = 0;
-    }
 }
