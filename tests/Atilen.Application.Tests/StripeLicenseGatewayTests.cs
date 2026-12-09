@@ -81,26 +81,31 @@ public class StripeLicenseGatewayTests
         Assert.Null(Gateway().ParseWebhook(payload, Header(payload, Now)));
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(3)]
-    public async Task Checkout_charges_the_club_license_and_the_coaches_as_separate_lines(int staffSeats)
+    [Fact]
+    public async Task Checkout_without_coaches_teams_or_storage_is_only_the_club_line()
     {
         var stripe = new StripeStub(_ => """{"id":"cs_1","url":"https://checkout.stripe.test/cs_1"}""");
 
         await Gateway(stripe).BeginCheckoutAsync(
-            new CheckoutRequest(Guid.NewGuid(), LicenseHolder.Club, Guid.NewGuid(), "CD Vallobín", LicenseItem.Club, BillingInterval.Monthly, staffSeats, 490, 250, "EUR", null, null), default);
+            new CheckoutRequest(Guid.NewGuid(), LicenseHolder.Club, Guid.NewGuid(), "CD Vallobín", LicenseItem.Club, BillingInterval.Monthly, LicenseAddOns.None, 990, "EUR", null, null), default);
 
         var form = Assert.Single(stripe.Requests).Form;
-        Assert.Equal(("1", "490", "club"), (form["line_items[0][quantity]"], form["line_items[0][price_data][unit_amount]"], form["line_items[0][price_data][product_data][metadata][item]"]));
-        if (staffSeats == 0)
-        {
-            Assert.DoesNotContain("line_items[1][quantity]", form.Keys);
-        }
-        else
-        {
-            Assert.Equal(("3", "250", "staff_seat"), (form["line_items[1][quantity]"], form["line_items[1][price_data][unit_amount]"], form["line_items[1][price_data][product_data][metadata][item]"]));
-        }
+        Assert.Equal(("1", "990", "club"), (form["line_items[0][quantity]"], form["line_items[0][price_data][unit_amount]"], form["line_items[0][price_data][product_data][metadata][item]"]));
+        Assert.DoesNotContain("line_items[1][quantity]", form.Keys);
+    }
+
+    [Fact]
+    public async Task Checkout_charges_the_club_its_coaches_its_teams_and_its_storage_as_separate_lines()
+    {
+        var stripe = new StripeStub(_ => """{"id":"cs_1","url":"https://checkout.stripe.test/cs_1"}""");
+
+        await Gateway(stripe).BeginCheckoutAsync(
+            new CheckoutRequest(Guid.NewGuid(), LicenseHolder.Club, Guid.NewGuid(), "CD Vallobín", LicenseItem.Club, BillingInterval.Monthly, new LicenseAddOns(3, 2, 1), 2340, "EUR", null, null), default);
+
+        var form = Assert.Single(stripe.Requests).Form;
+        string Line(int index) => $"{form[$"line_items[{index}][quantity]"]}×{form[$"line_items[{index}][price_data][unit_amount]"]}·{form[$"line_items[{index}][price_data][product_data][metadata][item]"]}";
+        Assert.Equal(["1×990·club", "3×250·staff_seat", "2×200·team", "1×150·storage_pack"], Enumerable.Range(0, 4).Select(Line).ToList());
+        Assert.Equal("Licencia de club + 2 equipos más + 3 técnicos + 1 ampliación de espacio · CD Vallobín", form["subscription_data[description]"]);
     }
 
     [Fact]
@@ -110,7 +115,7 @@ public class StripeLicenseGatewayTests
         var coachId = Guid.NewGuid();
 
         await Gateway(stripe).BeginCheckoutAsync(
-            new CheckoutRequest(Guid.NewGuid(), LicenseHolder.Coach, coachId, "Iván Pérez", LicenseItem.IndividualCoach, BillingInterval.Yearly, 0, 9900, 2500, "EUR", null, null), default);
+            new CheckoutRequest(Guid.NewGuid(), LicenseHolder.Coach, coachId, "Iván Pérez", LicenseItem.IndividualCoach, BillingInterval.Yearly, LicenseAddOns.None, 9900, "EUR", null, null), default);
 
         var form = Assert.Single(stripe.Requests).Form;
         Assert.Equal(("1", "9900", "individual_coach", "year"),
@@ -125,7 +130,7 @@ public class StripeLicenseGatewayTests
     {
         var stripe = new StripeStub(request => request.Method == HttpMethod.Get ? Subscription(withSeats: false) : """{"id":"sub_1"}""");
 
-        await Gateway(stripe).ChangeRenewalAsync("sub_1", LicenseItem.IndividualPlayer, BillingInterval.Yearly, 0, 0, default);
+        await Gateway(stripe).ChangeRenewalAsync("sub_1", LicenseItem.IndividualPlayer, BillingInterval.Yearly, LicenseAddOns.None, default);
 
         Assert.Equal(2, stripe.Requests.Count);
         var update = stripe.Requests.Last().Form;
@@ -139,7 +144,7 @@ public class StripeLicenseGatewayTests
     {
         var stripe = new StripeStub(request => request.Method == HttpMethod.Get ? Subscription(withSeats: true) : """{"id":"sub_1"}""");
 
-        await Gateway(stripe).ChangeStaffSeatsAsync(new StaffSeatsChange(Guid.NewGuid(), "sub_1", 3, 125, new DateOnly(2026, 11, 20)), default);
+        await Gateway(stripe).ChangeAddOnAsync(new AddOnChange(Guid.NewGuid(), "sub_1", LicenseItem.StaffSeat, 3, 125, new DateOnly(2026, 11, 20)), default);
 
         var update = stripe.Requests.Last().Form;
         Assert.Equal(("always_invoice", "si_seat", "3"), (update["proration_behavior"], update["items[0][id]"], update["items[0][quantity]"]));
@@ -154,7 +159,7 @@ public class StripeLicenseGatewayTests
             : request.RequestUri!.AbsolutePath.EndsWith("/products") ? """{"id":"prod_new"}"""
             : """{"id":"sub_1"}""");
 
-        await Gateway(stripe).ChangeRenewalAsync("sub_1", LicenseItem.Club, BillingInterval.Yearly, 2, 0, default);
+        await Gateway(stripe).ChangeRenewalAsync("sub_1", LicenseItem.Club, BillingInterval.Yearly, new LicenseAddOns(2, 0, 0), default);
 
         Assert.Equal(("staff_seat", "Atilen · Licencia de técnico"), (stripe.Requests[1].Form["metadata[item]"], stripe.Requests[1].Form["name"]));
         var update = stripe.Requests.Last().Form;
@@ -173,7 +178,7 @@ public class StripeLicenseGatewayTests
             : request.RequestUri!.AbsolutePath.EndsWith("/products") ? """{"id":"prod_storage"}"""
             : """{"id":"sub_1"}""");
 
-        await Gateway(stripe).ChangeStoragePacksAsync(new StoragePacksChange(Guid.NewGuid(), "sub_1", 2, 60, new DateOnly(2026, 11, 20)), default);
+        await Gateway(stripe).ChangeAddOnAsync(new AddOnChange(Guid.NewGuid(), "sub_1", LicenseItem.StoragePack, 2, 60, new DateOnly(2026, 11, 20)), default);
 
         Assert.Equal(("storage_pack", "Atilen · Ampliación del espacio de vídeo"), (stripe.Requests[1].Form["metadata[item]"], stripe.Requests[1].Form["name"]));
         var update = stripe.Requests.Last().Form;
@@ -187,9 +192,25 @@ public class StripeLicenseGatewayTests
     {
         var stripe = new StripeStub(request => request.Method == HttpMethod.Get ? Subscription(withSeats: true) : """{"id":"sub_1"}""");
 
-        await Gateway(stripe).ChangeStaffSeatsAsync(new StaffSeatsChange(Guid.NewGuid(), "sub_1", 2, 0, new DateOnly(2026, 11, 20)), default);
+        await Gateway(stripe).ChangeAddOnAsync(new AddOnChange(Guid.NewGuid(), "sub_1", LicenseItem.StaffSeat, 2, 0, new DateOnly(2026, 11, 20)), default);
 
         Assert.Equal(("none", "staff_seats"), (stripe.Requests.Last().Form["proration_behavior"], stripe.Requests.Last().Form["metadata[last_change]"]));
+    }
+
+    [Fact]
+    public async Task Adding_a_team_mid_period_creates_its_line_and_charges_the_rest_of_the_period_at_once()
+    {
+        var stripe = new StripeStub(request =>
+            request.Method == HttpMethod.Get ? Subscription(withSeats: true)
+            : request.RequestUri!.AbsolutePath.EndsWith("/products") ? """{"id":"prod_team"}"""
+            : """{"id":"sub_1"}""");
+
+        await Gateway(stripe).ChangeAddOnAsync(new AddOnChange(Guid.NewGuid(), "sub_1", LicenseItem.Team, 3, 100, new DateOnly(2026, 11, 20)), default);
+
+        Assert.Equal(("team", "Atilen · Equipo"), (stripe.Requests[1].Form["metadata[item]"], stripe.Requests[1].Form["name"]));
+        var update = stripe.Requests.Last().Form;
+        Assert.Equal(("always_invoice", "teams"), (update["proration_behavior"], update["metadata[last_change]"]));
+        Assert.Equal(("3", "prod_team", "200"), (update["items[0][quantity]"], update["items[0][price_data][product]"], update["items[0][price_data][unit_amount]"]));
     }
 
     [Fact]
@@ -199,7 +220,7 @@ public class StripeLicenseGatewayTests
             request.Method == HttpMethod.Get ? Subscription(withSeats: false, withStorage: true)
             : """{"id":"sub_1"}""");
 
-        await Gateway(stripe).ChangeRenewalAsync("sub_1", LicenseItem.Club, BillingInterval.Monthly, 0, 3, default);
+        await Gateway(stripe).ChangeRenewalAsync("sub_1", LicenseItem.Club, BillingInterval.Monthly, new LicenseAddOns(0, 0, 3), default);
 
         var update = stripe.Requests.Last().Form;
         Assert.Equal(("si_storage", "3", "150"), (update["items[1][id]"], update["items[1][quantity]"], update["items[1][price_data][unit_amount]"]));
@@ -212,21 +233,23 @@ public class StripeLicenseGatewayTests
         var stripe = new StripeStub(_ => """{"id":"cs_3","url":"https://checkout.stripe.test/cs_3"}""");
 
         await Gateway(stripe).BeginCheckoutAsync(
-            new CheckoutRequest(Guid.NewGuid(), LicenseHolder.Club, Guid.NewGuid(), "CD Vallobín", LicenseItem.Club, BillingInterval.Monthly, 0, 990, 250, "EUR", null, null, 2, 150), default);
+            new CheckoutRequest(Guid.NewGuid(), LicenseHolder.Club, Guid.NewGuid(), "CD Vallobín", LicenseItem.Club, BillingInterval.Monthly, new LicenseAddOns(0, 0, 2), 1290, "EUR", null, null), default);
 
         var form = Assert.Single(stripe.Requests).Form;
         Assert.Equal(("2", "150", "storage_pack"), (form["line_items[1][quantity]"], form["line_items[1][price_data][unit_amount]"], form["line_items[1][price_data][product_data][metadata][item]"]));
     }
 
-    [Fact]
-    public void A_mid_period_invoice_says_what_was_changed()
+    [Theory]
+    [InlineData(SubscriptionChanges.StoragePacks)]
+    [InlineData(SubscriptionChanges.Teams)]
+    public void A_mid_period_invoice_says_what_was_changed(string change)
     {
         var licenseId = Guid.NewGuid();
-        var payload = StripeEvents.InvoicePaid("evt_1", "in_1", "sub_1", licenseId, "subscription_update", 60, "EUR", new DateOnly(2026, 12, 20), Now, SubscriptionChanges.StoragePacks);
+        var payload = StripeEvents.InvoicePaid("evt_1", "in_1", "sub_1", licenseId, "subscription_update", 60, "EUR", new DateOnly(2026, 12, 20), Now, change);
 
         var paid = Assert.IsType<InvoicePaidEvent>(Gateway().ParseWebhook(payload, Header(payload, Now)));
 
-        Assert.Equal(("subscription_update", SubscriptionChanges.StoragePacks), (paid.BillingReason, paid.Change));
+        Assert.Equal(("subscription_update", change), (paid.BillingReason, paid.Change));
     }
 
     private static StripeLicensePaymentGateway Gateway(StripeStub stripe) => new(

@@ -21,7 +21,7 @@ public class LicensesOverviewTests
         var trial = Started(5);
         Assert.Equal(LicenseBillingState.Trial, Row(trial).State);
 
-        trial.Subscribe(BillingInterval.Monthly, 1, "mock", null, null, Now);
+        trial.Subscribe(BillingInterval.Monthly, new LicenseAddOns(1, 0, 0), "mock", null, null, Now);
         var row = Row(trial);
         Assert.Equal(LicenseBillingState.TrialWithPlan, row.State);
         Assert.Equal((true, 1), (row.Contracted, row.StaffSeats));
@@ -34,7 +34,7 @@ public class LicensesOverviewTests
     public void Paid_licenses_are_active_until_the_renewal_date_and_then_owe_it_during_the_grace_days()
     {
         var license = Started(40);
-        license.Subscribe(BillingInterval.Yearly, 6, "mock", null, null, Now);
+        license.Subscribe(BillingInterval.Yearly, new LicenseAddOns(6, 0, 0), "mock", null, null, Now);
         license.RecordPaidPeriod(Today.AddDays(10), Now);
         Assert.Equal(LicenseBillingState.Active, Row(license).State);
 
@@ -54,7 +54,7 @@ public class LicensesOverviewTests
     public void A_cancelled_renewal_or_an_ended_trial_loses_access_without_debt()
     {
         var cancelled = Started(40);
-        cancelled.Subscribe(BillingInterval.Monthly, 0, "mock", null, null, Now);
+        cancelled.Subscribe(BillingInterval.Monthly, LicenseAddOns.None, "mock", null, null, Now);
         cancelled.RecordPaidPeriod(Today.AddDays(-5), Now);
         cancelled.CancelRenewal(Now);
         var cancelledRow = Row(cancelled);

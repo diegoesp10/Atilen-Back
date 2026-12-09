@@ -108,6 +108,15 @@ internal sealed class LicensePriceSettingsConfiguration : IEntityTypeConfigurati
                 Item = LicenseItem.StoragePack,
                 MonthlyPriceCents = LicensingSettings.DefaultStoragePackMonthlyCents,
                 YearlyPriceCents = LicensingSettings.DefaultStoragePackYearlyCents,
+            },
+            // Cada equipo del club, aparte de la licencia de club, con su propio espacio de vídeo (09-12-2026).
+            new
+            {
+                Id = new Guid("01a16f00-0000-7000-8000-000000000016"),
+                SettingsId = LicensingSettings.SingletonId,
+                Item = LicenseItem.Team,
+                MonthlyPriceCents = LicensingSettings.DefaultTeamMonthlyCents,
+                YearlyPriceCents = LicensingSettings.DefaultTeamYearlyCents,
             });
     }
 }

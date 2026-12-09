@@ -5,14 +5,21 @@ using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Auth;
 using Atilen.Application.Clubs.Catalog;
 using Atilen.Application.Common;
+using Atilen.Application.Licensing;
+using Atilen.Application.Videos;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Application.Clubs.ManageTeams;
 
+public sealed record ClubTeamsChangeDto(
+    ClubDto Club,
+    [property: Description("Lo que se ha cobrado al momento por el equipo añadido: su parte hasta la renovación de la licencia, con el método de pago guardado. 0 al quitarlo, si es el que lleva la licencia, sin la licencia contratada o mientras dura la prueba (entra en el primer cobro).")]
+    int ChargedNowCents);
+
 public sealed record AddClubTeamCommand(
     [property: Description("Id de un filial del club sin vincular (availableFilials de GET /api/clubs/me).")]
-    Guid TeamId) : ICommand<ClubDto>;
+    Guid TeamId) : ICommand<ClubTeamsChangeDto>;
 
 internal sealed class AddClubTeamValidator : AbstractValidator<AddClubTeamCommand>
 {
@@ -20,13 +27,16 @@ internal sealed class AddClubTeamValidator : AbstractValidator<AddClubTeamComman
 }
 
 // La licencia es del club y cubre su primer equipo y sus filiales: solo se vinculan equipos del mismo club del
-// catálogo (los que se agrupan con él por el nombre), nunca otro club.
+// catálogo (los que se agrupan con él por el nombre), nunca otro club. Uno va con la licencia y cada uno de más se paga
+// aparte: con la licencia contratada y un periodo pagado, se cobra al momento su parte hasta la renovación.
 internal sealed class AddClubTeamHandler(
     ICurrentUser currentUser,
     AccountStores stores,
-    IUnitOfWork unitOfWork) : ICommandHandler<AddClubTeamCommand, ClubDto>
+    ILicenseGate gate,
+    ClubLicenseBilling billing,
+    IUnitOfWork unitOfWork) : ICommandHandler<AddClubTeamCommand, ClubTeamsChangeDto>
 {
-    public async Task<ClubDto> Handle(AddClubTeamCommand command, CancellationToken cancellationToken)
+    public async Task<ClubTeamsChangeDto> Handle(AddClubTeamCommand command, CancellationToken cancellationToken)
     {
         var club = await Resolvers.CurrentClubAsync(currentUser, stores.Clubs, cancellationToken);
 
@@ -41,31 +51,39 @@ internal sealed class AddClubTeamHandler(
             throw new ConflictException(ErrorCode.ClubTeamLinkedElsewhere);
 
         club.AddTeam(command.TeamId, stores.Clock.GetUtcNow());
+        var charged = await billing.SyncClubTeamsAsync(club, await gate.EnsureForClubAsync(club, cancellationToken), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await ClubMapper.ToDtoAsync(club, stores, cancellationToken, withFilials: true);
+        return new ClubTeamsChangeDto(await ClubMapper.ToDtoAsync(club, stores, cancellationToken, withFilials: true), charged);
     }
 }
 
-public sealed record RemoveClubTeamCommand(Guid TeamId) : ICommand<ClubDto>;
+public sealed record RemoveClubTeamCommand(Guid TeamId) : ICommand<ClubTeamsChangeDto>;
 
 internal sealed class RemoveClubTeamValidator : AbstractValidator<RemoveClubTeamCommand>
 {
     public RemoveClubTeamValidator() => RuleFor(x => x.TeamId).NotEmpty();
 }
 
+// El equipo deja de pagarse en la renovación, y con él sus ampliaciones de espacio; sus avisos de espacio se resuelven.
 internal sealed class RemoveClubTeamHandler(
     ICurrentUser currentUser,
     AccountStores stores,
-    IUnitOfWork unitOfWork) : ICommandHandler<RemoveClubTeamCommand, ClubDto>
+    ILicenseGate gate,
+    ClubLicenseBilling billing,
+    VideoStorageAlerts storageAlerts,
+    IUnitOfWork unitOfWork) : ICommandHandler<RemoveClubTeamCommand, ClubTeamsChangeDto>
 {
-    public async Task<ClubDto> Handle(RemoveClubTeamCommand command, CancellationToken cancellationToken)
+    public async Task<ClubTeamsChangeDto> Handle(RemoveClubTeamCommand command, CancellationToken cancellationToken)
     {
         var club = await Resolvers.CurrentClubAsync(currentUser, stores.Clubs, cancellationToken);
 
         club.RemoveTeam(command.TeamId);
+        var license = await gate.EnsureForClubAsync(club, cancellationToken);
+        var charged = await billing.SyncClubTeamsAsync(club, license, cancellationToken);
+        await storageAlerts.SyncAsync(club, license, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await ClubMapper.ToDtoAsync(club, stores, cancellationToken, withFilials: true);
+        return new ClubTeamsChangeDto(await ClubMapper.ToDtoAsync(club, stores, cancellationToken, withFilials: true), charged);
     }
 }

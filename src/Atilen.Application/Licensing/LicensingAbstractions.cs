@@ -70,8 +70,8 @@ public sealed class StripeOptions
     public int WebhookToleranceSeconds { get; set; } = 300;
 }
 
-// Alta de una suscripción: la licencia (Item: la de club o la individual) y, solo en la de club, sus técnicos y las
-// ampliaciones de espacio que ya tenía pagadas.
+// Alta de una suscripción: la licencia (Item: la de club o la individual) y, solo en la de club, sus técnicos, sus equipos
+// y las ampliaciones de espacio que ya tenía pagadas. PeriodPriceCents: lo que cuesta cada periodo con todo eso.
 public sealed record CheckoutRequest(
     Guid LicenseId,
     LicenseHolder Holder,
@@ -79,32 +79,39 @@ public sealed record CheckoutRequest(
     string HolderName,
     LicenseItem Item,
     BillingInterval Interval,
-    int StaffSeats,
-    int LicensePriceCents,
-    int StaffSeatPriceCents,
+    LicenseAddOns AddOns,
+    int PeriodPriceCents,
     string Currency,
     // Último día ya cubierto (prueba o periodo pagado): el primer cobro es al día siguiente. null = se cobra ya.
     DateOnly? DeferUntil,
-    string? CustomerRef,
-    int StoragePacks = 0,
-    int StoragePackPriceCents = 0)
-{
-    public int PeriodPriceCents => LicensePriceCents + StaffSeats * StaffSeatPriceCents + StoragePacks * StoragePackPriceCents;
-}
+    string? CustomerRef);
 
-// Técnicos de una suscripción en marcha. ChargeNowCents > 0: se añaden y se cobra ya su parte proporcional hasta
-// PeriodEnd; 0: el cambio sale en la próxima factura.
-public sealed record StaffSeatsChange(Guid LicenseId, string SubscriptionRef, int StaffSeats, int ChargeNowCents, DateOnly PeriodEnd);
-
-// Ampliaciones de espacio de una suscripción en marcha, igual que los técnicos.
-public sealed record StoragePacksChange(Guid LicenseId, string SubscriptionRef, int StoragePacks, int ChargeNowCents, DateOnly PeriodEnd);
+// Lo que una suscripción en marcha lleva de un concepto por cantidad (técnicos, equipos o ampliaciones de espacio).
+// ChargeNowCents > 0: se ha añadido y se cobra ya su parte proporcional hasta PeriodEnd; 0: el cambio sale en la próxima
+// factura.
+public sealed record AddOnChange(Guid LicenseId, string SubscriptionRef, LicenseItem Item, int Quantity, int ChargeNowCents, DateOnly PeriodEnd);
 
 // Último cambio a mitad de periodo de una suscripción (metadata «last_change»): dice si una factura «subscription_update»
-// es de técnicos o de espacio. Sin él (suscripciones de antes), técnicos.
+// es de técnicos, de equipos o de espacio. Sin él (suscripciones de antes), técnicos.
 public static class SubscriptionChanges
 {
     public const string StaffSeats = "staff_seats";
     public const string StoragePacks = "storage_packs";
+    public const string Teams = "teams";
+
+    public static string For(LicenseItem item) => item switch
+    {
+        LicenseItem.StoragePack => StoragePacks,
+        LicenseItem.Team => Teams,
+        _ => StaffSeats,
+    };
+
+    public static LicensePaymentKind Kind(string? change) => change switch
+    {
+        StoragePacks => LicensePaymentKind.StoragePacks,
+        Teams => LicensePaymentKind.Teams,
+        _ => LicensePaymentKind.StaffSeats,
+    };
 }
 
 public sealed record CheckoutSession(string SessionId, string Url);
@@ -117,8 +124,8 @@ public abstract record LicenseWebhookEvent;
 
 public sealed record CheckoutCompletedEvent(string SessionId) : LicenseWebhookEvent;
 
-// Factura cobrada de una suscripción: alta (BillingReason «subscription_create»), técnicos o espacio añadidos a mitad de
-// periodo («subscription_update», con Change) o renovación.
+// Factura cobrada de una suscripción: alta (BillingReason «subscription_create»), técnicos, equipos o espacio añadidos a
+// mitad de periodo («subscription_update», con Change) o renovación.
 public sealed record InvoicePaidEvent(
     string InvoiceId,
     string SubscriptionRef,
@@ -148,7 +155,7 @@ public sealed record SubscriptionEndedEvent(string SubscriptionRef) : LicenseWeb
 public sealed record ReceivedWebhook(string ExternalId, string Type);
 
 // Pasarela de pago de las licencias: suscripciones mensuales o anuales con la licencia (la de club, con las licencias de
-// técnico aparte por cantidad, o la individual de un jugador o un entrenador). La simulada confirma todo con un clic y cobra las renovaciones con un trabajo en
+// técnico, los equipos y las ampliaciones de espacio aparte por cantidad, o la individual de un jugador o un entrenador). La simulada confirma todo con un clic y cobra las renovaciones con un trabajo en
 // segundo plano; la de Stripe usa Checkout en modo suscripción y sus webhooks.
 public interface ILicensePaymentGateway
 {
@@ -165,16 +172,13 @@ public interface ILicensePaymentGateway
 
     Task ResumeRenewalAsync(string subscriptionRef, CancellationToken cancellationToken);
 
-    // Cambia la facturación, los técnicos y las ampliaciones de espacio de la suscripción a partir de la próxima
-    // renovación (sin prorratear).
+    // Cambia la facturación y lo que lleva aparte la suscripción a partir de la próxima renovación (sin prorratear).
     Task ChangeRenewalAsync(
-        string subscriptionRef, LicenseItem item, BillingInterval interval, int staffSeats, int storagePacks, CancellationToken cancellationToken);
+        string subscriptionRef, LicenseItem item, BillingInterval interval, LicenseAddOns addOns, CancellationToken cancellationToken);
 
-    // Cambia los técnicos de la suscripción; si se añaden con un periodo ya pagado, cobra ya su parte proporcional.
-    Task ChangeStaffSeatsAsync(StaffSeatsChange change, CancellationToken cancellationToken);
-
-    // Lo mismo con las ampliaciones del espacio de vídeo.
-    Task ChangeStoragePacksAsync(StoragePacksChange change, CancellationToken cancellationToken);
+    // Cambia la cantidad de técnicos, equipos o ampliaciones de espacio de la suscripción; si se añaden con un periodo ya
+    // pagado, cobra ya su parte proporcional.
+    Task ChangeAddOnAsync(AddOnChange change, CancellationToken cancellationToken);
 
     // Comprueba la firma del aviso y lee su id y su tipo. Lanza si la firma no es válida (la simulada nunca recibe
     // avisos de fuera: sus eventos los genera ella misma en la cola).

@@ -21,7 +21,7 @@ public interface IVideosRepository
     Task<MatchVideoDto> CompleteUploadAsync(Guid squadId, Guid uploadId, CancellationToken cancellationToken = default);
     Task<bool> CancelUploadAsync(Guid squadId, Guid uploadId, CancellationToken cancellationToken = default);
 
-    Task<ClubStorageDto> GetSquadSpaceAsync(Guid squadId, CancellationToken cancellationToken = default);
+    Task<TeamStorageDto> GetSquadSpaceAsync(Guid squadId, CancellationToken cancellationToken = default);
     Task<ClubStorageReportDto> GetClubStorageAsync(CancellationToken cancellationToken = default);
     Task<ClubStorageCheckDto> CheckClubStorageAsync(CancellationToken cancellationToken = default);
 }
@@ -38,7 +38,7 @@ internal sealed class VideosRepository(
     ICommandHandler<AppendVideoChunkCommand, VideoUploadDto> appendChunk,
     ICommandHandler<CompleteVideoUploadCommand, MatchVideoDto> completeUpload,
     ICommandHandler<CancelVideoUploadCommand, bool> cancelUpload,
-    IQueryHandler<GetSquadVideoSpaceQuery, ClubStorageDto> squadSpace,
+    IQueryHandler<GetSquadVideoSpaceQuery, TeamStorageDto> squadSpace,
     IQueryHandler<GetClubStorageQuery, ClubStorageReportDto> clubStorage,
     ICommandHandler<CheckClubStorageCommand, ClubStorageCheckDto> checkClubStorage) : IVideosRepository
 {
@@ -75,7 +75,7 @@ internal sealed class VideosRepository(
     public Task<bool> CancelUploadAsync(Guid squadId, Guid uploadId, CancellationToken cancellationToken = default) =>
         cancelUpload.Handle(new CancelVideoUploadCommand(squadId, uploadId), cancellationToken);
 
-    public Task<ClubStorageDto> GetSquadSpaceAsync(Guid squadId, CancellationToken cancellationToken = default) =>
+    public Task<TeamStorageDto> GetSquadSpaceAsync(Guid squadId, CancellationToken cancellationToken = default) =>
         squadSpace.Handle(new GetSquadVideoSpaceQuery(squadId), cancellationToken);
 
     public Task<ClubStorageReportDto> GetClubStorageAsync(CancellationToken cancellationToken = default) =>

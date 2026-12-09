@@ -72,4 +72,56 @@ public class HighlightStoreSqlTests
             await db.Database.EnsureDeletedAsync();
         }
     }
+
+    // Lo que el club ve en su espacio de vídeo, recorte a recorte (09-12-2026): solo los listos que cubre, con quién los tiene.
+    [LocalSqlFact]
+    public async Task Lists_the_clips_that_take_club_space_with_their_holders()
+    {
+        var database = $"Atilen_CountedClips_{Guid.NewGuid():N}";
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(
+            $"Server=localhost;Database={database};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10").Options;
+        await using var db = new AppDbContext(options);
+        try
+        {
+            await db.Database.MigrateAsync();
+            var now = DateTimeOffset.UtcNow;
+            var club = Guid.NewGuid();
+            var coach = Coach.Register(Guid.NewGuid(), "Abel Pablo", now);
+            var player = Player.Register(Guid.NewGuid(), "Pelayo Fernández", Position.Forward, null, now);
+            var video = MatchVideo.Upload(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), coach.Id, VideoPart.Full,
+                "CD Vallobín vs Real Titánico 04-12-2026", "partido.mp4", "video/mp4", 2_700_000_000, "clubs/cd-vallobin/partido.mp4", now);
+            video.StartProcessing(now);
+            video.KeepOriginal(5400, 1080, now);
+            // Listo y cubierto, listo pero solo con la licencia del jugador, y cubierto pero aún recortándose.
+            var clips = new[] { HighlightClip.Cut(video, 100, 110, now), HighlightClip.Cut(video, 200, 210, now), HighlightClip.Cut(video, 300, 310, now) };
+            foreach (var clip in clips[..2])
+            {
+                clip.StartRendering(now);
+                clip.Rendered($"clubs/cd-vallobin/jugadas/{clip.Id:N}.mp4", 4_000_000, 720, now);
+            }
+            Highlight Save(HighlightClip clip, HighlightOwner owner, string title, Guid? coveredBy, DateTimeOffset at) =>
+                Highlight.Save(clip.Id, owner, title, HighlightKind.Goal, HighlightOrigin.Manual, [], coveredBy, at);
+            db.AddRange(coach, player);
+            db.AddRange(clips);
+            db.AddRange(
+                Save(clips[0], HighlightOwner.Player(player.UserId, player.Id), "Mi gol", club, now),
+                Save(clips[0], HighlightOwner.Coach(coach.UserId, coach.Id), "Golazo de Pelayo", club, now.AddMinutes(1)),
+                Save(clips[1], HighlightOwner.Player(player.UserId, player.Id), "Otro gol", null, now),
+                Save(clips[2], HighlightOwner.Coach(coach.UserId, coach.Id), "Pendiente", club, now));
+            await db.SaveChangesAsync();
+            var store = new HighlightClipStore(db);
+
+            var counted = Assert.Single(await store.GetCountedByTeamsAsync([video.TeamId]));
+
+            Assert.Equal(clips[0].Id, counted.Clip.Id);
+            Assert.Equal([("Golazo de Pelayo", true), ("Mi gol", false)], counted.Holders.Select(h => (h.Title, h.OfStaff)));
+            Assert.Equal(0, counted.RefereeNotes);
+            Assert.Empty(await store.GetCountedByTeamsAsync([Guid.NewGuid()]));
+            Assert.Empty(await store.GetCountedByTeamsAsync([]));
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
 }

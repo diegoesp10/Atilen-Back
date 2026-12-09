@@ -130,7 +130,7 @@ internal sealed class DeleteVideoHandler(
         // volvería a intentarlo y recibiría «no encontrado»); queda un sobrante en el bucket, que la revisión del almacén
         // del administrador encuentra.
         await BestEffortAsync(() => storage.DeleteAsync(video.StorageKey, CancellationToken.None));
-        // Con menos ocupado, el aviso de poco espacio del club puede dejar de aplicar (si falla, lo pone al día el trabajo
+        // Con menos ocupado, el aviso de poco espacio del equipo puede dejar de aplicar (si falla, lo pone al día el trabajo
         // de los avisos).
         await BestEffortAsync(async () =>
         {

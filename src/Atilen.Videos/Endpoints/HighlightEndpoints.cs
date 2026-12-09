@@ -23,8 +23,47 @@ internal static class HighlightEndpoints
             .RequireAuthorization()
             .WithName("GetClubHighlights")
             .WithSummary("Jugadas destacadas de los jugadores del club")
-            .WithDescription("Solo la cuenta del club. Las jugadas que la licencia del club cubre a cada jugador a la vez (LicensingSettings.HighlightsPerPlayer) y, por equipo, cada jugador con cuenta en la app: cuántas le cubre ahora el club y sus jugadas de vídeos del club (también las que cubre su licencia). Aparte, quienes ya no están en el club y siguen teniendo jugadas de sus vídeos: pasaron a su cuenta al irse y ya no le cuentan. Las ve con POST /media/highlights/{id}/ticket y GET …/poster, como su dueño. Las del cuerpo técnico no salen aquí.")
+            .WithDescription("Solo la cuenta del club. Las jugadas que la licencia del club cubre a cada jugador a la vez (LicensingSettings.HighlightsPerPlayer) y, por equipo, cada jugador con cuenta en la app: cuántas le cubre ahora el club y sus jugadas de vídeos del club (también las que cubre su licencia). Aparte, quienes ya no están en el club y siguen teniendo jugadas de sus vídeos: pasaron a su cuenta al irse y ya no le cuentan. Las ve con POST /media/highlights/{id}/ticket y GET …/poster, como su dueño. Las del cuerpo técnico no salen aquí (sí, con lo que ocupan, en GET /media/clubs/me/storage).")
             .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        // Los recortes que ocupan el espacio de sus equipos (clips de GET /media/clubs/me/storage), sean de quien sean.
+        var clips = app.MapGroup("/media/clubs/me/storage/clips/{clipId:guid}").WithTags("Espacio de vídeo");
+
+        clips.MapPost("/ticket", (Guid clipId, IHighlightsRepository highlights, CancellationToken ct) => highlights.IssueClubClipTicketAsync(clipId, ct))
+            .RequireAuthorization()
+            .WithName("IssueClubClipTicket")
+            .WithSummary("Ticket para ver un recorte de jugada del espacio del club")
+            .WithDescription("Solo la cuenta del club y de un recorte de un vídeo de sus equipos (los de clips en GET /media/clubs/me/storage), lo guardara quien lo guardara: cuerpo técnico, jugador o nota a un árbitro. 404 si no es de sus equipos; 409 highlight.not_ready mientras se prepara. Para GET /media/clubs/me/storage/clips/{clipId}/stream?ticket=..., como el de los vídeos.")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        clips.MapGet("/stream", async (Guid clipId, string ticket, HttpContext http, IHighlightsRepository highlights, CancellationToken ct) =>
+            {
+                var stream = await highlights.OpenClubClipStreamAsync(clipId, ticket, ct);
+                http.Response.Headers.CacheControl = "no-store";
+                if (stream.Redirect is { } link) return Results.Redirect(link.AbsoluteUri);
+                return Results.File(stream.Content!, stream.ContentType, enableRangeProcessing: true);
+            })
+            .WithName("StreamClubClip")
+            .WithSummary("Ver un recorte de jugada del espacio del club")
+            .WithDescription("Con un ticket vigente de POST /media/clubs/me/storage/clips/{clipId}/ticket (el reproductor no puede mandar el token). Responde 302 a un enlace firmado y corto de R2 del recorte.")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        clips.MapGet("/poster", async (Guid clipId, HttpContext http, IHighlightsRepository highlights, CancellationToken ct) =>
+            {
+                var poster = await highlights.GetClubClipPosterAsync(clipId, ct);
+                // La portada de un recorte no cambia nunca: el navegador la guarda, solo para esta cuenta.
+                http.Response.Headers.CacheControl = "private, max-age=86400";
+                return Results.File(poster.Content, "image/jpeg");
+            })
+            .RequireAuthorization()
+            .WithName("GetClubClipPoster")
+            .WithSummary("Portada de un recorte de jugada del espacio del club")
+            .WithDescription("JPEG de 360 px de alto del fotograma central del recorte. Solo la cuenta del club y de un recorte de sus equipos; 404 si no lo es o aún no tiene portada.")
+            .Produces(StatusCodes.Status200OK, contentType: "image/jpeg")
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     // Guardar una jugada de un vídeo pasa por la puerta de licencias del equipo que lo subió, como verlo.

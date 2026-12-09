@@ -82,10 +82,14 @@ public sealed record AdminLicenseDto(
     int StoragePacks = 0,
     [property: System.ComponentModel.Description("Ampliaciones de la próxima renovación si se ha pedido reducirlas.")]
     int? NextStoragePacks = null,
-    [property: System.ComponentModel.Description("Espacio de vídeo del club, en bytes (0 en la individual).")]
+    [property: System.ComponentModel.Description("Espacio de vídeo de todos los equipos del club, en bytes (0 en la individual).")]
     long StorageLimitBytes = 0,
     [property: System.ComponentModel.Description("Lo que ocupan sus vídeos y sus subidas en curso, en bytes.")]
-    long StorageUsedBytes = 0);
+    long StorageUsedBytes = 0,
+    [property: System.ComponentModel.Description("Equipos que se pagan aparte en el periodo en curso (sin el que lleva la licencia de club).")]
+    int Teams = 0,
+    [property: System.ComponentModel.Description("Equipos que se pagarán aparte desde la próxima renovación si se ha quitado alguno.")]
+    int? NextTeams = null);
 
 public sealed record AdminLicensePaymentDto(
     Guid Id,
@@ -101,7 +105,8 @@ public sealed record AdminLicensePaymentDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? PaidAt,
     string? FailureReason = null,
-    int StoragePacks = 0);
+    int StoragePacks = 0,
+    int Teams = 0);
 
 public sealed record GetLicensesOverviewQuery(int Payments = 100) : IQuery<LicensesOverviewDto>;
 
@@ -161,8 +166,8 @@ internal sealed class GetLicensesOverviewHandler(
         var monthly = all
             .Where(l => l.IsRenewing && l.StatusOn(today) == LicenseStatus.Active && l.PaidUntil >= today)
             .Sum(l => l.Interval == BillingInterval.Yearly
-                ? settings.SubscriptionPriceCents(l.Item, BillingInterval.Yearly, l.StaffSeats, l.StoragePacks) / 12
-                : settings.SubscriptionPriceCents(l.Item, BillingInterval.Monthly, l.StaffSeats, l.StoragePacks));
+                ? settings.SubscriptionPriceCents(l.Item, BillingInterval.Yearly, l.AddOns) / 12
+                : settings.SubscriptionPriceCents(l.Item, BillingInterval.Monthly, l.AddOns));
 
         var summary = new LicensesSummaryDto(
             rows.Count,
@@ -185,7 +190,7 @@ internal sealed class GetLicensesOverviewHandler(
                 holderOf.GetValueOrDefault(p.LicenseId, LicenseHolder.Club),
                 holderNames.GetValueOrDefault(p.LicenseId, "Cuenta eliminada"),
                 p.Kind, p.Interval, p.StaffSeats, p.AmountCents, p.PeriodPriceCents, p.Status, p.Provider, p.CreatedAt, p.PaidAt, p.FailureReason,
-                p.StoragePacks))
+                p.StoragePacks, p.Teams))
             .ToList();
 
         return new LicensesOverviewDto(summary, rows, recent, settings.Currency, today, gateway.Provider);
@@ -205,7 +210,7 @@ internal sealed class GetLicensesOverviewHandler(
 
         // Lo que se cobra en la próxima renovación (con los cambios pedidos, si los hay).
         int? nextCharge = license.Interval is { } interval
-            ? settings.SubscriptionPriceCents(license.Item, license.NextInterval ?? interval, license.RenewalStaffSeats, license.RenewalStoragePacks)
+            ? settings.SubscriptionPriceCents(license.Item, license.NextInterval ?? interval, license.RenewalAddOns)
             : null;
         var owes = state is LicenseBillingState.Grace or LicenseBillingState.Unpaid;
 
@@ -234,8 +239,10 @@ internal sealed class GetLicensesOverviewHandler(
             license.Provider,
             license.StoragePacks,
             license.NextStoragePacks,
-            license.StorageLimitBytes(settings.IncludedStorageGb, settings.StoragePackGb),
-            storageUsedBytes);
+            license.ClubStorageLimitBytes(settings.IncludedStorageGb, settings.StoragePackGb, teamNames.Count),
+            storageUsedBytes,
+            license.Teams,
+            license.NextTeams);
     }
 
     private static string StateOf(AccountLicense license, LicenseStatus status, DateOnly today) => status switch

@@ -118,7 +118,7 @@ internal sealed class RefereeClipAttacher(
         if (added > 0)
         {
             var club = await clubs.GetByTeamAsync(teamId, cancellationToken) ?? throw new ConflictException(ErrorCode.VideoClubRequired);
-            var room = await ClubVideoSpaceGuard.EnsureRoomAsync(club, added, gate, space, storageAlerts, unitOfWork, cancellationToken);
+            var room = await ClubVideoSpaceGuard.EnsureRoomAsync(club, teamId, added, gate, space, storageAlerts, unitOfWork, cancellationToken);
             await storageAlerts.SyncAsync(room.Club, room.SpaceAfter, cancellationToken);
         }
 
@@ -195,7 +195,7 @@ internal sealed class AttachRefereeClipsHandler(
             throw new ConflictException(ErrorCode.RefereeClipsNeedRating, (await referees.GetByIdAsync(command.RefereeId, cancellationToken))?.Name ?? "este árbitro");
         if (!rating.IsBy(currentUser.ClubId, currentUser.CoachId))
             throw new ForbiddenException(ErrorCode.RefereeClipsAuthorOnly, rating.RaterName);
-        // Antes de recortar nada ni mirar el espacio del club: si no caben, no se prepara ninguna.
+        // Antes de recortar nada ni mirar el espacio del equipo: si no caben, no se prepara ninguna.
         if (command.Clips.Count > rating.ClipsLeft)
             throw new ConflictException(ErrorCode.RefereeClipsNoRoom, rating.Clips.Count, RefereeRating.MaxClips);
 

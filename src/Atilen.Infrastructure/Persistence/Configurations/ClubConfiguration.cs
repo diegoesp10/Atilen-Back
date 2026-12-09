@@ -14,6 +14,7 @@ internal sealed class ClubConfiguration : IEntityTypeConfiguration<Club>
         builder.ToTable("Clubs");
         builder.ConfigureAggregate();
         builder.Ignore(c => c.IsVerified);
+        builder.Ignore(c => c.StoragePacks);
 
         builder.Property(c => c.Name).HasMaxLength(120).IsRequired();
         builder.Property(c => c.NormalizedName).HasMaxLength(120).IsRequired();

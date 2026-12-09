@@ -71,8 +71,10 @@ internal sealed class AccountLicenseConfiguration : IEntityTypeConfiguration<Acc
         builder.Ignore(l => l.RenewsOn);
         builder.Ignore(l => l.IsContracted);
         builder.Ignore(l => l.RenewalStaffSeats);
+        builder.Ignore(l => l.RenewalTeams);
         builder.Ignore(l => l.RenewalStoragePacks);
-        builder.Ignore(l => l.StoragePacksInEffect);
+        builder.Ignore(l => l.AddOns);
+        builder.Ignore(l => l.RenewalAddOns);
 
         builder.Property(l => l.Holder).HasConversion<string>().HasMaxLength(20);
         builder.Property(l => l.Interval).HasConversion<string>().HasMaxLength(20);
@@ -99,6 +101,7 @@ internal sealed class LicensePaymentConfiguration : IEntityTypeConfiguration<Lic
         builder.ToTable("LicensePayments");
         builder.ConfigureAggregate();
         builder.Ignore(p => p.IsPaid);
+        builder.Ignore(p => p.AddOns);
 
         builder.Property(p => p.Currency).HasMaxLength(3).IsRequired();
         builder.Property(p => p.Provider).HasMaxLength(40).IsRequired();

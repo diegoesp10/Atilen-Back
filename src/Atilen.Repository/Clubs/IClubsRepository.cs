@@ -17,8 +17,8 @@ public interface IClubsRepository
     Task<IReadOnlyList<ClubCatalogDto>> GetCatalogAsync(string? search, CancellationToken cancellationToken = default);
     Task<ClubDto> GetMineAsync(CancellationToken cancellationToken = default);
     Task<ClubSocialLinksDto> SetSocialLinksAsync(ClubSocialLinksRequest request, CancellationToken cancellationToken = default);
-    Task<ClubDto> AddTeamAsync(Guid teamId, CancellationToken cancellationToken = default);
-    Task<ClubDto> RemoveTeamAsync(Guid teamId, CancellationToken cancellationToken = default);
+    Task<ClubTeamsChangeDto> AddTeamAsync(Guid teamId, CancellationToken cancellationToken = default);
+    Task<ClubTeamsChangeDto> RemoveTeamAsync(Guid teamId, CancellationToken cancellationToken = default);
     Task<ClubSquadDto> OpenSquadAsync(Guid teamId, OpenClubSquadRequest request, CancellationToken cancellationToken = default);
     Task<TeamCrestImportDto> UploadTeamCrestAsync(Guid teamId, CrestUpload file, CancellationToken cancellationToken = default);
     Task<TeamProfileDto> SetTeamPitchAsync(Guid teamId, TeamPitchRequest request, CancellationToken cancellationToken = default);

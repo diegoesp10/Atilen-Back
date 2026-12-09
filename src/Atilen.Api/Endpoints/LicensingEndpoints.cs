@@ -12,7 +12,7 @@ internal static class LicensingEndpoints
             .AllowAnonymous()
             .WithName("GetLicensingPlans")
             .WithSummary("Precios de las licencias")
-            .WithDescription("Público. El precio mensual y anual de la licencia de club (el primer equipo y sus filiales, con todas las funciones para el club), de cada licencia de técnico y de las licencias individuales de jugador y de entrenador sin club, la prueba (días y técnicos incluidos), el tope de técnicos por club y la pasarela en uso («mock» = pago simulado).");
+            .WithDescription("Público. El precio mensual y anual de la licencia de club (con un equipo y todas las funciones para el club), de cada equipo de más, de cada licencia de técnico y de las licencias individuales de jugador y de entrenador sin club, la prueba (días y técnicos incluidos), el tope de técnicos por club y la pasarela en uso («mock» = pago simulado).");
 
         group.MapGet("/status", (ILicensingRepository licensing, CancellationToken ct) => licensing.GetStatusAsync(ct))
             .WithName("GetLicensingStatus")
@@ -22,13 +22,13 @@ internal static class LicensingEndpoints
         group.MapGet("/club", (ILicensingRepository licensing, CancellationToken ct) => licensing.GetClubLicenseAsync(ct))
             .WithName("GetClubLicense")
             .WithSummary("Licencia del club")
-            .WithDescription("Solo clubes. Una licencia de club, que cubre el primer equipo y sus filiales con todas las funciones para el club, más las licencias de técnico contratadas (una bolsa para todos sus equipos). Empieza con la prueba (con unos técnicos incluidos) al darse de alta y después se paga como suscripción mensual o anual. Sin licencia vigente, el club, su cuerpo técnico y sus jugadores pierden el acceso a los datos privados de sus equipos (no se borran).")
+            .WithDescription("Solo clubes. Una licencia de club, que lleva un equipo con todas las funciones para el club, más los equipos de más (cada uno se paga aparte) y las licencias de técnico contratadas (una bolsa para todos sus equipos). Empieza con la prueba (con unos técnicos incluidos) al darse de alta y después se paga como suscripción mensual o anual. Sin licencia vigente, el club, su cuerpo técnico y sus jugadores pierden el acceso a los datos privados de sus equipos (no se borran).")
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         group.MapGet("/subscription", (ILicensingRepository licensing, CancellationToken ct) => licensing.GetMySubscriptionAsync(ct))
             .WithName("GetMySubscription")
             .WithSummary("Mi suscripción")
-            .WithDescription("Solo clubes y cuerpo técnico (403 a los jugadores). Todo lo que conlleva la licencia, para «Mi suscripción». El club: su licencia entera (facturación, renovación, técnicos contratados y en uso, equipos que cubre y espacio de vídeo), quién ocupa cada licencia de técnico (los nombramientos de la temporada vigentes o pendientes de canjear) y cuántas jugadas destacadas cubre a sus jugadores y a su cuerpo técnico. El técnico: solo lo que le toca de la licencia de cada club que le cubre (sus equipos con su nombramiento, hasta cuándo tiene acceso y el espacio de vídeo del club y lo que ocupan sus equipos, sin importes ni el resto del cuerpo técnico), su licencia individual (si la tiene o, sin club, la prueba que estrena) y sus jugadas destacadas. Incluye los precios públicos.")
+            .WithDescription("Solo clubes y cuerpo técnico (403 a los jugadores). Todo lo que conlleva la licencia, para «Mi suscripción». El club: su licencia entera (facturación, renovación, técnicos contratados y en uso, equipos que cubre y espacio de vídeo), quién ocupa cada licencia de técnico (los nombramientos de la temporada vigentes o pendientes de canjear) y cuántas jugadas destacadas cubre a sus jugadores y a su cuerpo técnico. El técnico: solo lo que le toca de la licencia de cada club que le cubre (sus equipos con su nombramiento, hasta cuándo tiene acceso y el espacio de vídeo de cada uno de sus equipos, sin los demás del club, sin importes ni el resto del cuerpo técnico), su licencia individual (si la tiene o, sin club, la prueba que estrena) y sus jugadas destacadas. Incluye los precios públicos.")
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         group.MapPost("/club/checkout", (LicenseCheckoutRequest request, ILicensingRepository licensing, CancellationToken ct) => licensing.BeginCheckoutAsync(request, ct))
@@ -110,15 +110,16 @@ internal static class LicensingEndpoints
         group.MapPut("/club/staff-seats", (StaffSeatsRequest request, ILicensingRepository licensing, CancellationToken ct) => licensing.ChangeStaffSeatsAsync(request, ct))
             .WithName("ChangeStaffSeats")
             .WithSummary("Comprar o quitar licencias de técnico")
-            .WithDescription("Solo clubes, una vez contratada la licencia de club y con la renovación activa. Fija cuántas licencias de técnico tiene el club (una bolsa para todos sus equipos). Las que se añaden valen ya y, si hay un periodo pagado, se cobra al momento su parte proporcional hasta la renovación; durante la prueba no se cobra nada hasta el primer cobro. Las que se quitan valen desde la próxima renovación y nunca por debajo de los nombramientos vigentes o pendientes.")
+            .WithDescription("Solo clubes, una vez contratada la licencia de club y con la renovación activa. Fija cuántas licencias de técnico tiene el club (una bolsa para todos sus equipos). Las que se añaden valen ya y, si hay un periodo pagado, se cobra al momento con el método de pago guardado su parte proporcional hasta la renovación (chargedNowCents); durante la prueba no se cobra nada hasta el primer cobro. Las que se quitan valen desde la próxima renovación y nunca por debajo de los nombramientos vigentes o pendientes.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        group.MapPut("/club/storage-packs", (StoragePacksRequest request, ILicensingRepository licensing, CancellationToken ct) => licensing.ChangeStoragePacksAsync(request, ct))
-            .WithName("ChangeStoragePacks")
-            .WithSummary("Ampliar o reducir el espacio de vídeo del club")
-            .WithDescription("Solo clubes, una vez contratada la licencia de club y con la renovación activa. Fija cuántas ampliaciones del espacio de vídeo tiene el club (cada una suma StoragePackGb a lo que incluye la licencia, para todos sus equipos). Las que se añaden valen ya y, con un periodo pagado, se cobra al momento su parte proporcional hasta la renovación. Las que se quitan valen desde la próxima renovación (el espacio baja ya) y nunca por debajo de lo que ocupan los vídeos del club: 409 si no cabrían.")
+        group.MapPut("/club/teams/{teamId:guid}/storage-packs",
+                (Guid teamId, StoragePacksRequest request, ILicensingRepository licensing, CancellationToken ct) => licensing.ChangeTeamStoragePacksAsync(teamId, request, ct))
+            .WithName("ChangeTeamStoragePacks")
+            .WithSummary("Ampliar o reducir el espacio de vídeo de un equipo del club")
+            .WithDescription("Solo clubes, una vez contratada la licencia de club y con la renovación activa. Cada equipo tiene su propio espacio: lo que incluye cada equipo (IncludedStorageGb) más sus ampliaciones (cada una suma StoragePackGb, hasta MaxStoragePacks por equipo); esto fija las de un equipo del club. Las que se añaden valen ya y, con un periodo pagado, se cobra al momento con el método de pago guardado su parte proporcional hasta la renovación (chargedNowCents). Las que se quitan bajan su espacio ya, dejan de pagarse en la próxima renovación y nunca por debajo de lo que ocupan los vídeos de ese equipo: 409 license.storage_too_small si no cabrían.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);

@@ -86,13 +86,14 @@ internal sealed class CreateHighlightHandler(
         if (holders.Any(h => h.IsOwnedBy(owner.UserId)))
             throw new ConflictException(ErrorCode.HighlightAlreadySaved);
 
-        // Un recorte ocupa espacio del club desde que lo tiene alguien a quien se lo cubre el club: si para el club es nuevo,
-        // tiene que caber (lo que ocupará, por lo que ocupa el vídeo por segundo). Los que cubre la licencia del jugador, no.
+        // Un recorte ocupa espacio del equipo del vídeo desde que lo tiene alguien a quien se lo cubre el club: si para el club
+        // es nuevo, tiene que caber (lo que ocupará, por lo que ocupa el vídeo por segundo). Los que cubre la licencia del
+        // jugador, no.
         var cover = allowance.NextCover;
         if (cover is not null && holders.All(h => h.CoveredByClubId is null))
         {
             var size = clip is { IsReady: true } ? clip.SizeBytes : HighlightClip.EstimateBytes(video, end - start);
-            var room = await ClubVideoSpaceGuard.EnsureRoomAsync(club, size, gate, space, storageAlerts, unitOfWork, cancellationToken);
+            var room = await ClubVideoSpaceGuard.EnsureRoomAsync(club, squad.TeamId, size, gate, space, storageAlerts, unitOfWork, cancellationToken);
             await storageAlerts.SyncAsync(room.Club, room.SpaceAfter, cancellationToken);
         }
 

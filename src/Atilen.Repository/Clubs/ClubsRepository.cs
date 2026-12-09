@@ -15,8 +15,8 @@ internal sealed class ClubsRepository(
     IQueryHandler<GetClubCatalogQuery, IReadOnlyList<ClubCatalogDto>> getCatalog,
     IQueryHandler<GetMyClubQuery, ClubDto> getMyClub,
     ICommandHandler<SetClubSocialLinksCommand, ClubSocialLinksDto> setSocialLinks,
-    ICommandHandler<AddClubTeamCommand, ClubDto> addTeam,
-    ICommandHandler<RemoveClubTeamCommand, ClubDto> removeTeam,
+    ICommandHandler<AddClubTeamCommand, ClubTeamsChangeDto> addTeam,
+    ICommandHandler<RemoveClubTeamCommand, ClubTeamsChangeDto> removeTeam,
     ICommandHandler<OpenClubSquadCommand, ClubSquadDto> openSquad,
     ICommandHandler<UploadTeamCrestCommand, TeamCrestImportDto> uploadCrest,
     ICommandHandler<SetTeamPitchCommand, TeamProfileDto> setPitch,
@@ -38,10 +38,10 @@ internal sealed class ClubsRepository(
     public Task<ClubSocialLinksDto> SetSocialLinksAsync(ClubSocialLinksRequest request, CancellationToken cancellationToken = default) =>
         setSocialLinks.Handle(request.ToCommand(), cancellationToken);
 
-    public Task<ClubDto> AddTeamAsync(Guid teamId, CancellationToken cancellationToken = default) =>
+    public Task<ClubTeamsChangeDto> AddTeamAsync(Guid teamId, CancellationToken cancellationToken = default) =>
         addTeam.Handle(new AddClubTeamCommand(teamId), cancellationToken);
 
-    public Task<ClubDto> RemoveTeamAsync(Guid teamId, CancellationToken cancellationToken = default) =>
+    public Task<ClubTeamsChangeDto> RemoveTeamAsync(Guid teamId, CancellationToken cancellationToken = default) =>
         removeTeam.Handle(new RemoveClubTeamCommand(teamId), cancellationToken);
 
     public Task<ClubSquadDto> OpenSquadAsync(Guid teamId, OpenClubSquadRequest request, CancellationToken cancellationToken = default) =>
