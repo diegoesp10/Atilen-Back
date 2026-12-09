@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Auth;
@@ -535,18 +534,5 @@ public class ClubAsStaffTests
                 Stub<Licensing.ILicenseGate>((method, _) => throw new NotSupportedException(method)),
                 space, storageAlerts, Microsoft.Extensions.Options.Options.Create(new VideoOptions()), Unit, TimeProvider.System);
         }
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, StoreProxy>();
-        ((StoreProxy)(object)stub).Call = call;
-        return stub;
-    }
-
-    public class StoreProxy : DispatchProxy
-    {
-        public Func<string, object?[]?, object?> Call { get; set; } = null!;
-        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => Call(targetMethod!.Name, args);
     }
 }

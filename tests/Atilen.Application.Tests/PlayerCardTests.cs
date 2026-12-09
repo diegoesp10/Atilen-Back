@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Clubs.Roster;
 using Atilen.Application.Players.Card;
@@ -126,11 +125,4 @@ public class PlayerCardTests
         "get_IsAdmin" => false,
         _ => null,
     });
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
-        return result;
-    }
 }

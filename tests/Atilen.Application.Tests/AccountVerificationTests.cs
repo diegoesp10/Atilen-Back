@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Email;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Auth;
@@ -141,27 +140,5 @@ public sealed class AccountVerificationTests
             Identity, Players, Coaches, Clubs,
             Stub<IUnitOfWork>((_, _) => Task.FromResult(++Saves)),
             clock, NullLogger<VerifyAccountHandler>.Instance);
-    }
-
-    private sealed class FakeOutbox(bool available = true) : IEmailOutbox
-    {
-        public List<EmailMessage> Sent { get; } = [];
-        public bool Available => available;
-
-        public bool Enqueue(EmailMessage message)
-        {
-            if (!available) return false;
-            Sent.Add(message);
-            return true;
-        }
-
-        public string WebLink(string pathAndFragment) => "https://atilen.test" + pathAndFragment;
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)stub).Call = call;
-        return stub;
     }
 }

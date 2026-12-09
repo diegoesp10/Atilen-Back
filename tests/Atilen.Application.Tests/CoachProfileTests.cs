@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Auth;
 using Atilen.Application.Coaches.Profile;
@@ -260,12 +259,5 @@ public class CoachProfileTests
         public Guid? UserId => Guid.NewGuid();
         public Guid? PlayerId => null;
         public AccountType? AccountType => CoachId != null ? Abstractions.Identity.AccountType.Coach : Abstractions.Identity.AccountType.Club;
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?>? call = null) where T : class
-    {
-        var stub = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)stub).Call = call ?? ((method, _) => throw new NotSupportedException(method));
-        return stub;
     }
 }

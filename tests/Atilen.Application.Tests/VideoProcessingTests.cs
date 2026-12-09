@@ -493,13 +493,6 @@ public class VideoProcessorTests
             Videos.Items.Add(video);
             return video;
         }
-
-        private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-        {
-            var stub = System.Reflection.DispatchProxy.Create<T, ClubAsStaffTests.StoreProxy>();
-            ((ClubAsStaffTests.StoreProxy)(object)stub).Call = call;
-            return stub;
-        }
     }
 
     private sealed class FakeVideos : IMatchVideoStore

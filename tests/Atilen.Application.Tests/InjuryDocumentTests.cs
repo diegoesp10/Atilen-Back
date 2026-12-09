@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Medical;
@@ -100,13 +99,6 @@ public class InjuryDocumentTests
 
     private static UploadInjuryDocumentCommand Upload(PlayerInjury injury, byte[] content, string contentType, string fileName = "prueba") =>
         new(injury.SquadId, injury.Id, InjuryDocumentKind.MedicalReport, null, new CrestUpload(fileName, contentType, content.Length, new MemoryStream(content)));
-
-    private sealed record Account(Guid? PlayerId = null, Guid? CoachId = null, Guid? ClubId = null, Guid? UserId = null, AccountType? Type = null, bool Admin = false) : ICurrentUser
-    {
-        public bool IsAuthenticated => true;
-        public AccountType? AccountType => Type;
-        public bool IsAdmin => Admin;
-    }
 
     private sealed class Fixture
     {
@@ -224,12 +216,5 @@ public class InjuryDocumentTests
             files.Remove(key);
             return Task.CompletedTask;
         }
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)stub).Call = call;
-        return stub;
     }
 }

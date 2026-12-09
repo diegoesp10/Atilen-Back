@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
@@ -405,12 +404,5 @@ public class VideoViewsTests
         public void Add(MatchVideoView view) => Rows.Add(view);
 
         public void Remove(MatchVideoView view) => Rows.Remove(view);
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, ClubAsStaffTests.StoreProxy>();
-        ((ClubAsStaffTests.StoreProxy)(object)stub).Call = call;
-        return stub;
     }
 }

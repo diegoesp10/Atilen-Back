@@ -349,8 +349,8 @@ public class ProvisionalSheetTests
 
     private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
     {
-        var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)result).Call = (method, args) => call(method.StartsWith("get_", StringComparison.Ordinal) ? method[4..] : method, args);
+        var result = DispatchProxy.Create<T, StoreProxy>();
+        ((StoreProxy)(object)result).Call = (method, args) => call(method.StartsWith("get_", StringComparison.Ordinal) ? method[4..] : method, args);
         return result;
     }
 }

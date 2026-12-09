@@ -79,8 +79,8 @@ public class VideoTicketTests
 
     private static T Proxy<T>(Func<string, object?[]?, object?> call) where T : class
     {
-        var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
+        var result = DispatchProxy.Create<T, StoreProxy>();
+        ((StoreProxy)(object)result).Call = call;
         return result;
     }
 }

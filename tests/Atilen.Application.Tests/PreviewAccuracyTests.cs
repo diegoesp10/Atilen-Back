@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Common;
 using Atilen.Application.Jobs;
@@ -375,13 +374,6 @@ public class PreviewAccuracyTests
         public Guid? PlayerId => null;
         public Guid? CoachId { get; } = Guid.NewGuid();
         public Guid? ClubId => null;
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
-        return result;
     }
 
     // Lo guardado del trabajo, en memoria: lo añadido o quitado cuenta al guardar, como en la base.

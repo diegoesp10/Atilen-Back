@@ -124,17 +124,6 @@ public class ModerationTests
         Assert.Equal(2, unitOfWork.Saves);
         Assert.Equal(ErrorCode.ForbiddenWordInvalid, Assert.Throws<DomainException>(() => ForbiddenWord.Create("*", ForbiddenWordKind.Insult, Now)).Code);
     }
-
-    private sealed class CountingUnitOfWork : IUnitOfWork
-    {
-        public int Saves { get; private set; }
-
-        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-        {
-            Saves++;
-            return Task.FromResult(1);
-        }
-    }
 }
 
 // La tabla PalabrasProhibidas en memoria, con el repertorio sembrado.

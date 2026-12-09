@@ -26,16 +26,6 @@ public class SessionCheckTests
         Assert.Empty(board.Overview(null).Sessions);
     }
 
-    private sealed record Anonymous : ICurrentUser
-    {
-        public bool IsAuthenticated => false;
-        public Guid? UserId => null;
-        public AccountType? AccountType => null;
-        public Guid? PlayerId => null;
-        public Guid? CoachId => null;
-        public Guid? ClubId => null;
-    }
-
     private sealed record Admin : ICurrentUser
     {
         public bool IsAuthenticated => true;

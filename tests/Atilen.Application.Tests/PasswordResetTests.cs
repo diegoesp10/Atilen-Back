@@ -1,5 +1,4 @@
 using System.Net.Sockets;
-using System.Reflection;
 using System.Security.Claims;
 using Atilen.Application.Abstractions.Email;
 using Atilen.Application.Abstractions.Identity;
@@ -451,28 +450,6 @@ public class PasswordResetTests
         new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
         new Claim(AuthClaims.SessionStamp, stamp),
     ], "test"));
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)stub).Call = call;
-        return stub;
-    }
-
-    private sealed class FakeOutbox(bool available = true) : IEmailOutbox
-    {
-        public List<EmailMessage> Sent { get; } = [];
-        public bool Available => available;
-
-        public bool Enqueue(EmailMessage message)
-        {
-            if (!available) return false;
-            Sent.Add(message);
-            return true;
-        }
-
-        public string WebLink(string pathAndFragment) => "https://atilen.test" + pathAndFragment;
-    }
 
     // Falla con cada error de la lista, por orden, y después entrega.
     private sealed class FlakySender(params Exception[] failures) : IEmailSender

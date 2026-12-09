@@ -249,13 +249,6 @@ public class AdminVideoStorageCheckTests : IDisposable
         ? Task.FromResult<IReadOnlyList<string>>(_clipKeys)
         : throw new NotSupportedException(method));
 
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = System.Reflection.DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)stub).Call = call;
-        return stub;
-    }
-
     private sealed record AdminUser(bool Admin = true) : ICurrentUser
     {
         public bool IsAuthenticated => true;

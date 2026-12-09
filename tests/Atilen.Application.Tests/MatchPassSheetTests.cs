@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Licensing;
 using Atilen.Application.Matches.GetMatch;
@@ -141,16 +140,6 @@ public class MatchPassSheetTests
         public bool IsAuthenticated => true;
         public Guid? UserId { get; } = Guid.NewGuid();
         public AccountType? AccountType => PlayerId is null ? Abstractions.Identity.AccountType.Coach : Abstractions.Identity.AccountType.Player;
-        public Guid? CoachId => null;
-        public Guid? ClubId => null;
-    }
-
-    private sealed record Anonymous : ICurrentUser
-    {
-        public bool IsAuthenticated => false;
-        public Guid? UserId => null;
-        public AccountType? AccountType => null;
-        public Guid? PlayerId => null;
         public Guid? CoachId => null;
         public Guid? ClubId => null;
     }
@@ -301,12 +290,5 @@ public class MatchPassSheetTests
             var constructor = typeof(GetMatchHandler).GetConstructors().Single();
             return (GetMatchHandler)constructor.Invoke(constructor.GetParameters().Select(p => services[p.ParameterType]).ToArray());
         }
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, ClubAsStaffTests.StoreProxy>();
-        ((ClubAsStaffTests.StoreProxy)(object)stub).Call = call;
-        return stub;
     }
 }

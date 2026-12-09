@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Common;
 using Atilen.Application.Sanctions;
@@ -1071,18 +1070,5 @@ public class TrainingAlertTests
         private IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(++Saves));
 
         private static object? Run(Action action) { action(); return null; }
-
-        private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-        {
-            var stub = DispatchProxy.Create<T, ClubAsStaffTests.StoreProxy>();
-            ((ClubAsStaffTests.StoreProxy)(object)stub).Call = call;
-            return stub;
-        }
-    }
-
-    private sealed record Account(Guid? PlayerId = null, Guid? CoachId = null, Guid? ClubId = null, Guid? UserId = null, AccountType? Type = null) : ICurrentUser
-    {
-        public bool IsAuthenticated => true;
-        public AccountType? AccountType => Type;
     }
 }

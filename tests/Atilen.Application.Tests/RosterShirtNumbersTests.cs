@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Teams.Roster;
 using Atilen.Domain.Matches;
 using Atilen.Domain.OfficialSheets;
@@ -139,11 +138,4 @@ public class RosterShirtNumbersTests
     private IOfficialSheetStore Sheets => Stub<IOfficialSheetStore>((method, _) => method == nameof(IOfficialSheetStore.GetAvailableLinesByMatchIdsAsync)
         ? Task.FromResult<IReadOnlyList<OfficialMatchSheet>>([.. _sheets.Where(s => s.IsAvailable)])
         : throw new NotSupportedException(method));
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
-        return result;
-    }
 }

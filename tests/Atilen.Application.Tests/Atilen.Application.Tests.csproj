@@ -26,6 +26,7 @@
     <Using Include="Xunit" />
     <!-- Los dobles comunes (Support/) y el reloj falso de Microsoft, en todos los tests sin repetir el using. -->
     <Using Include="Atilen.Application.Tests.Support" />
+    <Using Include="Atilen.Application.Tests.Support.Stubs" Static="true" />
     <Using Include="Microsoft.Extensions.Time.Testing" />
   </ItemGroup>
 

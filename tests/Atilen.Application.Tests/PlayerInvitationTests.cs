@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Auth;
@@ -309,18 +308,5 @@ public class PlayerInvitationTests
         public JoinSquadAsPlayerHandler Join() => new(PlayerUser, Players, Squads, Teams, Competitions, Licenses(), Unit);
         public GeneratePlayerInviteCodeHandler Generate(ICurrentUser user) => new(user, Squads, Coaches, Players, Teams, Competitions, Injuries, Clubs, Unit, TimeProvider.System);
         public Task<SquadDetailDto> Detail(ICurrentUser user) => SquadMapper.ToDetailAsync(Squad, user, TimeProvider.System, Squads, Coaches, Players, Teams, Competitions, Injuries, Clubs, default);
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, StoreProxy>();
-        ((StoreProxy)(object)stub).Call = call;
-        return stub;
-    }
-
-    public class StoreProxy : DispatchProxy
-    {
-        public Func<string, object?[]?, object?> Call { get; set; } = null!;
-        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => Call(targetMethod!.Name, args);
     }
 }

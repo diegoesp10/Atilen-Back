@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Medical;
 using Atilen.Application.Common;
@@ -172,13 +171,6 @@ public class InjuryCarryOverTests
         Assert.Equal((false, Today), (old.IsActive, old.ContinuedOn));
     }
 
-    private sealed record Account(Guid? PlayerId = null, Guid? CoachId = null, Guid? ClubId = null, Guid? UserId = null, AccountType? Type = null, bool Admin = false) : ICurrentUser
-    {
-        public bool IsAuthenticated => true;
-        public AccountType? AccountType => Type;
-        public bool IsAdmin => Admin;
-    }
-
     private sealed class Fixture
     {
         public Club Club { get; } = Club.Register(Guid.NewGuid(), "CD Vallobín", Now);
@@ -324,12 +316,5 @@ public class InjuryCarryOverTests
         private static IInjuryDocumentStorage Storage => Stub<IInjuryDocumentStorage>((_, _) => Task.CompletedTask);
 
         private static IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)stub).Call = call;
-        return stub;
     }
 }

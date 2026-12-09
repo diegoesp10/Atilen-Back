@@ -357,11 +357,4 @@ public class FederationDatabaseFirstTests
         sheet.Apply(AsturfutbolPages.ParseSheet(reader.ReadToEnd(), 90)!, Now.AddDays(-1));
         return (match, sheet);
     }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
-        return result;
-    }
 }

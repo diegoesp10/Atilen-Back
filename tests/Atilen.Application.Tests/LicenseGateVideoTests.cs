@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Common;
 using Atilen.Application.Licensing;
@@ -95,22 +94,5 @@ public class LicenseGateVideoTests
         public Guid? PlayerId => null;
         public Guid? CoachId => Guid.NewGuid();
         public Guid? ClubId => null;
-    }
-
-    private sealed record Anonymous : ICurrentUser
-    {
-        public bool IsAuthenticated => false;
-        public Guid? UserId => null;
-        public AccountType? AccountType => null;
-        public Guid? PlayerId => null;
-        public Guid? CoachId => null;
-        public Guid? ClubId => null;
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, ClubAsStaffTests.StoreProxy>();
-        ((ClubAsStaffTests.StoreProxy)(object)stub).Call = call;
-        return stub;
     }
 }

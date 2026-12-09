@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Squads.Suspensions;
 using Atilen.Domain.Matches;
 using Atilen.Domain.OfficialSheets;
@@ -111,12 +110,5 @@ public class StaffDisciplineTests
             ? Task.FromResult<IReadOnlyList<CommitteeResolution>>(_resolutions.ToList())
             : throw new NotSupportedException(method));
         return new StaffDisciplineReader(matches, sheets, committee, Stub<ITeamStore>(), new FakeTimeProvider(Now));
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?>? call = null) where T : class
-    {
-        var stub = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)stub).Call = call ?? ((method, _) => throw new NotSupportedException(method));
-        return stub;
     }
 }

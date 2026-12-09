@@ -117,13 +117,6 @@ public class InjuryOccasionHandlerTests
         Assert.Equal([InjuryOccasionKind.Training, InjuryOccasionKind.Match], options.Select(o => o.Kind));
     }
 
-    private sealed record Account(Guid? PlayerId = null, Guid? CoachId = null, Guid? ClubId = null, Guid? UserId = null, AccountType? Type = null) : ICurrentUser
-    {
-        public bool IsAuthenticated => true;
-        public AccountType? AccountType => Type;
-        public bool IsAdmin => false;
-    }
-
     private sealed class Fixture
     {
         public Club Club { get; } = Club.Register(Guid.NewGuid(), "CD Vallobín", Now);
@@ -280,12 +273,5 @@ public class InjuryOccasionHandlerTests
         });
 
         private static IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = System.Reflection.DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)stub).Call = call;
-        return stub;
     }
 }

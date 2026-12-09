@@ -477,16 +477,6 @@ public class RefereeTests
             : CoachId != null ? Abstractions.Identity.AccountType.Coach : Abstractions.Identity.AccountType.Club;
     }
 
-    private sealed record Anonymous : ICurrentUser
-    {
-        public bool IsAuthenticated => false;
-        public Guid? UserId => null;
-        public AccountType? AccountType => null;
-        public Guid? PlayerId => null;
-        public Guid? CoachId => null;
-        public Guid? ClubId => null;
-    }
-
     private sealed class Fixture
     {
         public Team Home { get; } = Team.Create("CD Vallobín", "VAL", null);
@@ -584,13 +574,6 @@ public class RefereeTests
         }
 
         private static T Unused<T>() where T : class => Stub<T>((method, _) => throw new NotSupportedException(method));
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)stub).Call = call;
-        return stub;
     }
 }
 

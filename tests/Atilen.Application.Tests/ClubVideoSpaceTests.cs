@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Common;
 using Atilen.Application.Licensing;
 using Atilen.Application.Videos;
@@ -145,12 +144,5 @@ public class ClubVideoSpaceTests
     {
         public Task<LicensingSettings> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(LicensingSettings.CreateDefault(Now));
         public void Invalidate() { }
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
-        return result;
     }
 }

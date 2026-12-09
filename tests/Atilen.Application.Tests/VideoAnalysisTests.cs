@@ -4,7 +4,6 @@ using Atilen.Application.Jobs;
 using Atilen.Application.Squads.MatchSheet;
 using Atilen.Application.Squads.TeamStats;
 using Atilen.Application.Videos.Analysis;
-using Atilen.Domain.Common;
 using Atilen.Domain.Matches;
 using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Teams;
@@ -1289,8 +1288,8 @@ internal static class TestStub
 {
     public static T Of<T>(Func<string, object?[]?, object?> call) where T : class
     {
-        var stub = System.Reflection.DispatchProxy.Create<T, ClubAsStaffTests.StoreProxy>();
-        ((ClubAsStaffTests.StoreProxy)(object)stub).Call = call;
+        var stub = System.Reflection.DispatchProxy.Create<T, StoreProxy>();
+        ((StoreProxy)(object)stub).Call = call;
         return stub;
     }
 }
@@ -1407,17 +1406,6 @@ internal sealed class FakeVideoJobs : IVideoJobLog
     {
         Finished = (succeeded, summary, error);
         return Task.CompletedTask;
-    }
-}
-
-internal sealed class CountingUnitOfWork : IUnitOfWork
-{
-    public int Saves;
-
-    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-    {
-        Saves++;
-        return Task.FromResult(1);
     }
 }
 

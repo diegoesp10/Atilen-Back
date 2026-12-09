@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Alerts;
 using Atilen.Application.Licensing;
 using Atilen.Domain.Alerts;
@@ -139,13 +138,6 @@ public class LicenseAlertTests
                         : throw new Exception($"Unexpected call: {method}")),
                     new FakeTimeProvider(new DateTimeOffset(day.ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero)))
                 .SyncAsync(license, null, default);
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
-        return result;
     }
 
     private sealed class Store(List<Alert> alerts) : IAlertStore

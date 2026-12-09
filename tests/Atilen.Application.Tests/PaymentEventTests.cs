@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Licensing;
 using Atilen.Domain.Licensing;
 using Atilen.Infrastructure.Licensing;
@@ -167,12 +166,5 @@ public class PaymentEventTests
         public Task ChangeRenewalAsync(string subscriptionRef, LicenseItem item, BillingInterval interval, LicenseAddOns addOns, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task ChangeAddOnAsync(AddOnChange change, CancellationToken cancellationToken) => Task.CompletedTask;
         public ReceivedWebhook ReadWebhook(string payload, string? signature) => throw new NotSupportedException();
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
-        return result;
     }
 }

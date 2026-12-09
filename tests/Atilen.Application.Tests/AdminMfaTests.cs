@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Reflection;
 using System.Security.Cryptography;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Admin;
@@ -161,13 +160,6 @@ public class AdminMfaTests
         public bool Required => required;
         public Task<AdminMfaChallenge> ChallengeAsync(Guid userId, string userName, CancellationToken cancellationToken) => Task.FromResult(challenge);
         public Task<VerifiedAdmin> VerifyAsync(string ticket, string code, CancellationToken cancellationToken) => Task.FromResult(verified!);
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)stub).Call = call;
-        return stub;
     }
 
     // Identity de verdad (mismas reglas que la API) sobre una base temporal que se borra al terminar.

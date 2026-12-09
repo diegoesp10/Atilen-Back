@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Matches.GetMatchPreview;
 using Atilen.Domain.Competitions;
@@ -179,12 +178,5 @@ public class MatchPreviewTests
         public Guid? PlayerId => null;
         public Guid? CoachId { get; } = Guid.NewGuid();
         public Guid? ClubId => null;
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
-        return result;
     }
 }

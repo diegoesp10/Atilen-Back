@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.FootballData;
 using Atilen.Application.Competitions;
 using Atilen.Application.Jobs;
@@ -99,23 +98,5 @@ public class LeagueZonesTests
             Task.FromResult<IReadOnlyList<SeasonZone>>(Zones.Where(z => z.SeasonId == seasonId).OrderBy(z => z.Position).ToList());
         public void Add(SeasonZone zone) => Zones.Add(zone);
         public void Remove(SeasonZone zone) => Zones.Remove(zone);
-    }
-
-    private sealed class CountingUnitOfWork : IUnitOfWork
-    {
-        public int Saves { get; private set; }
-
-        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-        {
-            Saves++;
-            return Task.FromResult(1);
-        }
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)stub).Call = call;
-        return stub;
     }
 }

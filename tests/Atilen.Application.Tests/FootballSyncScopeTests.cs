@@ -1,5 +1,4 @@
 using System.Net;
-using System.Reflection;
 using System.Text;
 using Atilen.Application.Abstractions.FootballData;
 using Atilen.Application.Admin;
@@ -154,13 +153,6 @@ public class FootballSyncScopeTests
         var clock = new FakeTimeProvider(Now);
 
         return new RunFootballSyncHandler(new FootballSyncSettingsReader(store, competitions, monitor, clock), competitions, monitor, clock);
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
-        return result;
     }
 
     private sealed class CapturingMonitor : IJobsMonitor

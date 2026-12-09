@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Common;
 using Atilen.Application.Matches.GetMatchPreview;
@@ -69,12 +68,5 @@ public class MatchPreviewAccessTests
         public Guid? PlayerId => Account == Abstractions.Identity.AccountType.Player ? Guid.NewGuid() : null;
         public Guid? CoachId => Account == Abstractions.Identity.AccountType.Coach ? Guid.NewGuid() : null;
         public Guid? ClubId => Account == Abstractions.Identity.AccountType.Club ? Guid.NewGuid() : null;
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var result = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)result).Call = call;
-        return result;
     }
 }

@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
@@ -7,7 +6,6 @@ using Atilen.Application.Passes;
 using Atilen.Domain.Alerts;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
-using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Licensing;
 using Atilen.Domain.Matches;
@@ -387,11 +385,6 @@ public class ClubPayoutsTests
             Task.FromResult(new PayoutState(expectedArrivalAt <= clock.GetUtcNow() ? PayoutProgress.Paid : PayoutProgress.InTransit, null));
     }
 
-    private sealed class NoSaves : IUnitOfWork
-    {
-        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
-    }
-
     private sealed class MemoryAccounts : IClubPayoutAccountStore
     {
         private readonly List<ClubPayoutAccount> _items = [];
@@ -428,12 +421,5 @@ public class ClubPayoutsTests
         public Task<IReadOnlyDictionary<Guid, int>> GetBalancesAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyDictionary<Guid, int>>(_items.GroupBy(t => t.ClubId).ToDictionary(g => g.Key, g => g.Sum(t => t.ClubCents)));
         public void Add(PassTransaction transaction) => _items.Add(transaction);
-    }
-
-    private static T Stub<T>(Func<string, object?[]?, object?> call) where T : class
-    {
-        var stub = DispatchProxy.Create<T, PlayerInvitationTests.StoreProxy>();
-        ((PlayerInvitationTests.StoreProxy)(object)stub).Call = call;
-        return stub;
     }
 }
