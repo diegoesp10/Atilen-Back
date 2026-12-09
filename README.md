@@ -32,6 +32,9 @@ El frontend vive en su propio repositorio: [Atilen-Front](https://github.com/die
 ## Arranque rápido
 
 Requisitos: .NET 10 SDK y una instancia de **SQL Server** (2019 o posterior; vale Express, Developer o LocalDB).
+`global.json` fija el SDK en .NET 10 (con varios instalados, el más nuevo de .NET 10), para que los análisis y el
+formato sean los mismos en local, en Docker y en la CI, y `Directory.Build.props` trata los avisos de compilación como
+errores: un aviso no llega a develop.
 
 ```bash
 dotnet run --project src/Atilen.Api --launch-profile http
