@@ -216,7 +216,7 @@ vídeo» del acta interna con la elección del equipo, la asignación de jugador
 asignación viaja con el volcado (no hay `PUT …/tracklets` aparte) y no hay `ProposedMatchSheet`: la propuesta es el
 `acta-propuesta.json` guardado tal cual. Queda fuera, de momento, la campanita al terminar, el minimapa y los eventos
 con su clip. Cómo funciona: [README del backend, «Análisis del vídeo: la propuesta de acta
-interna»](../README.md#análisis-del-vídeo-la-propuesta-de-acta-interna).
+interna»](videos.md#análisis-del-vídeo-la-propuesta-de-acta-interna).
 
 **Hecho el 16-11-2026** (que funcione de punta a punta sin vigilarlo): en el servicio de vídeo, `Analysis:Enabled`
 (encolar) va aparte de `Analysis:RunWorker` (analizar en este proceso), así que en Docker se encola y analiza

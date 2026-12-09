@@ -1,0 +1,29 @@
+# Decisiones y siguientes pasos sugeridos
+
+- **Identidad separada del dominio**: Identity gestiona credenciales; `Player`, `Coach` y `Club` son los agregados de negocio.
+- **El acceso del cuerpo técnico lo da el club**: solo un técnico con un nombramiento vigente escribe en una plantilla
+  (el club la consulta), y nunca más allá de la temporada. Solo hay una cuenta por club y, mientras dure la beta
+  cerrada, un club solo se da de alta con una invitación del administrador para ese club
+  (`Registration:ClubInviteRequired`); sin ella, el primero que elige ese nombre se lo queda.
+- **La plantilla es el límite de privacidad**: actas internas, estadísticas, lesiones y vídeos pertenecen a la `Squad`;
+  nada sale de ella salvo con un pase de un partido, que dan el club o su primer entrenador (hacerla pública solo deja que
+  otros lo pidan). Los códigos personales de las fichas los genera el cuerpo técnico vigente.
+- **Roles del staff**: todos los miembros vigentes del cuerpo técnico registran actas y llevan la plantilla, pero
+  abrirla hacia fuera (la visibilidad, dar y revocar pases) se reserva al primer entrenador y al club
+  (`Squad.CanGrantAccess`). Si hiciera falta, el siguiente paso sería repartir por rol el resto (lesiones al fisio,
+  vídeos al analista...).
+- **Pagos y vídeo**: activar Stripe en las licencias (el código está, pero todos los entornos usan la pasarela
+  simulada); una pasarela real para el cobro de los pases y los cobros de los clubes, en lugar de `FakePaymentGateway`
+  y `SimulatedPayoutProvider`; el bucket de R2 de publicación (hoy solo el de pruebas, con una carpeta por entorno;
+  al crearlo, aplicarle sus reglas con `.\infra\r2\Set-R2Lifecycle.ps1 -Bucket atilen-videos`) y la retransmisión en
+  directo.
+- **Estadísticas**: importar las estadísticas oficiales por jugador que publica SportsPress en los eventos jugados.
+  La comparativa en la liga (`GetLeagueComparisonQuery`) usa las mismas plantillas que las medias del panel del
+  jugador: la suya y las abiertas a solicitudes, y de esas solo nombra a quien ha hecho público su perfil. Los pesos de la nota están en `PerformanceRating` y se pueden afinar
+  con datos reales (por ejemplo, contrastándolos con las puntuaciones que publica la web en las convocatorias).
+- **Sesiones**: token de acceso corto y renovación con una cookie HttpOnly de un solo uso (rotación con margen y
+  detección de reutilización, `AuthSessions` en Infrastructure/Identity); la huella de la contraseña (`sst`) sigue
+  cortando al momento los tokens de antes de cambiarla. La contraseña olvidada se recupera con un enlace al correo
+  ([*Correo*](correo.md)).
+- **Infra**: eventos de dominio con outbox (ya hay punto de extensión en `AppDbContext.SaveChangesAsync`) y, con varias
+  instancias, contadores del límite de llamadas compartidos (Redis).
