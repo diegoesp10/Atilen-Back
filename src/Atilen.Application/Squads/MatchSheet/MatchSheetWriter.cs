@@ -1,3 +1,4 @@
+using System.Globalization;
 using Atilen.Application.Performances;
 using Atilen.Application.Squads.Suspensions;
 using Atilen.Domain.Common;
@@ -12,6 +13,8 @@ namespace Atilen.Application.Squads.MatchSheet;
 // volcado de la propuesta del vídeo. No guarda: quien lo llama cierra la unidad de trabajo.
 internal sealed class MatchSheetWriter(IPerformanceStore performances, ITeamMatchStatsStore teamStats, OfficialSheetRatings officialRatings, SuspensionReader suspensions)
 {
+    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+
     // videoActions: el volcado del vídeo dice de qué jugadores son suyas las acciones (no cuentan en la nota hasta que el
     // cuerpo técnico guarde el acta); el resto de sus líneas quedan como estaban. Sin él (el PUT del acta), quien guarda
     // hace suyas todas las líneas.
@@ -44,7 +47,7 @@ internal sealed class MatchSheetWriter(IPerformanceStore performances, ITeamMatc
             {
                 // Quien causó baja antes del partido ya no era del equipo: no puede salir en su acta.
                 if (!player.WasMemberAt(match.KickoffAt))
-                    throw new DomainException(ErrorCode.SquadPlayerLeftBefore, player.FullName, player.LeftOn?.ToString("dd/MM/yyyy") ?? "");
+                    throw new DomainException(ErrorCode.SquadPlayerLeftBefore, player.FullName, player.LeftOn?.ToString("dd/MM/yyyy", Spanish) ?? "");
 
                 // Un sancionado no pudo jugar ese partido: no se le abre línea. La que ya tuviera se conserva para no
                 // bloquear el acta si la sanción se supo después (el acta oficial puede tardar una semana).

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
@@ -158,6 +159,8 @@ internal sealed class MarkAllAlertsReadHandler(ICurrentUser currentUser, IAlertS
 // por resueltos.
 internal sealed class LicenseAlertSync(IAlertStore alerts, ILicensingCatalog catalog, IClubStore clubs, ILicenseGate gate, TimeProvider clock)
 {
+    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+
     public async Task<LicenseAlertsSynced> SyncAsync(AccountLicense license, IReadOnlyList<Alert>? holderAlerts, CancellationToken cancellationToken)
     {
         var settings = await catalog.GetAsync(cancellationToken);
@@ -189,7 +192,7 @@ internal sealed class LicenseAlertSync(IAlertStore alerts, ILicensingCatalog cat
     private async Task<Alert> RaiseAsync(AccountLicense license, string key, int daysLeft, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var when = daysLeft switch { 0 => "hoy", 1 => "mañana", _ => $"en {daysLeft} días" };
-        var end = license.ValidUntil.ToString("dd/MM/yyyy");
+        var end = license.ValidUntil.ToString("dd/MM/yyyy", Spanish);
         var title = license.IsContracted ? $"Tu licencia acaba {when}" : $"Tu prueba acaba {when}";
 
         if (license.IsIndividual)

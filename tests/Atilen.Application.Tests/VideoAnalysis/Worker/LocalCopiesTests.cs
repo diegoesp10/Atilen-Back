@@ -27,7 +27,7 @@ public class LocalCopiesTests
         Assert.False(File.Exists(old));
         Assert.Equal(2, world.Api.Downloads);
         Assert.Equal($"analisis/{job.VideoId:N}", world.Api.Results.Single().OutputPath);
-        Assert.Contains(world.Api.LogLines, l => l.StartsWith("Bajando el vídeo al equipo del analizador"));
+        Assert.Contains(world.Api.LogLines, l => l.StartsWith("Bajando el vídeo al equipo del analizador", StringComparison.Ordinal));
         Assert.Contains("Vídeo bajado en menos de un minuto.", world.Api.LogLines);
 
         // Volver a analizarlo no lo baja otra vez.

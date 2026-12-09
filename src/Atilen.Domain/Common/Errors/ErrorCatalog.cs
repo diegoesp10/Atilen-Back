@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 
 namespace Atilen.Domain.Common.Errors;
@@ -532,7 +533,7 @@ public static class ErrorCatalog
         if (args.Length == 0) return template;
         try
         {
-            return string.Format(template, args);
+            return string.Format(CultureInfo.CurrentCulture, template, args);
         }
         catch (FormatException)
         {

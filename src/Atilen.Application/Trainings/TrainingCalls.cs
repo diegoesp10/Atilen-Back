@@ -31,7 +31,7 @@ internal static class TrainingCalls
         var days = created.Select(s => TimeZoneInfo.ConvertTime(s.StartsAt, TrainingClock.Zone).DayOfWeek).Distinct()
             .OrderBy(d => ((int)d + 6) % 7).Select(d => Spanish.DateTimeFormat.GetDayName(d)).ToList();
         var dayList = days.Count == 1 ? days[0] : $"{string.Join(", ", days.Take(days.Count - 1))} y {days[^1]}";
-        var hour = TimeZoneInfo.ConvertTime(first.StartsAt, TrainingClock.Zone).ToString("HH:mm");
+        var hour = TimeZoneInfo.ConvertTime(first.StartsAt, TrainingClock.Zone).ToString("HH:mm", Spanish);
         var range = $"del {TimeZoneInfo.ConvertTime(first.StartsAt, TrainingClock.Zone):dd/MM} al {TimeZoneInfo.ConvertTime(last.StartsAt, TrainingClock.Zone):dd/MM}";
         return NotifyAsync(squad, alerts, KeyPrefix(first.SeriesId ?? first.Id), resolvePrevious: false,
             $"Te citan a entrenar: {created.Count} sesiones",

@@ -50,7 +50,7 @@ internal sealed class ReportTrainingAbsenceHandler(
         if (command.WillMiss)
         {
             var team = await teams.GetByIdAsync(squad.TeamId, cancellationToken);
-            var when = TimeZoneInfo.ConvertTime(session.StartsAt, TrainingClock.Zone).ToString("dd/MM HH:mm");
+            var when = CallUps.When(session.StartsAt);
             var reason = string.IsNullOrWhiteSpace(attendance.Reason) ? "" : $" Motivo: {attendance.Reason}.";
             await StaffAlerts.RaiseAsync(squad, clubs, alerts, AlertKind.TrainingAbsence, $"{keyPrefix}:{now.UtcTicks}",
                 $"{entry.FullName} falta al entrenamiento",

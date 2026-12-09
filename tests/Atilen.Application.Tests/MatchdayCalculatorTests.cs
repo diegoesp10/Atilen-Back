@@ -1,3 +1,4 @@
+using System.Globalization;
 using Atilen.Application.Competitions.Matchdays;
 using Atilen.Domain.Matches;
 
@@ -27,7 +28,7 @@ public class MatchdayCalculatorTests
     [InlineData("2026-12-01T00:00:00Z", 7)] // temporada acabada: la última
     public void Current_matchday_is_the_one_in_progress_or_the_next(string now, int expected)
     {
-        Assert.Equal(expected, MatchdayCalculator.Current(Season(), DateTimeOffset.Parse(now)));
+        Assert.Equal(expected, MatchdayCalculator.Current(Season(), DateTimeOffset.Parse(now, CultureInfo.InvariantCulture)));
     }
 
     [Fact]

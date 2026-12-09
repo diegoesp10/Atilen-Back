@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using Atilen.Application.Abstractions.OfficialSheets;
@@ -44,9 +45,9 @@ internal static partial class AsturfutbolPages
             foreach (var text in schedule)
             {
                 if (date is null && DatePattern().Match(text) is { Success: true } d)
-                    date = new DateOnly(int.Parse(d.Groups["y"].Value), int.Parse(d.Groups["m"].Value), int.Parse(d.Groups["d"].Value));
+                    date = new DateOnly(Number(d.Groups["y"]), Number(d.Groups["m"]), Number(d.Groups["d"]));
                 if (time is null && TimePattern().Match(text) is { Success: true } t)
-                    time = new TimeOnly(int.Parse(t.Groups["h"].Value), int.Parse(t.Groups["mi"].Value));
+                    time = new TimeOnly(Number(t.Groups["h"]), Number(t.Groups["mi"]));
             }
 
             result.Add(new OfficialFixture(
@@ -93,4 +94,7 @@ internal static partial class AsturfutbolPages
         var code = TeamCodePattern().Match(link.GetAttribute("href") ?? string.Empty).Groups["code"].Value;
         return code.Length > 0 ? code : null;
     }
+
+    // Las cifras de la fecha y la hora: formato de máquina, sin cultura.
+    private static int Number(Group digits) => int.Parse(digits.Value, CultureInfo.InvariantCulture);
 }

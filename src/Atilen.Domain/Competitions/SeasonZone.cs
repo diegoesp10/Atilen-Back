@@ -41,7 +41,7 @@ public sealed class SeasonZone
     };
 
     public bool Matches(LeagueZoneData data) =>
-        Position == data.Position && Label == data.Label.Trim() && Color == data.Color.Trim().ToLowerInvariant();
+        Position == data.Position && Label == data.Label.Trim() && string.Equals(Color, data.Color.Trim(), StringComparison.OrdinalIgnoreCase);
 
     public void Update(LeagueZoneData data, DateTimeOffset now)
     {

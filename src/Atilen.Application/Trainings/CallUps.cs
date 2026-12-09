@@ -1,3 +1,4 @@
+using System.Globalization;
 using Atilen.Application.Common;
 using Atilen.Application.Grounds;
 using Atilen.Application.Matches;
@@ -15,6 +16,8 @@ namespace Atilen.Application.Trainings;
 
 internal static class CallUps
 {
+    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+
     // Las lesiones del propio jugador, con su detalle: el resto de la plantilla no le toca.
     public static async Task<InjuryView> OwnInjuriesAsync(Squad squad, SquadPlayer entry, IInjuryStore injuries, DateOnly today, CancellationToken cancellationToken)
     {
@@ -67,7 +70,7 @@ internal static class CallUps
             meet is null ? null : season.ToDto(meet, names), matchGround is null ? null : season.ToDto(matchGround, names), injuries, suspensions, suggestedSize, isNext, seesAll);
     }
 
-    public static string When(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, TrainingClock.Zone).ToString("dd/MM HH:mm");
+    public static string When(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, TrainingClock.Zone).ToString("dd/MM HH:mm", Spanish);
 
     public static DateOnly DayOf(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, TrainingClock.Zone).DateTime);
 

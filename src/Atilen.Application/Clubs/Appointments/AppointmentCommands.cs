@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Auth;
@@ -42,6 +43,8 @@ internal sealed class CreateAppointmentHandler(
     ILicensingCatalog licensing,
     IUnitOfWork unitOfWork) : ICommandHandler<CreateAppointmentCommand, AppointmentDto>
 {
+    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+
     public async Task<AppointmentDto> Handle(CreateAppointmentCommand command, CancellationToken cancellationToken)
     {
         var club = await Resolvers.CurrentClubAsync(currentUser, stores.Clubs, cancellationToken);
@@ -54,8 +57,7 @@ internal sealed class CreateAppointmentHandler(
         var today = SquadAccess.Today(stores.Clock);
         var validUntil = command.ValidUntil ?? season.EndsOn;
 
-        if (validUntil > season.EndsOn)
-            throw new ConflictException(ErrorCode.AppointmentBeyondSeason, season.EndsOn.ToString("dd/MM/yyyy"));
+        EnsureWithinSeason(validUntil, season.EndsOn);
 
         if (validUntil < today)
             throw new ConflictException(ErrorCode.AppointmentValidityPast);
@@ -76,6 +78,13 @@ internal sealed class CreateAppointmentHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await ClubMapper.ToDtoAsync(appointment, stores, today, cancellationToken);
+    }
+
+    // Un nombramiento no vale más allá del final de su temporada, tampoco al cambiarle la validez.
+    internal static void EnsureWithinSeason(DateOnly validUntil, DateOnly seasonEndsOn)
+    {
+        if (validUntil > seasonEndsOn)
+            throw new ConflictException(ErrorCode.AppointmentBeyondSeason, seasonEndsOn.ToString("dd/MM/yyyy", Spanish));
     }
 }
 
@@ -145,8 +154,7 @@ internal sealed class UpdateAppointmentHandler(
         await stores.Licenses.EnsureTeamLicensedAsync(appointment.TeamId, cancellationToken);
         var (_, season) = await Resolvers.SeasonByIdAsync(stores.Competitions, appointment.SeasonId, cancellationToken);
 
-        if (command.ValidUntil > season.EndsOn)
-            throw new ConflictException(ErrorCode.AppointmentBeyondSeason, season.EndsOn.ToString("dd/MM/yyyy"));
+        CreateAppointmentHandler.EnsureWithinSeason(command.ValidUntil, season.EndsOn);
 
         appointment.SetValidity(command.ValidUntil);
 

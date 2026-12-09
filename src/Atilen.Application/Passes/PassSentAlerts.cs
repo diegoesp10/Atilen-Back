@@ -1,5 +1,4 @@
 using Atilen.Domain.Alerts;
-using Atilen.Domain.Common;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Passes;
 using Atilen.Domain.Teams;
@@ -15,7 +14,7 @@ internal static class PassSentAlerts
     public static Alert For(MatchPass pass, PassRecipient recipient, string giver, string fixture, DateTimeOffset now)
     {
         var contents = PassRequestAlerts.Contents(pass.IncludesSheet, pass.IncludesVideo);
-        var until = SpainTime.Local(pass.ExpiresAt).ToString("dd/MM/yyyy");
+        var until = PassRequestAlerts.Until(pass);
         var message = pass.IsFree
             ? $"{giver} te manda un pase para ver {contents} del {fixture}. Canjéalo en «Mis pases», en «Por canjear», hasta el {until}."
             : $"{giver} te manda un pase para ver {contents} del {fixture} por {PassLedger.Money(pass.PriceCents, pass.Currency)}, que se paga al canjearlo en «Mis pases», en «Por canjear» (hasta el {until}).";

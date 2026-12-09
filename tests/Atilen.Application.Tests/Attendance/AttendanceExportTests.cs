@@ -23,7 +23,7 @@ public class AttendanceExportTests
         var lines = Lines(export);
         Assert.Equal("Fecha;Jornada o tipo;Equipo;Local;Visitante;Resultado;Asistentes;Sin entrada;Tipo de entrada;Precio (€);Vendidas;Importe (€);Notas", lines[0]);
         // Del más antiguo al más reciente, una línea por tipo de entrada y sin el de fuera.
-        Assert.Equal(3, lines.Count(l => l.Length > 0 && !l.StartsWith("Fecha") && !l.StartsWith("Total")));
+        Assert.Equal(3, lines.Count(l => l.Length > 0 && !l.StartsWith("Fecha", StringComparison.Ordinal) && !l.StartsWith("Total", StringComparison.Ordinal)));
         Assert.EndsWith(";2;CD Vallobín;CD Vallobín;Real Titánico;2-1;230;60;General;5,00;120;600,00;\"Lluvia; poca gente\"", lines[1]);
         Assert.EndsWith(";2;CD Vallobín;CD Vallobín;Real Titánico;2-1;230;60;Socios;3,00;50;150,00;\"Lluvia; poca gente\"", lines[2]);
         Assert.EndsWith(";6;CD Vallobín;CD Vallobín;UD Llanera;;40;10;General;5,00;30;150,00;", lines[3]);

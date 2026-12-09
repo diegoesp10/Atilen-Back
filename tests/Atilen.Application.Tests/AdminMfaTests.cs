@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Security.Cryptography;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Admin;
@@ -134,7 +135,7 @@ public class AdminMfaTests
         var hash = HMACSHA1.HashData(FromBase32(base32Key), counter);
         var start = hash[^1] & 0x0f;
         var value = (BinaryPrimitives.ReadInt32BigEndian(hash.AsSpan(start)) & 0x7fffffff) % 1_000_000;
-        return value.ToString("D6");
+        return value.ToString("D6", CultureInfo.InvariantCulture);
     }
 
     private static byte[] FromBase32(string text)

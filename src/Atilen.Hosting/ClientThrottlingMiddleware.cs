@@ -1,3 +1,4 @@
+using System.Globalization;
 using Atilen.Application.Abstractions.Errors;
 using Atilen.Domain.Common.Errors;
 using Atilen.Infrastructure.Security;
@@ -50,7 +51,7 @@ internal sealed class ClientThrottlingMiddleware(RequestDelegate next, ClientThr
             : (ErrorCode.ThrottleTooManyRequests, new object[] { decision.Limit, decision.WindowSeconds, minutes });
 
         context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-        context.Response.Headers[HeaderNames.RetryAfter] = ((int)Math.Ceiling(decision.RetryAfter.TotalSeconds)).ToString();
+        context.Response.Headers[HeaderNames.RetryAfter] = ((int)Math.Ceiling(decision.RetryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
 
         var problem = new ProblemDetails
         {

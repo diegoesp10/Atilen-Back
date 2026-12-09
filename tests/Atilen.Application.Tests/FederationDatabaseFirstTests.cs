@@ -328,7 +328,7 @@ public class FederationDatabaseFirstTests
     private static OfficialSheetData ParsedFixture()
     {
         var assembly = Assembly.GetExecutingAssembly();
-        using var stream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("Fixtures.acta-25744780.html")))!;
+        using var stream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("Fixtures.acta-25744780.html", StringComparison.Ordinal)))!;
         using var reader = new StreamReader(stream);
         return AsturfutbolPages.ParseSheet(reader.ReadToEnd(), 90)!;
     }
@@ -352,7 +352,7 @@ public class FederationDatabaseFirstTests
         match.RecordResult(2, 1, Now.AddDays(-2).AddHours(2));
         var sheet = OfficialMatchSheet.Create(match.Id, "asturfutbol", "123", null, Now.AddDays(-1));
         var assembly = Assembly.GetExecutingAssembly();
-        using var stream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("Fixtures.acta-25744780.html")))!;
+        using var stream = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("Fixtures.acta-25744780.html", StringComparison.Ordinal)))!;
         using var reader = new StreamReader(stream);
         sheet.Apply(AsturfutbolPages.ParseSheet(reader.ReadToEnd(), 90)!, Now.AddDays(-1));
         return (match, sheet);

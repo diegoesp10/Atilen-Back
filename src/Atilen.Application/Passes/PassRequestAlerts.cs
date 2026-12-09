@@ -1,3 +1,4 @@
+using System.Globalization;
 using Atilen.Domain.Alerts;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
@@ -11,6 +12,8 @@ namespace Atilen.Application.Passes;
 
 internal static class PassRequestAlerts
 {
+    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+
     public static string Key(Guid requestId) => $"pass-request:{requestId}";
 
     public static async Task ResolveAsync(MatchPassRequest request, IAlertStore alerts, DateTimeOffset now, CancellationToken cancellationToken)
@@ -22,6 +25,9 @@ internal static class PassRequestAlerts
 
     public static string Contents(bool sheet, bool video) =>
         sheet && video ? "el acta interna y el vídeo" : sheet ? "el acta interna" : "el vídeo";
+
+    // Hasta qué día (hora de España) se puede canjear el pase.
+    public static string Until(MatchPass pass) => SpainTime.Local(pass.ExpiresAt).ToString("dd/MM/yyyy", Spanish);
 
     public static string AnswerKey(Guid requestId) => $"pass-answer:{requestId}";
 
@@ -54,7 +60,7 @@ internal static class PassRequestAlerts
     private static string Granted(MatchPass pass, Club club, string fixture)
     {
         var contents = Contents(pass.IncludesSheet, pass.IncludesVideo);
-        var until = SpainTime.Local(pass.ExpiresAt).ToString("dd/MM/yyyy");
+        var until = Until(pass);
         return pass.IsFree
             ? $"{club.Name} acepta tu solicitud: puedes ver {contents} del {fixture}. Canjea el pase en «Mis pases», en «Por canjear», hasta el {until}."
             : $"{club.Name} acepta tu solicitud: puedes ver {contents} del {fixture} por {PassLedger.Money(pass.PriceCents, pass.Currency)}, que se paga al canjear el pase en «Mis pases», en «Por canjear» (hasta el {until}).";

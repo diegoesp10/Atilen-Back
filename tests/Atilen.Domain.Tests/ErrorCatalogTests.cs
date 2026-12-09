@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
@@ -38,7 +39,7 @@ public class ErrorCatalogTests
         // Ninguna plantilla usa un marcador por encima de {2} (los Guard llevan hasta tres argumentos).
         foreach (var message in ErrorCatalog.Messages)
         {
-            var max = Regex.Matches(message.Message, @"\{(\d)\}").Select(m => int.Parse(m.Groups[1].Value)).DefaultIfEmpty(-1).Max();
+            var max = Regex.Matches(message.Message, @"\{(\d)\}").Select(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).DefaultIfEmpty(-1).Max();
             Assert.True(max <= 2, $"{message.Code} usa un marcador {{{max}}}");
         }
     }

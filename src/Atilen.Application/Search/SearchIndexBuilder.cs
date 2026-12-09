@@ -1,3 +1,4 @@
+using System.Globalization;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
@@ -171,7 +172,7 @@ internal static class SearchIndexBuilder
             Subtitle = Join(team.Name, PositionLabel(position), shirt is { } n ? $"Dorsal {n}" : null),
             Link = link, ImageUrl = photo, ImageKind = "photo", SecondaryImageUrl = team.CrestUrl,
             Prior = 0.3,
-            Fields = [SearchText.Tokens(name), SearchText.Tokens(team.Name), shirt is { } d ? [d.ToString(), $"dorsal{d}"] : []],
+            Fields = [SearchText.Tokens(name), SearchText.Tokens(team.Name), shirt is { } d ? [d.ToString(CultureInfo.InvariantCulture), $"dorsal{d}"] : []],
             TeamId = team.Id, RestrictedToSquadId = squadId, RosterEntryId = rosterEntryId,
         };
 

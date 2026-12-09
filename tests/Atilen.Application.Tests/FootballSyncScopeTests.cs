@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using Atilen.Application.Abstractions.FootballData;
@@ -102,7 +103,7 @@ public class FootballSyncScopeTests
     public void Date_ranges_need_both_dates_in_order_and_at_most_a_year(string? from, string? to)
     {
         var command = new RunFootballSyncCommand(
-            SyncScopeKind.DateRange, from is null ? null : DateOnly.Parse(from), to is null ? null : DateOnly.Parse(to), null, null);
+            SyncScopeKind.DateRange, from is null ? null : DateOnly.Parse(from, CultureInfo.InvariantCulture), to is null ? null : DateOnly.Parse(to, CultureInfo.InvariantCulture), null, null);
 
         Assert.False(new RunFootballSyncValidator().Validate(command).IsValid);
     }
@@ -138,7 +139,7 @@ public class FootballSyncScopeTests
 
         var events = Assert.Single(http.Requested, u => u.Contains("sp_event"));
         Assert.Contains("after=2026-10-15T00:00:00&before=2026-10-21T00:00:00", events);
-        Assert.Contains(http.Requested, u => u.EndsWith("/?p=600"));
+        Assert.Contains(http.Requested, u => u.EndsWith("/?p=600", StringComparison.Ordinal));
         Assert.DoesNotContain(http.Requested, u => u.Contains("p=601"));
     }
 
@@ -216,7 +217,7 @@ public class FootballSyncScopeTests
                      {"id":11,"slug":"sporting-c","title":{"rendered":"Real Sporting C"}},
                      {"id":12,"slug":"ud-llanera","title":{"rendered":"UD Llanera"}}]
                     """,
-                _ when url.EndsWith("/?p=600") => HiddenPage,
+                _ when url.EndsWith("/?p=600", StringComparison.Ordinal) => HiddenPage,
                 _ => null,
             };
 

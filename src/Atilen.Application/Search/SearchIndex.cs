@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace Atilen.Application.Search;
 
@@ -96,7 +97,9 @@ internal sealed class SearchIndex
             partial = hits.Count > 0;
         }
 
-        hits.Sort((a, b) => b.Score.CompareTo(a.Score) is var c && c != 0 ? c : string.Compare(a.Doc.Title, b.Doc.Title, StringComparison.CurrentCulture));
+        // A igual puntuación, por título en orden alfabético del idioma de la petición (tildes y eñes en su sitio), no ordinal.
+        var titles = CultureInfo.CurrentCulture.CompareInfo;
+        hits.Sort((a, b) => b.Score.CompareTo(a.Score) is var c && c != 0 ? c : titles.Compare(a.Doc.Title, b.Doc.Title));
         return new SearchOutcome(terms, partial, hits, watch.Elapsed.TotalMilliseconds);
     }
 

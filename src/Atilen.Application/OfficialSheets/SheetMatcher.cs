@@ -1,3 +1,4 @@
+using System.Globalization;
 using Atilen.Domain.Common;
 using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Performances;
@@ -9,6 +10,7 @@ internal static class SheetMatcher
 {
     private const double MinScore = 0.6;
     private const double OtherSurnameScore = 0.62;
+    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
 
     public sealed record Candidate(Guid Id, string NormalizedName, int? ShirtNumber);
 
@@ -220,14 +222,14 @@ internal static class SheetMatcher
             result.Add(new SheetDifferenceDto("started", Yes(coach.Started), Yes(official.Started)));
 
         if (coach.MinutesPlayed != official.MinutesPlayed)
-            result.Add(new SheetDifferenceDto("minutes", coach.MinutesPlayed.ToString(), official.MinutesPlayed.ToString()));
+            result.Add(new SheetDifferenceDto("minutes", Number(coach.MinutesPlayed), Number(official.MinutesPlayed)));
 
         var officialGoals = official.Goals + official.PenaltyGoals;
         if (coach.Goals != officialGoals)
-            result.Add(new SheetDifferenceDto("goals", coach.Goals.ToString(), officialGoals.ToString()));
+            result.Add(new SheetDifferenceDto("goals", Number(coach.Goals), Number(officialGoals)));
 
         if (coach.YellowCards != official.YellowCards)
-            result.Add(new SheetDifferenceDto("yellowCards", coach.YellowCards.ToString(), official.YellowCards.ToString()));
+            result.Add(new SheetDifferenceDto("yellowCards", Number(coach.YellowCards), Number(official.YellowCards)));
 
         if (coach.RedCard != official.RedCard)
             result.Add(new SheetDifferenceDto("redCard", Yes(coach.RedCard), Yes(official.RedCard)));
@@ -236,4 +238,6 @@ internal static class SheetMatcher
     }
 
     private static string Yes(bool value) => value ? "sí" : "no";
+
+    private static string Number(int value) => value.ToString(Spanish);
 }

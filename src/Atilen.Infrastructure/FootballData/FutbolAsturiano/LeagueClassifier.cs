@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
 using Atilen.Domain.Competitions;
@@ -21,7 +22,7 @@ public static partial class LeagueClassifier
         var pyramid = PyramidPattern().Match(name);
         if (pyramid.Success)
         {
-            var tier = int.Parse(pyramid.Groups["tier"].Value);
+            var tier = int.Parse(pyramid.Groups["tier"].Value, CultureInfo.InvariantCulture);
             var isNational = pyramid.Groups["cat"].Value.Equals("RFEF", StringComparison.OrdinalIgnoreCase);
             var category = isNational ? $"{tier}ª RFEF" : $"{tier}ª AsturFútbol";
             var group = pyramid.Groups["grp"].Success ? pyramid.Groups["grp"].Value : null;

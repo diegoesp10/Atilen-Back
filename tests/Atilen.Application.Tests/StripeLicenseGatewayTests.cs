@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Atilen.Application.Licensing;
 using Atilen.Domain.Common;
@@ -59,12 +60,12 @@ public class StripeLicenseGatewayTests
             {"type":"invoice.paid","data":{"object":{"id":"in_1","subscription":"sub_1","billing_reason":"subscription_cycle",
             "amount_paid":990,"currency":"eur","subscription_details":{"metadata":{"license_id":"LICENSE"}},
             "lines":{"data":[{"period":{"end":PERIOD_END}}]}}}}
-            """.Replace("LICENSE", licenseId.ToString()).Replace("PERIOD_END", periodEnd.ToString());
+            """.Replace("LICENSE", licenseId.ToString()).Replace("PERIOD_END", periodEnd.ToString(CultureInfo.InvariantCulture));
         var current = """
             {"type":"invoice.paid","data":{"object":{"id":"in_2","billing_reason":"subscription_create","amount_paid":19900,"currency":"eur",
             "parent":{"subscription_details":{"subscription":"sub_2","metadata":{"license_id":"LICENSE"}}},
             "lines":{"data":[{"period":{"end":PERIOD_END}}]}}}}
-            """.Replace("LICENSE", licenseId.ToString()).Replace("PERIOD_END", periodEnd.ToString());
+            """.Replace("LICENSE", licenseId.ToString()).Replace("PERIOD_END", periodEnd.ToString(CultureInfo.InvariantCulture));
 
         var first = Assert.IsType<InvoicePaidEvent>(Gateway().ParseWebhook(legacy, Header(legacy, Now)));
         var second = Assert.IsType<InvoicePaidEvent>(Gateway().ParseWebhook(current, Header(current, Now)));
@@ -156,7 +157,7 @@ public class StripeLicenseGatewayTests
     {
         var stripe = new StripeStub(request =>
             request.Method == HttpMethod.Get ? Subscription(withSeats: false)
-            : request.RequestUri!.AbsolutePath.EndsWith("/products") ? """{"id":"prod_new"}"""
+            : request.RequestUri!.AbsolutePath.EndsWith("/products", StringComparison.Ordinal) ? """{"id":"prod_new"}"""
             : """{"id":"sub_1"}""");
 
         await Gateway(stripe).ChangeRenewalAsync("sub_1", LicenseItem.Club, BillingInterval.Yearly, new LicenseAddOns(2, 0, 0), default);
@@ -175,7 +176,7 @@ public class StripeLicenseGatewayTests
     {
         var stripe = new StripeStub(request =>
             request.Method == HttpMethod.Get ? Subscription(withSeats: true)
-            : request.RequestUri!.AbsolutePath.EndsWith("/products") ? """{"id":"prod_storage"}"""
+            : request.RequestUri!.AbsolutePath.EndsWith("/products", StringComparison.Ordinal) ? """{"id":"prod_storage"}"""
             : """{"id":"sub_1"}""");
 
         await Gateway(stripe).ChangeAddOnAsync(new AddOnChange(Guid.NewGuid(), "sub_1", LicenseItem.StoragePack, 2, 60, new DateOnly(2026, 11, 20)), default);
@@ -202,7 +203,7 @@ public class StripeLicenseGatewayTests
     {
         var stripe = new StripeStub(request =>
             request.Method == HttpMethod.Get ? Subscription(withSeats: true)
-            : request.RequestUri!.AbsolutePath.EndsWith("/products") ? """{"id":"prod_team"}"""
+            : request.RequestUri!.AbsolutePath.EndsWith("/products", StringComparison.Ordinal) ? """{"id":"prod_team"}"""
             : """{"id":"sub_1"}""");
 
         await Gateway(stripe).ChangeAddOnAsync(new AddOnChange(Guid.NewGuid(), "sub_1", LicenseItem.Team, 3, 100, new DateOnly(2026, 11, 20)), default);

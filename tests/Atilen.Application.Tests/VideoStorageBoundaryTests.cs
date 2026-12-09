@@ -24,7 +24,7 @@ public class VideoStorageBoundaryTests
     [Fact]
     public void Only_the_video_service_repositories_need_the_storage()
     {
-        var repositories = Concrete.Where(t => t.Assembly == typeof(IRefereeClipMediaRepository).Assembly && t.Name.EndsWith("Repository"));
+        var repositories = Concrete.Where(t => t.Assembly == typeof(IRefereeClipMediaRepository).Assembly && t.Name.EndsWith("Repository", StringComparison.Ordinal));
 
         var needStorage = repositories.Where(t => NeedsStorage(t, [])).Select(t => t.Name).Order().ToArray();
 
