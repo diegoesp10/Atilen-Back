@@ -1,16 +1,21 @@
-﻿# Abre Docker Desktop apartando antes el socket que deja un cierre sin su parada (apagar Windows con Docker abierto, un
-# cierre forzado, un cuelgue). Ese engine.sock de %LOCALAPPDATA%\docker-secrets-engine no se puede abrir ni borrar
-# (error 1920, «El sistema no tiene acceso al archivo») y Docker se cae al arrancar con «initializing Secrets Engine».
-# Basta con apartar la carpeta, que Docker vuelve a crear. Nunca «Reset to factory defaults»: borra imágenes y volúmenes.
-#   (sin parámetros)   si el motor ya responde, no hace nada. Si Docker está cerrado, aparta la carpeta, lo abre y espera
-#                      al motor. Si está abierto pero caído por ese error (el diálogo «An unexpected error occurred»), lo
-#                      cierra y hace lo mismo. Cualquier otra caída la deja como está y la cuenta.
+﻿# Abre Docker Desktop fuera de la capa virtual de las apps empaquetadas y sin el socket viejo del Secrets Engine.
+# Claude y Codex son apps empaquetadas: lo que lanzan ve %LOCALAPPDATA% a través de su capa
+# (%LOCALAPPDATA%\Packages\<app>\LocalCache\Local). Docker abierto desde ahí guarda su engine.sock en esa capa, y el
+# filtro de la capa no deja abrir un socket AF_UNIX viejo (error 1920, «El sistema no tiene acceso al archivo»): tras un
+# cierre sin su parada (apagar Windows con Docker abierto, un cierre forzado), Docker se cae al arrancar con
+# «initializing Secrets Engine». Fuera de la capa el socket se abre y Docker lo aparta solo.
+#   (sin parámetros)   si el motor ya responde, no hace nada. Si Docker está abierto pero caído por ese error (el
+#                      diálogo «An unexpected error occurred»), lo cierra; cualquier otra caída la deja y la cuenta. Abre
+#                      Docker con explorer.exe, que lo deja fuera de la capa aunque lo pida un agente, y espera al motor.
+#                      Si el script corre fuera de la capa, antes aparta las carpetas docker-secrets-engine que tengan
+#                      algo: la suya y las que dejaron las apps en su capa. Nunca «Reset to factory defaults».
 #   -TimeoutSeconds N  espera máxima al motor (180 s por defecto).
 #   -Notify            si falla, lo dice en una ventana (para el acceso del menú Inicio, que va sin consola).
-#   -Install           copia el script a %LOCALAPPDATA%\Atilen y crea en el menú Inicio «Abrir Docker Desktop (Atilen)»,
-#                      con el icono de Docker. Tras cambiar el script, -Install otra vez para poner al día la copia.
-#   -Uninstall         quita el acceso y la copia.
-# Lo que hace queda en %LOCALAPPDATA%\Atilen\docker-desktop.log. Los Start-Docker.ps1 lo usan si Docker no responde.
+#   -Install           crea en el menú Inicio «Abrir Docker Desktop (Atilen)», con el icono de Docker, que abre este
+#                      script del repositorio.
+#   -Uninstall         quita ese acceso.
+# Lo que hace queda en %TEMP%\Atilen\docker-desktop.log (fuera de las capas). Los Start-Docker.ps1 lo usan si Docker no
+# responde.
 [CmdletBinding(DefaultParameterSetName = 'Start')]
 param(
     [Parameter(ParameterSetName = 'Start')][ValidateRange(30, 900)][int]$TimeoutSeconds = 180,
@@ -24,18 +29,19 @@ $dockerDir = Join-Path $env:ProgramFiles 'Docker\Docker'
 $dockerExe = Join-Path $dockerDir 'Docker Desktop.exe'
 $dockerCli = Join-Path $dockerDir 'resources\bin\docker.exe'
 $desktopProcessNames = 'Docker Desktop', 'com.docker.backend', 'com.docker.build'
-$secretsDir = Join-Path $env:LOCALAPPDATA 'docker-secrets-engine'
+$secretsFolderName = 'docker-secrets-engine'
+$secretsDir = Join-Path $env:LOCALAPPDATA $secretsFolderName
+$appLayersPattern = Join-Path $env:LOCALAPPDATA 'Packages\*\LocalCache\Local'
 $backendLog = Join-Path $env:LOCALAPPDATA 'Docker\log\host\com.docker.backend.exe.log'
-$toolsDir = Join-Path $env:LOCALAPPDATA 'Atilen'
-$launcherLog = Join-Path $toolsDir 'docker-desktop.log'
-$installedScript = Join-Path $toolsDir 'Start-DockerDesktop.ps1'
+$launcherLog = Join-Path $env:TEMP 'Atilen\docker-desktop.log'
 $shortcutPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'Abrir Docker Desktop (Atilen).lnk'
-$crashPattern = '^\[(?<at>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)[^\]]*\]\[com\.docker\.backend\.exe\] backend crashed[^:]*: (?<reason>.+)$'
+$backendLinePattern = '^\[(?<at>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,7})?)\d*Z\]\[com\.docker\.backend\.exe\] (?<message>.+)$'
+$crashPattern = '^backend crashed[^:]*: (?<reason>.+)$'
 
 function Write-Log([string]$Message, [ConsoleColor]$Color = [ConsoleColor]::Gray) {
     Write-Host $Message -ForegroundColor $Color
     try {
-        New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
+        New-Item -ItemType Directory -Force -Path (Split-Path $launcherLog) | Out-Null
         # Acotado: si pasa de 256 KB se queda con las últimas 1000 líneas.
         if ((Test-Path -LiteralPath $launcherLog) -and (Get-Item -LiteralPath $launcherLog).Length -gt 256KB) {
             $tail = Get-Content -LiteralPath $launcherLog -Tail 1000 -Encoding UTF8
@@ -44,6 +50,18 @@ function Write-Log([string]$Message, [ConsoleColor]$Color = [ConsoleColor]::Gray
         Add-Content -LiteralPath $launcherLog -Value ('{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $Message) -Encoding UTF8
     } catch {
         Write-Warning "No se pudo escribir en ${launcherLog}: $($_.Exception.Message)"
+    }
+}
+
+# Dentro de la capa de una app, un fichero nuevo en %LOCALAPPDATA% acaba en su Packages\<app>\LocalCache\Local.
+function Test-InsideAppLayer {
+    $marker = 'atilen-probe-{0}.tmp' -f [guid]::NewGuid().ToString('N')
+    $probe = Join-Path $env:LOCALAPPDATA $marker
+    New-Item -ItemType File -Path $probe -Force | Out-Null
+    try {
+        return Test-Path -Path (Join-Path $appLayersPattern $marker)
+    } finally {
+        Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
     }
 }
 
@@ -60,21 +78,33 @@ function Get-DesktopProcess {
     return @(Get-Process -Name $desktopProcessNames -ErrorAction SilentlyContinue)
 }
 
-# Motivo de la última caída del backend desde $SinceUtc según su registro, o $null si no se ha caído.
+# Motivo de la caída del backend posterior a $SinceUtc según su registro, o $null si no se ha caído. Va con la hora
+# exacta de cada línea y una caída seguida de otro arranque («running monitor») ya no cuenta: cerrar y abrir en el mismo
+# segundo de la caída no debe confundirla con una nueva.
 function Get-BackendCrash([datetime]$SinceUtc) {
     if (-not (Test-Path -LiteralPath $backendLog)) { return $null }
+    $formats = [string[]]@('yyyy-MM-ddTHH:mm:ss.FFFFFFF', 'yyyy-MM-ddTHH:mm:ss')
+    $styles = [Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal'
     $reason = $null
     foreach ($line in Get-Content -LiteralPath $backendLog -Tail 1000 -Encoding UTF8) {
-        if ($line -notmatch $crashPattern) { continue }
-        $at = [datetime]::ParseExact($Matches['at'], 'yyyy-MM-ddTHH:mm:ss', [Globalization.CultureInfo]::InvariantCulture,
-            [Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal')
-        if ($at -ge $SinceUtc) { $reason = $Matches['reason'] }
+        if ($line -notmatch $backendLinePattern) { continue }
+        $message = $Matches['message']
+        $at = [datetime]::ParseExact($Matches['at'], $formats, [Globalization.CultureInfo]::InvariantCulture, $styles)
+        if ($at -le $SinceUtc) { continue }
+        if ($message -eq 'running monitor') { $reason = $null }
+        elseif ($message -match $crashPattern) { $reason = $Matches['reason'] }
     }
     return $reason
 }
 
 function Test-SecretsEngineCrash([string]$Reason) {
     return $Reason -match 'Secrets Engine'
+}
+
+function Assert-Recoverable([string]$Crash) {
+    if (-not (Test-SecretsEngineCrash $Crash)) {
+        throw "Docker Desktop se ha caído por otra causa (no se toca): $Crash"
+    }
 }
 
 function Stop-DesktopProcess {
@@ -86,13 +116,21 @@ function Stop-DesktopProcess {
     Write-Log 'Cerrado Docker Desktop, que se había caído.'
 }
 
-# Con Docker cerrado, cualquier cosa que quede en la carpeta es de una sesión anterior.
-function Move-StaleSecretsFolder {
-    if (-not (Test-Path -LiteralPath $secretsDir)) { return }
-    if (@([IO.Directory]::GetFileSystemEntries($secretsDir)).Count -eq 0) { return }
-    $staleName = '{0}.stale-{1:yyyyMMdd-HHmmss}' -f (Split-Path $secretsDir -Leaf), (Get-Date)
-    Rename-Item -LiteralPath $secretsDir -NewName $staleName
-    Write-Log "Apartado el socket viejo de Docker a $staleName." Yellow
+# La carpeta de Docker y las que dejaron en su capa las apps que lo abrieron.
+function Get-SecretsFolder {
+    $folders = @($secretsDir)
+    $folders +=@(Get-Item -Path (Join-Path $appLayersPattern $secretsFolderName) -Force -ErrorAction SilentlyContinue | ForEach-Object FullName)
+    return @($folders | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
+}
+
+# Con Docker cerrado, lo que quede en esas carpetas es de una sesión anterior: se apartan (Docker crea la suya otra vez).
+function Move-StaleSecretsFolder([string[]]$Folders) {
+    foreach ($folder in $Folders) {
+        if (@([IO.Directory]::GetFileSystemEntries($folder)).Count -eq 0) { continue }
+        $staleName = '{0}.stale-{1:yyyyMMdd-HHmmss}' -f $secretsFolderName, (Get-Date)
+        Rename-Item -LiteralPath $folder -NewName $staleName
+        Write-Log "Apartado el socket viejo de Docker: $(Join-Path (Split-Path $folder) $staleName)" Yellow
+    }
 }
 
 # Espera al motor desde $SinceUtc: $null si responde, el motivo si el backend se cae; falla al agotar el tiempo.
@@ -111,12 +149,6 @@ function Wait-Engine([datetime]$SinceUtc) {
     throw "Docker Desktop no ha respondido en $TimeoutSeconds s. Mira el final de $backendLog."
 }
 
-function Assert-Recoverable([string]$Crash) {
-    if (-not (Test-SecretsEngineCrash $Crash)) {
-        throw "Docker Desktop se ha caído por otra causa (no se toca): $Crash"
-    }
-}
-
 function Start-DesktopSafely {
     $version = Get-EngineVersion
     if ($version) {
@@ -126,7 +158,7 @@ function Start-DesktopSafely {
 
     $running = Get-DesktopProcess
     if ($running.Count -gt 0) {
-        $sinceUtc = ($running | Measure-Object -Property StartTime -Minimum).Minimum.ToUniversalTime().AddSeconds(-5)
+        $sinceUtc = ($running | Measure-Object -Property StartTime -Minimum).Minimum.ToUniversalTime()
         $crash = Get-BackendCrash $sinceUtc
         if (-not $crash) {
             Write-Log 'Docker Desktop se está abriendo: se espera al motor.'
@@ -134,49 +166,47 @@ function Start-DesktopSafely {
             if (-not $crash) { return }
         }
         Assert-Recoverable $crash
-        Write-Log 'Docker Desktop está caído por el socket viejo: se cierra para apartarlo.' Yellow
+        Write-Log 'Docker Desktop está caído por el socket viejo: se cierra para abrirlo bien.' Yellow
         Stop-DesktopProcess
     }
 
-    # Un segundo intento por si el primero coincide con otro cierre a medias.
-    foreach ($attempt in 1..2) {
-        Move-StaleSecretsFolder
-        $sinceUtc = [datetime]::UtcNow.AddSeconds(-2)
-        Start-Process -FilePath $dockerExe
-        Write-Log 'Abriendo Docker Desktop…'
-        $crash = Wait-Engine $sinceUtc
-        if (-not $crash) { return }
-        Assert-Recoverable $crash
-        Write-Log "Se ha caído otra vez por el socket viejo (intento $attempt)." Yellow
-        Stop-DesktopProcess
+    # Dentro de la capa, apartar carpetas es justo lo que falla: se deja a Docker, que fuera de ella lo hace solo.
+    if (Test-InsideAppLayer) {
+        Write-Log 'Lanzado desde una app empaquetada: Docker se abre fuera de su capa.'
+    } else {
+        Move-StaleSecretsFolder (Get-SecretsFolder)
     }
-    throw "Docker Desktop sigue cayéndose por el socket del Secrets Engine. Mira el final de $backendLog."
+
+    $sinceUtc = [datetime]::UtcNow
+    Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList "`"$dockerExe`""
+    Write-Log 'Abriendo Docker Desktop…'
+    $crash = Wait-Engine $sinceUtc
+    if ($crash) {
+        Assert-Recoverable $crash
+        throw "Docker Desktop se ha caído otra vez por el socket del Secrets Engine. Mira el final de $backendLog."
+    }
 }
 
 function Install-Launcher {
-    New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
-    if ($PSCommandPath -ne $installedScript) { Copy-Item -LiteralPath $PSCommandPath -Destination $installedScript -Force }
     $shell = New-Object -ComObject WScript.Shell
     try {
         $shortcut = $shell.CreateShortcut($shortcutPath)
         $shortcut.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-        $shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Notify' -f $installedScript
-        $shortcut.WorkingDirectory = $toolsDir
+        $shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Notify' -f $PSCommandPath
+        $shortcut.WorkingDirectory = $PSScriptRoot
         $shortcut.IconLocation = "$dockerExe,0"
         $shortcut.WindowStyle = 7
-        $shortcut.Description = 'Aparta el socket viejo de Docker Desktop y lo abre'
+        $shortcut.Description = 'Abre Docker Desktop sin el socket viejo del Secrets Engine'
         $shortcut.Save()
     } finally {
         [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
     }
-    Write-Log "Instalado: «$([IO.Path]::GetFileNameWithoutExtension($shortcutPath))» en el menú Inicio (copia en $installedScript)." Green
+    Write-Log "Instalado «$([IO.Path]::GetFileNameWithoutExtension($shortcutPath))» en el menú Inicio: abre $PSCommandPath." Green
 }
 
 function Uninstall-Launcher {
-    foreach ($path in $shortcutPath, $installedScript) {
-        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
-    }
-    Write-Log 'Quitados el acceso del menú Inicio y la copia del script.' Green
+    if (Test-Path -LiteralPath $shortcutPath) { Remove-Item -LiteralPath $shortcutPath -Force }
+    Write-Log 'Quitado el acceso del menú Inicio.' Green
 }
 
 try {

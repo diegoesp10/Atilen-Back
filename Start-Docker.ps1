@@ -70,8 +70,8 @@ function Test-DockerLinux {
     return $LASTEXITCODE -eq 0 -and $dockerOs -eq 'linux'
 }
 
-# Si Docker no responde, lo abre scripts/Start-DockerDesktop.ps1, que aparta antes el socket viejo que deja un cierre
-# sin su parada (si no, Docker se cae al arrancar con «initializing Secrets Engine»).
+# Si Docker no responde, lo abre scripts/Start-DockerDesktop.ps1: fuera de la capa virtual de Claude y Codex (abierto
+# desde ella, un socket viejo lo tira al arrancar con «initializing Secrets Engine») y sin ese socket.
 if (-not (Test-DockerLinux)) {
     & (Join-Path $PSScriptRoot 'scripts/Start-DockerDesktop.ps1')
     if (-not (Test-DockerLinux)) { throw 'Docker Desktop debe estar iniciado con contenedores Linux.' }

@@ -1479,15 +1479,23 @@ analicen sin más pasos. En Pilot y Production no: el trabajador va en el equipo
 Desde el repositorio del frontal, su `Start-Docker.ps1` arranca también la API (mismo entorno) si no está en marcha.
 
 **Docker Desktop cerrado o caído**: si Docker no responde, los dos `Start-Docker.ps1` lo abren con
-`scripts/Start-DockerDesktop.ps1`. Un cierre sin su parada (apagar Windows con Docker abierto, un cierre forzado, un
-cuelgue) deja el socket `engine.sock` en `%LOCALAPPDATA%\docker-secrets-engine`, que no se puede abrir ni borrar
-(error 1920), y Docker se cae al arrancar con «initializing Secrets Engine … El sistema no tiene acceso al archivo». El
-script aparta antes esa carpeta a `docker-secrets-engine.stale-AAAAMMDD-HHmmss` (Docker la vuelve a crear), abre Docker
-y espera al motor; si estaba abierto pero caído por ese error, lo cierra y hace lo mismo, y cualquier otra caída la deja
-como está y la cuenta. Nunca «Reset to factory defaults»: borra imágenes y volúmenes. Con
-`.\scripts\Start-DockerDesktop.ps1 -Install` queda en el menú Inicio «Abrir Docker Desktop (Atilen)» para abrirlo
-siempre por ahí (copia del script en `%LOCALAPPDATA%\Atilen`, que se pone al día con otro `-Install`; registro en
-`docker-desktop.log`); `-Uninstall` lo quita.
+`scripts/Start-DockerDesktop.ps1`. Claude y Codex son apps empaquetadas: lo que lanzan ve `%LOCALAPPDATA%` a través de
+su capa virtual (`%LOCALAPPDATA%\Packages\<app>\LocalCache\Local`), y Docker abierto desde ahí guarda su socket
+`engine.sock` en esa capa. El filtro de la capa no deja abrir un socket AF_UNIX viejo (error 1920): tras un cierre sin
+su parada (apagar Windows con Docker abierto, un cierre forzado), con una carpeta `docker-secrets-engine` con socket en
+la capa y otra en la real, Docker aparta una, choca con la otra y se cae al arrancar con «initializing Secrets Engine …
+El sistema no tiene acceso al archivo». Fuera de la capa el socket se abre y Docker lo aparta solo. El script:
+
+- si el motor ya responde, no hace nada; si Docker está abierto pero caído por ese error, lo cierra (cualquier otra
+  caída la deja como está y la cuenta);
+- abre Docker con `explorer.exe`, que lo deja fuera de la capa aunque lo pida un agente, y espera al motor;
+- si él mismo corre fuera de la capa, antes aparta a `docker-secrets-engine.stale-AAAAMMDD-HHmmss` las carpetas
+  `docker-secrets-engine` que tengan algo: la de Docker y las que dejaron las apps en su capa (dentro de la capa,
+  apartarlas es justo lo que falla).
+
+Nunca «Reset to factory defaults»: borra imágenes y volúmenes. `.\scripts\Start-DockerDesktop.ps1 -Install` deja en el
+menú Inicio «Abrir Docker Desktop (Atilen)», que abre el script del repositorio; `-Uninstall` lo quita. Lo que hace
+queda en `%TEMP%\Atilen\docker-desktop.log`, fuera de las capas.
 
 | | Desarrollo (`compose.development.yaml`) | Publicación (`compose.production.yaml`) |
 |---|---|---|
