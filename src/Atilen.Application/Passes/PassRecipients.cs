@@ -1,51 +1,16 @@
-using System.ComponentModel;
 using System.Globalization;
 using Atilen.Application.Abstractions.Identity;
-using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Application.Search;
-using Atilen.Domain.Alerts;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
-using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
-using Atilen.Domain.Matches;
 using Atilen.Domain.Passes;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
-using FluentValidation;
 
 namespace Atilen.Application.Passes;
-
-public enum PassRecipientKind
-{
-    Club = 1,
-    Coach = 2,
-    Player = 3,
-}
-
-// La cuenta a la que se manda un pase, por su perfil (el club, el técnico o el jugador), nunca por su cuenta de acceso.
-public sealed record PassRecipientRef(PassRecipientKind Kind, Guid Id);
-
-public sealed record PassRecipientDto(
-    PassRecipientKind Kind,
-    [property: Description("Id del club, del técnico o del jugador: es lo que va en sendTo al generar el pase.")]
-    Guid Id,
-    string Name,
-    [property: Description("Por qué sale: «Club», «Técnico» con sus equipos de hoy, «Jugador» con su equipo (de tus plantillas) o, de quien ya trató contigo, si pidió acceso, canjeó o recibió un pase.")]
-    string Detail);
-
-public sealed record SearchPassRecipientsQuery(Guid SquadId, string? Q) : IQuery<IReadOnlyList<PassRecipientDto>>;
-
-internal sealed class SearchPassRecipientsValidator : AbstractValidator<SearchPassRecipientsQuery>
-{
-    public SearchPassRecipientsValidator()
-    {
-        RuleFor(x => x.SquadId).NotEmpty();
-        RuleFor(x => x.Q).MaximumLength(100);
-    }
-}
 
 // Una cuenta a la que se puede mandar el pase: su perfil, su cuenta de acceso (la única que podrá canjearlo) y lo que
 // explica por qué sale (sus equipos o cómo trató ya con quien manda el pase).
@@ -238,68 +203,5 @@ internal static class PassRecipients
         if (teams.Count > 0)
             return $"{label} · {string.Join(", ", teams.Take(2))}{(teams.Count > 2 ? $" y {teams.Count - 2} más" : "")}";
         return recipient.Kind != PassRecipientKind.Club && recipient.Contact is { } contact ? $"{label} · {contact}" : label;
-    }
-}
-
-// El aviso a la cuenta a la que mandan un pase sin pedirlo: le espera en «Mis pases», en «Por canjear». Deja de tener
-// sentido (se resuelve) cuando lo canjea o cuando se lo retiran.
-internal static class PassSentAlerts
-{
-    public static string Key(Guid passId) => $"pass-sent:{passId}";
-
-    public static Alert For(MatchPass pass, PassRecipient recipient, string giver, string fixture, DateTimeOffset now)
-    {
-        var contents = PassRequestAlerts.Contents(pass.IncludesSheet, pass.IncludesVideo);
-        var until = SpainTime.Local(pass.ExpiresAt).ToString("dd/MM/yyyy");
-        var message = pass.IsFree
-            ? $"{giver} te manda un pase para ver {contents} del {fixture}. Canjéalo en «Mis pases», en «Por canjear», hasta el {until}."
-            : $"{giver} te manda un pase para ver {contents} del {fixture} por {PassLedger.Money(pass.PriceCents, pass.Currency)}, que se paga al canjearlo en «Mis pases», en «Por canjear» (hasta el {until}).";
-        const string title = "Te han mandado un pase";
-        const string link = "/mis-pases?tab=por-canjear";
-
-        return recipient.Kind switch
-        {
-            PassRecipientKind.Club => Alert.ForClub(recipient.Id, AlertKind.PassReceived, Key(pass.Id), title, message, link, null, now),
-            PassRecipientKind.Coach => Alert.ForCoach(recipient.Id, AlertKind.PassReceived, Key(pass.Id), title, message, link, null, now),
-            _ => Alert.ForPlayer(recipient.Id, AlertKind.PassReceived, Key(pass.Id), title, message, link, null, now),
-        };
-    }
-
-    // Solo los mandados a una cuenta (los de una solicitud tienen su propio aviso, el de la respuesta del club).
-    public static async Task<bool> ResolveAsync(MatchPass pass, IAlertStore alerts, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        if (pass.ForUserId is null || pass.RequestId is not null) return false;
-
-        var key = Key(pass.Id);
-        var open = (await alerts.GetAllByKeyPrefixAsync(key, cancellationToken)).Where(a => a.Key == key && !a.IsResolved).ToList();
-        foreach (var alert in open) alert.Resolve(now);
-        return open.Count > 0;
-    }
-
-    public static async Task<string> FixtureAsync(Match match, ITeamStore teams, CancellationToken cancellationToken)
-    {
-        var teamMap = await PassContext.TeamsOfAsync([match], teams, cancellationToken);
-        return $"{teamMap.GetValueOrDefault(match.HomeTeamId)?.Name} - {teamMap.GetValueOrDefault(match.AwayTeamId)?.Name}";
-    }
-}
-
-internal sealed class SearchPassRecipientsHandler(
-    ICurrentUser currentUser,
-    ISquadStore squads,
-    IClubStore clubs,
-    ICoachStore coaches,
-    IPlayerStore players,
-    ICoachAppointmentStore appointments,
-    IMatchPassStore passes,
-    IMatchPassRequestStore requests,
-    ITeamStore teams,
-    TimeProvider clock) : IQueryHandler<SearchPassRecipientsQuery, IReadOnlyList<PassRecipientDto>>
-{
-    public async Task<IReadOnlyList<PassRecipientDto>> Handle(SearchPassRecipientsQuery query, CancellationToken cancellationToken)
-    {
-        var squad = await Resolvers.SquadForGrantingAccessAsync(squads, currentUser, clubs, query.SquadId, clock, cancellationToken);
-        var owner = await PassContext.OwnerClubAsync(squad, clubs, cancellationToken);
-        return await PassRecipients.SearchAsync(
-            squad, owner, query.Q, currentUser, new(clubs, coaches, players, appointments, squads, passes, requests, teams), clock, cancellationToken);
     }
 }
