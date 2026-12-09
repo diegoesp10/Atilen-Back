@@ -87,12 +87,12 @@ public class FederationDatabaseFirstTests
     // El acta se lee solo de la base: ni la web de actas (salvo para saber qué ligas publica) ni la cola de descargas.
     private static GetOfficialSheetHandler SheetHandler(Match match, OfficialMatchSheet? sheet, InMemoryRefereeStore referees, Competition? competition = null) =>
         new(
-            Stub<IOfficialSheetProvider>((method, _) => method == nameof(IOfficialSheetProvider.Publishes) ? true : throw new Exception($"Unexpected provider call: {method}")),
+            Stub<IOfficialSheetProvider>((method, _) => method == nameof(IOfficialSheetProvider.Publishes) ? true : throw new NotSupportedException($"Unexpected provider call: {method}")),
             Stub<IMatchStore>((_, _) => Task.FromResult<Match?>(match)),
             Stub<ICompetitionStore>((_, _) => Task.FromResult(competition)),
             referees,
             Stub<IOfficialSheetStore>((_, _) => Task.FromResult(sheet)),
-            Stub<IOfficialSheetQueue>((method, _) => throw new Exception($"Unexpected queue call: {method}")),
+            Stub<IOfficialSheetQueue>((method, _) => throw new NotSupportedException($"Unexpected queue call: {method}")),
             new OfficialSheetSyncMemory(),
             Stub<Atilen.Application.Abstractions.Identity.ICurrentUser>((method, _) => method == "get_IsAuthenticated" ? true : null),
             Stub<Atilen.Domain.Clubs.ICoachAppointmentStore>((_, _) => Task.FromResult<IReadOnlyList<Atilen.Domain.Clubs.CoachAppointment>>([])),

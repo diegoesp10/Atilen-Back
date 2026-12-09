@@ -147,10 +147,10 @@ public class FootballSyncScopeTests
     {
         var competitions = Stub<ICompetitionStore>((method, _) => method == nameof(ICompetitionStore.GetAllAsync)
             ? Task.FromResult<IReadOnlyList<Competition>>(leagues)
-            : throw new Exception($"Unexpected call: {method}"));
+            : throw new NotSupportedException($"Unexpected call: {method}"));
         var store = Stub<IFootballSyncSettingsStore>((method, _) => method == nameof(IFootballSyncSettingsStore.GetAsync)
             ? Task.FromResult<FootballSyncSettings?>(null)
-            : throw new Exception($"Unexpected call: {method}"));
+            : throw new NotSupportedException($"Unexpected call: {method}"));
         var clock = new FakeTimeProvider(Now);
 
         return new RunFootballSyncHandler(new FootballSyncSettingsReader(store, competitions, monitor, clock), competitions, monitor, clock);

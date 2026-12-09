@@ -132,10 +132,10 @@ public class LicenseAlertTests
                     new Store(Alerts), new Catalog(Settings),
                     Stub<IClubStore>((method, args) => method == nameof(IClubStore.GetByIdAsync)
                         ? Task.FromResult<Club?>((Guid)args![0]! == Club.Id ? Club : null)
-                        : throw new Exception($"Unexpected call: {method}")),
+                        : throw new NotSupportedException($"Unexpected call: {method}")),
                     Stub<ILicenseGate>((method, _) => method == nameof(ILicenseGate.IsCoveredByClubAsync)
                         ? Task.FromResult(covered)
-                        : throw new Exception($"Unexpected call: {method}")),
+                        : throw new NotSupportedException($"Unexpected call: {method}")),
                     new FakeTimeProvider(new DateTimeOffset(day.ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero)))
                 .SyncAsync(license, null, default);
     }

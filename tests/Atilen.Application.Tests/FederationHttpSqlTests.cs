@@ -19,7 +19,7 @@ public class FederationHttpSqlTests(FederationSqlFixture fixture) : IClassFixtur
         await fixture.Reset();
         var first = new FakeHttp(_ => Ok("<html>datos guardados</html>"));
         Assert.Contains("datos guardados", await fixture.Client(first).GetHtmlAsync("acta", default));
-        var afterRestart = new FakeHttp(_ => throw new Exception("The provider must not be contacted twice"));
+        var afterRestart = new FakeHttp(_ => throw new InvalidOperationException("The provider must not be contacted twice"));
         Assert.Contains("datos guardados", await fixture.Client(afterRestart).GetHtmlAsync("acta", default));
         Assert.Equal(1, first.Count);
         Assert.Equal(0, afterRestart.Count);
@@ -57,7 +57,7 @@ public class FederationHttpSqlTests(FederationSqlFixture fixture) : IClassFixtur
         var error = await Assert.ThrowsAsync<ProviderThrottledException>(() => fixture.Client(blocked).GetHtmlAsync("nueva", default));
         Assert.Equal(1, blocked.Count);
         Assert.True(error.RetryAt > DateTimeOffset.UtcNow.AddHours(47));
-        var restart = new FakeHttp(_ => throw new Exception("Global pause must survive restart"));
+        var restart = new FakeHttp(_ => throw new InvalidOperationException("Global pause must survive restart"));
         await Assert.ThrowsAsync<ProviderThrottledException>(() => fixture.Client(restart).GetBytesAsync("escudo.png", default));
         Assert.Contains("copia local", await fixture.Client(restart).GetHtmlAsync("guardada", default));
         Assert.Equal(0, restart.Count);

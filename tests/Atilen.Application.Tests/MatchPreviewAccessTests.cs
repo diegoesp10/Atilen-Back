@@ -49,15 +49,15 @@ public class MatchPreviewAccessTests
     private static GetMatchPreviewHandler Handler(AccountType account, bool viewerLicensed = true, bool accountLicensed = true) => new(
         new User(account),
         Stub<IMatchStore>((_, _) => Task.FromResult<Match?>(null)),
-        Stub<ITeamStore>((method, _) => throw new Exception($"Unexpected call: {method}")),
-        Stub<IStandingStore>((method, _) => throw new Exception($"Unexpected call: {method}")),
-        Stub<ICompetitionStore>((method, _) => throw new Exception($"Unexpected call: {method}")),
-        Stub<IOfficialSheetStore>((method, _) => throw new Exception($"Unexpected call: {method}")),
+        Stub<ITeamStore>((method, _) => throw new NotSupportedException($"Unexpected call: {method}")),
+        Stub<IStandingStore>((method, _) => throw new NotSupportedException($"Unexpected call: {method}")),
+        Stub<ICompetitionStore>((method, _) => throw new NotSupportedException($"Unexpected call: {method}")),
+        Stub<IOfficialSheetStore>((method, _) => throw new NotSupportedException($"Unexpected call: {method}")),
         Stub<Atilen.Application.Licensing.ILicenseGate>((method, _) => method switch
         {
             nameof(Atilen.Application.Licensing.ILicenseGate.IsViewerLicensedAsync) => Task.FromResult(viewerLicensed),
             nameof(Atilen.Application.Licensing.ILicenseGate.HasAccountLicenseAsync) => Task.FromResult(accountLicensed),
-            _ => throw new Exception($"Unexpected call: {method}"),
+            _ => throw new NotSupportedException($"Unexpected call: {method}"),
         }));
 
     private sealed record User(AccountType Account) : ICurrentUser
