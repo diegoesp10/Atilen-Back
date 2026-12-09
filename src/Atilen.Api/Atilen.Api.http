@@ -221,6 +221,10 @@ Content-Type: application/json
 GET {{baseUrl}}/api/clubs/me/attendance/export
 Authorization: Bearer {{token}}
 
+### Club: exportar la taquilla de un equipo en libro de Excel (Resumen, Partidos y Entradas)
+GET {{baseUrl}}/api/clubs/me/attendance/export?format=xlsx&teamId={{teamId}}
+Authorization: Bearer {{token}}
+
 ### Club: exportar solo unos partidos (uno o varios matchId)
 GET {{baseUrl}}/api/clubs/me/attendance/export?matchId={{matchId}}
 Authorization: Bearer {{token}}

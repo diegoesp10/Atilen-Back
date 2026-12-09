@@ -494,7 +494,7 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
 | GET | `/api/passes/given`, `/api/passes/giveable` | Club o cuerpo técnico: los pases que ha dado (si se han canjeado, quién y cuándo) y de qué partidos puede darlos, para «Mis pases» y «Pases del club». Ver *Pases* |
 | GET / POST / PUT | `/api/clubs/me/passes/requests[/{requestId}/approve, /{requestId}/reject]`, `/api/clubs/me/passes/prices[/squads/{squadId}/matches/{matchId}]`, `/api/clubs/me/passes/earnings` | Club: solicitudes recibidas (aprobar genera el pase para quien lo pidió), precios por defecto del acta y del vídeo y el propio de un partido, y ventas |
 | GET / POST | `/api/clubs/me/payouts`, `/api/clubs/me/payouts/account` | Club: saldo, cobros y movimientos; alta de la cuenta de cobro en la pasarela; «Cobrar» (`POST`) todo el saldo |
-| GET / PUT / DELETE | `/api/clubs/me/attendance[/matches/{matchId}]`, `/api/clubs/me/attendance/export` | **Taquilla** (solo la cuenta de club, con su licencia vigente): los partidos en casa de sus equipos en la temporada (los de liga y los propios, con `own`) con lo apuntado de cada uno; apuntar o corregir a mano con la taquilla cerrada (con `stamp`: 409 `attendance.changed` si ha entrado algo entretanto), borrarla y exportarla (toda la temporada o, con `matchId` repetido, solo esos partidos). Ver *Taquilla* |
+| GET / PUT / DELETE | `/api/clubs/me/attendance[/matches/{matchId}]`, `/api/clubs/me/attendance/export` | **Taquilla** (solo la cuenta de club, con su licencia vigente): los partidos en casa de sus equipos en la temporada (los de liga y los propios, con `own`) con lo apuntado de cada uno; apuntar o corregir a mano con la taquilla cerrada (con `stamp`: 409 `attendance.changed` si ha entrado algo entretanto), borrarla y exportarla en CSV o en libro de Excel (`format=csv|xlsx`; toda la temporada o, con `matchId` repetido, solo esos partidos). `teams` trae todos los equipos del club con su liga de la temporada. Ver *Taquilla* |
 | POST / PUT / DELETE | `/api/clubs/me/attendance/own-matches[/{id}]` | **Partidos propios** de la taquilla (amistoso, copa, torneo u otro, los que no trae la liga): añadirlo, cambiarlo y borrarlo con su taquilla; con la taquilla abierta, 409 `own_match.box_office_open`. Devuelven su fila de la taquilla. Ver *Taquilla* |
 | GET / PUT / POST / DELETE | `/api/clubs/me/attendance/matches/{matchId}/box-office[/stamp, /tickets, /open, /entries, /close, /door-link]` | **Taquilla en directo** de la cuenta del club: verla (con `deviceId`) y su huella, tipos de entrada y precios, abrirla el día del partido (o volver a abrirla), apuntar los toques de la puerta, cerrarla y sacar o quitar el enlace de la puerta |
 | GET / POST | `/api/box-office/{token}[/stamp, /open, /entries, /close]` | **Taquilla con el enlace de la puerta**, sin cuenta: solo la de ese partido; abrirla (solo si nadie la ha abierto), apuntar y cerrarla. Vale hasta el final del día siguiente al del partido |
@@ -663,6 +663,13 @@ traducen a `ProblemDetails` (400 validación o cuerpo malformado, 401, 403, 404,
 Solo de los partidos **en casa** de los equipos del club (fuera no se cobra entrada: 409 `attendance.away_match`), solo
 de la cuenta de club y con su licencia vigente (403 `attendance.license_required`; lo apuntado se conserva).
 
+- **Por equipos**: la taquilla es de los equipos que cubre la licencia del club (`Club.Teams`, en el orden en que se
+  añadieron: el primer equipo y luego los filiales; `ClubAttendance.TeamIdsOf`, el sitio donde mirar si un día la
+  licencia cobra por equipo). `GET /api/clubs/me/attendance` devuelve siempre todos en `teams` (`ClubAttendanceTeamDto`:
+  nombre, nombre corto, escudo y su liga de la temporada, `competitionName`, o null si no juega ninguna; sus partidos
+  propios se llevan igual), también con `teamId`, que solo acota `matches`; un equipo que no es del club, 403
+  `club.team_not_linked`. Las ligas se leen de una vez para todos (`ICompetitionStore.GetByTeamsAsync`).
+
 - **Modelo**: `MatchAttendance` (`MatchAttendances`) con `FreeEntries` (personas sin entrada), `OpenedAt`, `ClosedAt`,
   `CorrectedAt`, `DoorToken` y notas; sus tipos de entrada en `MatchTicketSales` (nombre, precio y `Sold`, lo apuntado a
   mano), y cada toque de la puerta en `MatchAttendanceEntries` (`Id` que pone el móvil, `TicketId` o nada si es sin
@@ -683,11 +690,22 @@ de la cuenta de club y con su licencia vigente (403 `attendance.license_required
 - **A mano** (`PUT /api/clubs/me/attendance/matches/{matchId}`): desde el día del partido y con la taquilla cerrada
   (409 `attendance.box_office_open`). Guarda las cifras como vienen (con los toques ya dentro: se suman a `Sold` y
   `FreeEntries` y se borran) y, con `stamp`, comprueba que no ha entrado nada entretanto (409 `attendance.changed`).
-- **Exportar** (`GET /api/clubs/me/attendance/export`): CSV para Excel (punto y coma, coma decimal, UTF-8 con BOM),
-  una fila por tipo de entrada, con las personas sin entrada, y una de totales; solo los partidos en casa con taquilla
-  apuntada. Sin `matchId`, toda la temporada (o la del equipo `teamId`); con `matchId` repetido (hasta 200), solo esos.
+- **Exportar** (`GET /api/clubs/me/attendance/export`): solo los partidos en casa con taquilla apuntada. Sin `matchId`,
+  toda la temporada (o la del equipo `teamId`); con `matchId` repetido (hasta 200), solo esos. Dos formatos (`format`;
+  sin él, CSV como siempre; otro valor, 400):
+  - `csv`: para Excel en español (punto y coma, coma decimal, UTF-8 con BOM), una fila por tipo de entrada, con las
+    personas sin entrada, y una de totales.
+  - `xlsx`: un libro de Excel con tres hojas. «Resumen» (las cifras de lo exportado: partidos, personas, entradas,
+    recaudación y medias; por equipo si son varios, y por tipo de entrada), «Partidos» (uno por línea, con fecha, equipo
+    si son varios, resultado y cifras; filtro y cabecera fija) y «Entradas» (cada tipo de entrada de cada partido). Las
+    cifras van como números, euros y fechas de verdad, y los totales como `SUBTOTAL` (siguen al filtro).
   El nombre lo pone la API: «Taquilla Local - Visitante dd-mm-aaaa» con uno (uno propio sin rival, por su nombre),
-  «Taquilla del club 2026-2027 (3 partidos)» con varios y «Taquilla del club 2026-2027» con toda la temporada.
+  «Taquilla del club 2026-2027 (3 partidos)» con varios y «Taquilla del club 2026-2027» con toda la temporada (con
+  `teamId`, el nombre del equipo en vez de «del club»).
+- **Hojas de cálculo** (`Application/Common/Spreadsheets`): `Sheet`/`SheetTable` describen lo que va en cada hoja
+  (columnas con su tipo: texto, entero, euros o fecha), y `XlsxWriter` (Office Open XML escrito a mano con
+  `System.IO.Compression` y `XmlWriter`, sin paquetes de terceros) y `CsvWriter` lo escriben. Sirven para cualquier otra
+  exportación.
 - La migración `AttendanceBoxOffice` pasó las filas de antes a «sin entrada» = asistentes − vendidas y las dejó como
   apuntadas.
 - **Partidos propios** (desde el 03-12-2026, migración `OwnMatches`): los que no trae la liga (un amistoso, uno de copa,

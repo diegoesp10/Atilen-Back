@@ -269,6 +269,96 @@ public class ClubAttendanceTests
         Assert.Equal("Taquilla del club temporada.csv", all.FileName);
     }
 
+    [Fact]
+    public async Task Every_team_of_the_club_licence_is_listed_in_the_club_order_with_its_league_and_each_one_has_its_own_matches()
+    {
+        var f = new AttendanceFixture();
+        // Un filial vinculado después, todavía sin liga: sale igual (sus partidos propios se llevan) y detrás del primer equipo.
+        var filial = f.AddClubTeam("CD Vallobín B", AttendanceFixture.Start.AddDays(1));
+        f.WithoutLeague.Add(filial.Id);
+        var friendly = await f.CreateOwn(f.ClubUser).Handle(new(filial.Id, OwnMatchKind.Friendly, "UD Llanera", null, AttendanceFixture.Start.AddDays(3), null), default);
+
+        var club = await f.Get(f.ClubUser).Handle(new(null), default);
+
+        Assert.Equal([(f.Team.Id, "CD Vallobín", "VAL", "Liga"), (filial.Id, "CD Vallobín B", "VAL", (string?)null)],
+            club.Teams.Select(t => (t.TeamId, t.TeamName, t.ShortName, t.CompetitionName)));
+        Assert.Contains(club.Matches, m => m.MatchId == friendly.MatchId && m.TeamId == filial.Id);
+        Assert.Contains(club.Matches, m => m.MatchId == f.Played.Id && m.TeamId == f.Team.Id);
+
+        // Con un equipo elegido, solo sus partidos, pero la lista de equipos sigue entera para cambiar de uno a otro.
+        var ofFilial = await f.Get(f.ClubUser).Handle(new(filial.Id), default);
+        Assert.Equal([friendly.MatchId], ofFilial.Matches.Select(m => m.MatchId));
+        Assert.Equal([f.Team.Id, filial.Id], ofFilial.Teams.Select(t => t.TeamId));
+        var ofFirst = await f.Get(f.ClubUser).Handle(new(f.Team.Id), default);
+        Assert.DoesNotContain(ofFirst.Matches, m => m.TeamId == filial.Id);
+        Assert.Equal(2, ofFirst.Teams.Count);
+    }
+
+    [Fact]
+    public async Task The_excel_export_has_a_summary_the_matches_and_the_tickets_with_real_numbers_and_totals()
+    {
+        var f = new AttendanceFixture();
+        await f.Record(f.ClubUser).Handle(new(f.Played.Id, 60, [new(null, "General", 500, 120), new(null, "Socios", 300, 50)], "Lluvia", null), default);
+        await f.Record(f.ClubUser).Handle(new(f.Today.Id, 10, [new(null, "general", 500, 30)], null, null), default);
+
+        var export = await f.Export(f.ClubUser).Handle(new(null, null, AttendanceExportFormat.Xlsx), default);
+
+        Assert.Equal("Taquilla del club temporada.xlsx", export.FileName);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", export.ContentType);
+        var book = XlsxBook.Read(export.Content);
+        Assert.Equal(["Resumen", "Partidos", "Entradas"], book.SheetNames);
+
+        var summary = book.Sheet(1);
+        Assert.Contains("Taquilla de todo el club", summary.Texts);
+        Assert.Equal("2", summary.ValueRightOf("Partidos con taquilla"));
+        Assert.Equal("270", summary.ValueRightOf("Personas"));
+        Assert.Equal("900", summary.ValueRightOf("Recaudación"));
+        // El mismo tipo y precio se junta aunque se escriba distinto: General 150 vendidas, Socios 50.
+        Assert.Equal("150", summary.ValueRightOf("General", skip: 1));
+        Assert.DoesNotContain("Por equipo", summary.Texts);
+
+        var matches = book.Sheet(2);
+        Assert.Contains("CD Vallobín", matches.Texts);
+        Assert.Contains("Real Titánico", matches.Texts);
+        Assert.Contains("Jornada 2", matches.Texts);
+        Assert.Contains(matches.Formulas, x => x.StartsWith("SUBTOTAL(109,", StringComparison.Ordinal));
+        Assert.Contains("<autoFilter", matches.Xml, StringComparison.Ordinal);
+        Assert.Contains("state=\"frozen\"", matches.Xml, StringComparison.Ordinal);
+
+        var tickets = book.Sheet(3);
+        Assert.Equal(3, tickets.Texts.Count(t => t is "General" or "general" or "Socios"));
+
+        // Con un equipo elegido, el título dice cuál.
+        var ofTeam = XlsxBook.Read((await f.Export(f.ClubUser).Handle(new(f.Team.Id, null, AttendanceExportFormat.Xlsx), default)).Content);
+        Assert.Contains("Taquilla de CD Vallobín", ofTeam.Sheet(1).Texts);
+    }
+
+    [Fact]
+    public async Task With_several_teams_the_excel_says_whose_each_match_is_and_sums_them_by_team()
+    {
+        var f = new AttendanceFixture();
+        var filial = f.AddClubTeam("CD Vallobín B", AttendanceFixture.Start.AddDays(1));
+        var friendly = await f.CreateOwn(f.ClubUser).Handle(new(filial.Id, OwnMatchKind.Friendly, "UD Llanera", null, AttendanceFixture.Start.AddHours(-20), null), default);
+        await f.Record(f.ClubUser).Handle(new(f.Played.Id, 60, [new(null, "General", 500, 120)], null, null), default);
+        await f.Record(f.ClubUser).Handle(new(friendly.MatchId, 15, [new(null, "General", 300, 20)], null, null), default);
+
+        var book = XlsxBook.Read((await f.Export(f.ClubUser).Handle(new(null, null, AttendanceExportFormat.Xlsx), default)).Content);
+
+        Assert.Contains("Por equipo", book.Sheet(1).Texts);
+        Assert.Contains("CD Vallobín B", book.Sheet(2).Texts);
+        Assert.Contains("Amistoso", book.Sheet(2).Texts);
+        Assert.Contains("Equipo", book.Sheet(3).Texts);
+    }
+
+    [Fact]
+    public void The_export_format_is_csv_unless_excel_is_asked_and_anything_else_is_refused()
+    {
+        Assert.Equal(AttendanceExportFormat.Csv, AttendanceExportFormats.Parse(null));
+        Assert.Equal(AttendanceExportFormat.Csv, AttendanceExportFormats.Parse("csv"));
+        Assert.Equal(AttendanceExportFormat.Xlsx, AttendanceExportFormats.Parse(" XLSX "));
+        Assert.Throws<FluentValidation.ValidationException>(() => AttendanceExportFormats.Parse("pdf"));
+    }
+
     private static List<string> Lines(AttendanceExportDto export) =>
         Encoding.UTF8.GetString(export.Content, 3, export.Content.Length - 3)
             .Split('\n')
@@ -311,7 +401,10 @@ internal sealed class AttendanceFixture
     public static AttendanceUser Anonymous => new(null);
     public int Saves { get; private set; }
     public bool Licensed { get; set; } = true;
+    // Equipos del club sin liga en la temporada (un filial recién vinculado, sin calendario todavía).
+    public HashSet<Guid> WithoutLeague { get; } = [];
     private readonly List<Match> _matches = [];
+    private readonly List<Team> _teams = [];
 
     public AttendanceFixture()
     {
@@ -320,6 +413,7 @@ internal sealed class AttendanceFixture
         SeasonId = season.Id;
         Club.AddTeam(Team.Id, Start);
         RivalClub.AddTeam(Rival.Id, Start);
+        _teams.AddRange([Team, Rival, Third]);
 
         Away = Match.Schedule(season.Id, 1, Rival.Id, Team.Id, Start.AddDays(-9), null, null);
         Away.RecordResult(1, 0, Start.AddDays(-9).AddHours(2));
@@ -340,6 +434,15 @@ internal sealed class AttendanceFixture
         return match;
     }
 
+    // Otro equipo del club (un filial), vinculado después del primero.
+    public Team AddClubTeam(string name, DateTimeOffset addedAt)
+    {
+        var team = Team.Create(name, "VAL", null);
+        _teams.Add(team);
+        Club.AddTeam(team.Id, addedAt);
+        return team;
+    }
+
     // Una taquilla apuntada a mano sin pasar por los handlers (lo que quedó de antes o de otra temporada).
     public static MatchAttendance Recorded(Guid clubId, Guid teamId, Guid matchId, int freeEntries, DateTimeOffset now)
     {
@@ -357,7 +460,7 @@ internal sealed class AttendanceFixture
     private ITeamStore Teams => TestStub.Of<ITeamStore>((method, args) => method switch
     {
         nameof(ITeamStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Team>>(
-            new[] { Team, Rival, Third }.Where(t => ((IEnumerable<Guid>)args![0]!).Contains(t.Id)).ToList()),
+            _teams.Where(t => ((IEnumerable<Guid>)args![0]!).Contains(t.Id)).ToList()),
         _ => throw new NotSupportedException(method),
     });
     private IMatchStore Matches => TestStub.Of<IMatchStore>((method, args) => method switch
@@ -367,9 +470,11 @@ internal sealed class AttendanceFixture
             _matches.Where(m => m.SeasonId == (Guid)args![0]! && m.Involves((Guid)args[1]!)).ToList()),
         _ => throw new NotSupportedException(method),
     });
-    private ICompetitionStore Competitions => TestStub.Of<ICompetitionStore>((method, _) => method switch
+    private ICompetitionStore Competitions => TestStub.Of<ICompetitionStore>((method, args) => method switch
     {
         nameof(ICompetitionStore.GetByTeamAsync) => Task.FromResult<Competition?>(Competition),
+        nameof(ICompetitionStore.GetByTeamsAsync) => Task.FromResult<IReadOnlyDictionary<Guid, Competition>>(
+            ((IEnumerable<Guid>)args![0]!).Where(id => !WithoutLeague.Contains(id)).ToDictionary(id => id, _ => Competition)),
         _ => throw new NotSupportedException(method),
     });
     private IOwnMatchStore OwnStore => TestStub.Of<IOwnMatchStore>((method, args) => method switch
@@ -405,7 +510,7 @@ internal sealed class AttendanceFixture
 
     public DeleteOwnMatchHandler DeleteOwn(ICurrentUser user) => new(user, Clubs, Licenses, OwnStore, Attendances, Unit, Clock);
 
-    public ExportClubAttendanceHandler Export(ICurrentUser user) => new(Get(user));
+    public ExportClubAttendanceHandler Export(ICurrentUser user) => new(Get(user), Clock);
 
     private BoxOfficeAccess Access(ICurrentUser user) => new(user, Clubs, Licenses, Fixtures, Attendances, Clock);
 
