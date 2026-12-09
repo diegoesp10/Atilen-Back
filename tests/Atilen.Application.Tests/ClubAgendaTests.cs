@@ -121,25 +121,25 @@ public class ClubAgendaTests
         public GetClubAgendaHandler Handler(ICurrentUser user) =>
             new(user, Clubs, Teams, Competitions, Squads, new NoSeasons(), Licenses, new SquadAgendas(this), TimeProvider.System);
 
-        private IClubStore Clubs => TestStub.Of<IClubStore>((method, args) => method switch
+        private IClubStore Clubs => Stub<IClubStore>((method, args) => method switch
         {
             nameof(IClubStore.GetByUserIdAsync) => Task.FromResult(Club.UserId == (Guid)args![0]! ? Club : null),
             _ => throw new NotSupportedException(method),
         });
-        private ITeamStore Teams => TestStub.Of<ITeamStore>((method, args) => method switch
+        private ITeamStore Teams => Stub<ITeamStore>((method, args) => method switch
         {
             nameof(ITeamStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Team>>(
                 new[] { First, Filial, Third }.Where(t => ((IEnumerable<Guid>)args![0]!).Contains(t.Id)).ToList()),
             _ => throw new NotSupportedException(method),
         });
-        private ICompetitionStore Competitions => TestStub.Of<ICompetitionStore>((method, args) => method switch
+        private ICompetitionStore Competitions => Stub<ICompetitionStore>((method, args) => method switch
         {
             nameof(ICompetitionStore.GetByTeamsAsync) => Task.FromResult<IReadOnlyDictionary<Guid, Competition>>(
                 ((IEnumerable<Guid>)args![0]!).ToDictionary(id => id, _ => _league)),
             _ => throw new NotSupportedException(method),
         });
         // El tercer equipo aún no tiene plantilla; la del primero tiene también una de otra temporada, que no cuenta.
-        private ISquadStore Squads => TestStub.Of<ISquadStore>((method, _) => method switch
+        private ISquadStore Squads => Stub<ISquadStore>((method, _) => method switch
         {
             nameof(ISquadStore.GetRefsAsync) => Task.FromResult<IReadOnlyList<SquadRef>>(
             [
@@ -149,7 +149,7 @@ public class ClubAgendaTests
             ]),
             _ => throw new NotSupportedException(method),
         });
-        private ILicenseGate Licenses => TestStub.Of<ILicenseGate>((method, args) => method == nameof(ILicenseGate.EnsureForClubAsync)
+        private ILicenseGate Licenses => Stub<ILicenseGate>((method, args) => method == nameof(ILicenseGate.EnsureForClubAsync)
             ? Task.FromResult(AccountLicense.StartForClub(((Club)args![0]!).Id, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(Licensed ? 0 : -60), 30, Now))
             : throw new NotSupportedException(method));
 

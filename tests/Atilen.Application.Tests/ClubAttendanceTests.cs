@@ -451,33 +451,33 @@ internal sealed class AttendanceFixture
         return attendance;
     }
 
-    private IClubStore Clubs => TestStub.Of<IClubStore>((method, args) => method switch
+    private IClubStore Clubs => Stub<IClubStore>((method, args) => method switch
     {
         nameof(IClubStore.GetByUserIdAsync) => Task.FromResult(new[] { Club, RivalClub }.FirstOrDefault(c => c.UserId == (Guid)args![0]!)),
         nameof(IClubStore.GetByIdAsync) => Task.FromResult(new[] { Club, RivalClub }.FirstOrDefault(c => c.Id == (Guid)args![0]!)),
         _ => throw new NotSupportedException(method),
     });
-    private ITeamStore Teams => TestStub.Of<ITeamStore>((method, args) => method switch
+    private ITeamStore Teams => Stub<ITeamStore>((method, args) => method switch
     {
         nameof(ITeamStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Team>>(
             _teams.Where(t => ((IEnumerable<Guid>)args![0]!).Contains(t.Id)).ToList()),
         _ => throw new NotSupportedException(method),
     });
-    private IMatchStore Matches => TestStub.Of<IMatchStore>((method, args) => method switch
+    private IMatchStore Matches => Stub<IMatchStore>((method, args) => method switch
     {
         nameof(IMatchStore.GetByIdAsync) => Task.FromResult(_matches.FirstOrDefault(m => m.Id == (Guid)args![0]!)),
         nameof(IMatchStore.GetTeamMatchesAsync) => Task.FromResult<IReadOnlyList<Match>>(
             _matches.Where(m => m.SeasonId == (Guid)args![0]! && m.Involves((Guid)args[1]!)).ToList()),
         _ => throw new NotSupportedException(method),
     });
-    private ICompetitionStore Competitions => TestStub.Of<ICompetitionStore>((method, args) => method switch
+    private ICompetitionStore Competitions => Stub<ICompetitionStore>((method, args) => method switch
     {
         nameof(ICompetitionStore.GetByTeamAsync) => Task.FromResult<Competition?>(Competition),
         nameof(ICompetitionStore.GetByTeamsAsync) => Task.FromResult<IReadOnlyDictionary<Guid, Competition>>(
             ((IEnumerable<Guid>)args![0]!).Where(id => !WithoutLeague.Contains(id)).ToDictionary(id => id, _ => Competition)),
         _ => throw new NotSupportedException(method),
     });
-    private IOwnMatchStore OwnStore => TestStub.Of<IOwnMatchStore>((method, args) => method switch
+    private IOwnMatchStore OwnStore => Stub<IOwnMatchStore>((method, args) => method switch
     {
         nameof(IOwnMatchStore.GetByIdAsync) => Task.FromResult(OwnMatches.FirstOrDefault(m => m.Id == (Guid)args![0]!)),
         nameof(IOwnMatchStore.GetByClubAsync) => Task.FromResult<IReadOnlyList<OwnMatch>>(OwnMatches.Where(m => m.ClubId == (Guid)args![0]!).ToList()),
@@ -491,9 +491,9 @@ internal sealed class AttendanceFixture
         return null;
     }
     private HomeFixtures Fixtures => new(Matches, OwnStore);
-    private IUnitOfWork Unit => TestStub.Of<IUnitOfWork>((_, _) => Task.FromResult(++Saves));
+    private IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(++Saves));
     // Con licencia, la prueba recién empezada; sin ella, una prueba que acabó hace un mes.
-    private ILicenseGate Licenses => TestStub.Of<ILicenseGate>((method, args) => method == nameof(ILicenseGate.EnsureForClubAsync)
+    private ILicenseGate Licenses => Stub<ILicenseGate>((method, args) => method == nameof(ILicenseGate.EnsureForClubAsync)
         ? Task.FromResult(AccountLicense.StartForClub(((Club)args![0]!).Id, DateOnly.FromDateTime(Start.UtcDateTime).AddDays(Licensed ? 0 : -60), 30, Start))
         : throw new NotSupportedException(method));
 

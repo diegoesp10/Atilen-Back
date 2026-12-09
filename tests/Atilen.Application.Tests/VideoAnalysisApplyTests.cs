@@ -5,6 +5,7 @@ using Atilen.Application.Performances;
 using Atilen.Application.Squads;
 using Atilen.Application.Squads.MatchSheet;
 using Atilen.Application.Squads.Suspensions;
+using Atilen.Application.Tests.VideoAnalysis;
 using Atilen.Application.Videos.Analysis;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
@@ -669,41 +670,41 @@ public class VideoAnalysisApplyTests
             [new ApplyVideoPart(Video.Id, 0, [new(696, Pelayo.Id), new(781, Pelayo.Id)])],
             Enum.GetValues<VideoTeamField>(), false);
 
-        private ISquadStore SquadStore => TestStub.Of<ISquadStore>((method, args) => method switch
+        private ISquadStore SquadStore => Stub<ISquadStore>((method, args) => method switch
         {
             nameof(ISquadStore.GetByIdAsync) => Task.FromResult((Guid)args![0]! == Squad.Id ? Squad : null),
             nameof(ISquadStore.GetAccessAsync) => SquadAccessStub.For(Squad, OtherClubs.Append(Club), args!),
             _ => throw new NotSupportedException(method),
         });
-        private IClubStore Clubs => TestStub.Of<IClubStore>((_, args) =>
+        private IClubStore Clubs => Stub<IClubStore>((_, args) =>
             Task.FromResult(OtherClubs.Append(Club).FirstOrDefault(c => c.Id == (Guid)args![0]! || c.UserId == (Guid)args[0]!)));
-        private IOfficialSheetStore Sheets => TestStub.Of<IOfficialSheetStore>((method, _) => method switch
+        private IOfficialSheetStore Sheets => Stub<IOfficialSheetStore>((method, _) => method switch
         {
             nameof(IOfficialSheetStore.GetByMatchAsync) => Task.FromResult(Sheet),
             nameof(IOfficialSheetStore.GetAvailableLinesByMatchIdsAsync) => Task.FromResult<IReadOnlyList<OfficialMatchSheet>>(new[] { Sheet }.OfType<OfficialMatchSheet>().ToList()),
             _ => throw new NotSupportedException(method),
         });
         private SuspensionReader Suspensions => new(Matches, PerformanceStore, Sheets, new FakeCommitteeStore(), Teams, TimeProvider.System);
-        private ICoachStore Coaches => TestStub.Of<ICoachStore>((method, args) => method switch
+        private ICoachStore Coaches => Stub<ICoachStore>((method, args) => method switch
         {
             nameof(ICoachStore.GetByUserIdAsync) => Task.FromResult((Guid)args![0]! == Coach.UserId ? Coach : null),
             nameof(ICoachStore.GetByIdAsync) => Task.FromResult((Guid)args![0]! == Coach.Id ? Coach : null),
             _ => throw new NotSupportedException(method),
         });
-        private IMatchStore Matches => TestStub.Of<IMatchStore>((method, args) => method switch
+        private IMatchStore Matches => Stub<IMatchStore>((method, args) => method switch
         {
             nameof(IMatchStore.GetByIdAsync) => Task.FromResult((Guid)args![0]! == Played.Id ? Played : null),
             nameof(IMatchStore.GetTeamMatchesAsync) => Task.FromResult<IReadOnlyList<Match>>([Played]),
             _ => throw new NotSupportedException(method),
         });
-        private ITeamStore Teams => TestStub.Of<ITeamStore>((method, args) => method switch
+        private ITeamStore Teams => Stub<ITeamStore>((method, args) => method switch
         {
             nameof(ITeamStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Team>>([Team, Rival]),
             nameof(ITeamStore.GetByIdAsync) => Task.FromResult(new[] { Team, Rival }.FirstOrDefault(t => t.Id == (Guid)args![0]!)),
             _ => throw new NotSupportedException(method),
         });
-        private ICompetitionStore Competitions => TestStub.Of<ICompetitionStore>((_, _) => Task.FromResult<Competition?>(Competition));
-        private IPerformanceStore PerformanceStore => TestStub.Of<IPerformanceStore>((method, args) => method switch
+        private ICompetitionStore Competitions => Stub<ICompetitionStore>((_, _) => Task.FromResult<Competition?>(Competition));
+        private IPerformanceStore PerformanceStore => Stub<IPerformanceStore>((method, args) => method switch
         {
             nameof(IPerformanceStore.GetBySquadAndMatchAsync) => Task.FromResult<IReadOnlyList<PlayerMatchPerformance>>(
                 Performances.Where(p => p.SquadId == (Guid)args![0]! && p.MatchId == (Guid)args[1]!).ToList()),
@@ -711,15 +712,15 @@ public class VideoAnalysisApplyTests
             nameof(IPerformanceStore.Add) => Run(() => Performances.Add((PlayerMatchPerformance)args![0]!)),
             _ => throw new NotSupportedException(method),
         });
-        private IPlayerStore Players => TestStub.Of<IPlayerStore>((_, _) => Task.FromResult<IReadOnlyList<Player>>([]));
-        private ITeamMatchStatsStore TeamStatsStore => TestStub.Of<ITeamMatchStatsStore>((method, args) => method switch
+        private IPlayerStore Players => Stub<IPlayerStore>((_, _) => Task.FromResult<IReadOnlyList<Player>>([]));
+        private ITeamMatchStatsStore TeamStatsStore => Stub<ITeamMatchStatsStore>((method, args) => method switch
         {
             nameof(ITeamMatchStatsStore.GetAsync) => Task.FromResult(TeamStats.FirstOrDefault(s => s.SquadId == (Guid)args![0]! && s.MatchId == (Guid)args[1]!)),
             nameof(ITeamMatchStatsStore.Add) => Run(() => TeamStats.Add((TeamMatchStats)args![0]!)),
             _ => throw new NotSupportedException(method),
         });
-        private IUnitOfWork Unit => TestStub.Of<IUnitOfWork>((_, _) => Task.FromResult(++Saves));
-        private static ICallUpStore NoCallUps => TestStub.Of<ICallUpStore>((method, _) => method switch
+        private IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(++Saves));
+        private static ICallUpStore NoCallUps => Stub<ICallUpStore>((method, _) => method switch
         {
             nameof(ICallUpStore.GetByMatchAsync) => Task.FromResult<MatchCallUp?>(null),
             _ => throw new NotSupportedException(method),

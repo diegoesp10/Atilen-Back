@@ -118,21 +118,21 @@ public class CommitteeSanctionsSyncTests
         }
 
         public Task<CommitteeSanctionsSynced> Run() => new SyncCommitteeSanctionsHandler(
-            TestStub.Of<ICompetitionStore>((method, _) => method == nameof(ICompetitionStore.GetAllAsync)
+            Stub<ICompetitionStore>((method, _) => method == nameof(ICompetitionStore.GetAllAsync)
                 ? Task.FromResult<IReadOnlyList<Competition>>([_competition])
                 : throw new NotSupportedException(method)),
-            TestStub.Of<IMatchStore>((method, args) => method == nameof(IMatchStore.GetBySeasonAsync) && (Guid)args![0]! == _season.Id
+            Stub<IMatchStore>((method, args) => method == nameof(IMatchStore.GetBySeasonAsync) && (Guid)args![0]! == _season.Id
                 ? Task.FromResult<IReadOnlyList<Match>>(_matches)
                 : throw new NotSupportedException(method)),
             Store,
-            TestStub.Of<IOfficialSheetProvider>((method, args) => method switch
+            Stub<IOfficialSheetProvider>((method, args) => method switch
             {
                 "get_" + nameof(IOfficialSheetProvider.ProviderName) => "asturfutbol",
                 nameof(IOfficialSheetProvider.GetSanctionsAsync) when ((OfficialCompetitionRef)args![0]!).GroupCode == "2000" => Request(),
                 _ => throw new NotSupportedException(method),
             }),
             new JobProgress(TimeProvider.System),
-            TestStub.Of<IUnitOfWork>((_, _) => Task.FromResult(1)),
+            Stub<IUnitOfWork>((_, _) => Task.FromResult(1)),
             Clock).Handle(new(), default);
 
         private Task<IReadOnlyList<CommitteeMeetingData>?> Request()

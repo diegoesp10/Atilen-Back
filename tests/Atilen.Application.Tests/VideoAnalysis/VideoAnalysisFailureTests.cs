@@ -6,7 +6,7 @@ using Atilen.Application.Videos.Analysis;
 using Atilen.Domain.Videos;
 using Atilen.Infrastructure.Videos;
 
-namespace Atilen.Application.Tests;
+namespace Atilen.Application.Tests.VideoAnalysis;
 
 // Por qué falla el Ojeador: la causa de cada fallo, el analizador que lo intentó, la salida de error y lo que tardó cada
 // etapa, tal como lo guarda el servicio de vídeo y lo ve el administrador.

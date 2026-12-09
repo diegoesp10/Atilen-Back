@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using Atilen.Application.Abstractions.Videos;
+using Atilen.Application.Tests.VideoAnalysis;
 using Atilen.Application.Videos.Analysis;
 using Atilen.Domain.Videos;
 using Atilen.Hosting;
