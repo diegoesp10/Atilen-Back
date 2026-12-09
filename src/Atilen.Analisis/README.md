@@ -488,7 +488,7 @@ uv run --frozen tt-analisis analizar <vídeo> --salida <carpeta de salida>/<id d
   `Analysis:*`: `Enabled` (se admiten análisis: la API deja pedirlos y el compresor encola cada vídeo; sí en
   Development y FakeDatos, en Pilot y Production según su `.env`), `MaxAttempts`, `LeaseMinutes`, `DownloadLinkMinutes`
   y `Workers` (las huellas de las claves): ver el
-  [README del backend](../../README.md#análisis-del-vídeo-la-propuesta-de-acta-interna).
+  [documentación del backend](../../docs/videos.md#análisis-del-vídeo-la-propuesta-de-acta-interna).
 - En Docker el servicio de vídeo encola y reparte pero no analiza (la imagen no lleva Python ni GPU). Analiza el
   trabajador, que arranca `Start-Analyzer.ps1` en el equipo con la GPU; `Start-Docker.ps1` lo lanza solo en Development
   y FakeDatos si el equipo tiene GPU y `uv`. Antes de arrancar comprueba `uv`, hace `uv sync --frozen`, mira que torch
@@ -497,7 +497,7 @@ uv run --frozen tt-analisis analizar <vídeo> --salida <carpeta de salida>/<id d
   por la app (que responde con un enlace firmado del bucket) a su carpeta, también con la app en el mismo equipo; desde
   el 02-12-2026 ya no lee el volumen de Docker. En Pilot
   y Production entra con la clave que crea `New-AnalyzerKey.ps1` (ver
-  [El trabajador en otro equipo](../../README.md#el-trabajador-en-otro-equipo)).
+  [El trabajador en otro equipo](../../docs/videos.md#el-trabajador-en-otro-equipo)).
 
 Probado el 06-11-2026 en FakeDatos con el vídeo del Vallobín: el tramo 20:00-25:00 pedido desde el acta interna (5 min
 de cálculo, 27 jugadores seguidos, balón en el 19,3 % de los fotogramas y campo calibrado en el 66,9 %) y un clip de
