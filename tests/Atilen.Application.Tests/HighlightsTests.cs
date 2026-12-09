@@ -942,6 +942,11 @@ public class HighlightsTests
             Task.FromResult<IReadOnlyDictionary<Guid, HighlightCount>>(ownerUserIds.Distinct().ToDictionary(id => id, id => new HighlightCount(
                 Items.Count(h => h.OwnerUserId == id), Items.Count(h => h.OwnerUserId == id && clubId is not null && h.CoveredByClubId == clubId))));
 
+        public Task<HighlightClubCover> CountCoveredByClubAsync(Guid clubId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new HighlightClubCover(
+                Items.Count(h => h.CoveredByClubId == clubId && h.OwnerPlayerId is not null),
+                Items.Count(h => h.CoveredByClubId == clubId && h.OwnerPlayerId is null)));
+
         public Task<IReadOnlyList<Highlight>> GetCoveredByClubAsync(Guid ownerPlayerId, Guid clubId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Highlight>>(Items.Where(h => h.OwnerPlayerId == ownerPlayerId && h.CoveredByClubId == clubId).ToList());
 

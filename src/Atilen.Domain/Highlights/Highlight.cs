@@ -151,6 +151,9 @@ public sealed class HighlightPlayer
 // Las jugadas de una cuenta: todas las de su biblioteca y cuántas de ellas le cubre un club.
 public readonly record struct HighlightCount(int Total, int CoveredByClub);
 
+// Las jugadas que cubre ahora un club: las de sus jugadores y las de su cuerpo técnico.
+public readonly record struct HighlightClubCover(int Players, int Staff);
+
 public interface IHighlightStore
 {
     Task<Highlight?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
@@ -160,6 +163,9 @@ public interface IHighlightStore
     // Cuántas tiene cada cuenta y cuántas de ellas le cubre ese club (sin club, 0), sin cargarlas. Las cuentas sin
     // ninguna salen con (0, 0).
     Task<IReadOnlyDictionary<Guid, HighlightCount>> CountAsync(IReadOnlyCollection<Guid> ownerUserIds, Guid? clubId, CancellationToken cancellationToken = default);
+
+    // Cuántas cubre ahora ese club, de sus jugadores y de su cuerpo técnico, sin cargarlas.
+    Task<HighlightClubCover> CountCoveredByClubAsync(Guid clubId, CancellationToken cancellationToken = default);
 
     // Las de un jugador que le cubre un club, para pasarlas a su cuenta cuando lo deja.
     Task<IReadOnlyList<Highlight>> GetCoveredByClubAsync(Guid ownerPlayerId, Guid clubId, CancellationToken cancellationToken = default);

@@ -134,9 +134,13 @@ public sealed record ClubStorageCheckDto(
 internal sealed class ClubVideoSpace(
     IMatchVideoStore videos, IVideoUploadStore uploads, IHighlightClipStore clips, ILicensingCatalog catalog, TimeProvider clock)
 {
-    public async Task<long> UsedBytesAsync(Club club, CancellationToken cancellationToken)
+    public Task<long> UsedBytesAsync(Club club, CancellationToken cancellationToken) => UsedBytesAsync(TeamIds(club), cancellationToken);
+
+    // Lo que ocupan solo esos equipos del club (sus vídeos, las jugadas recortadas de ellos que cubre el club y sus subidas
+    // abiertas): lo que gasta del espacio del club el cuerpo técnico de esos equipos.
+    public async Task<long> UsedBytesAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken)
     {
-        var teamIds = TeamIds(club);
+        if (teamIds.Count == 0) return 0;
         var stored = (await videos.SizeByTeamAsync(teamIds, cancellationToken)).Values.Sum();
         var highlights = (await clips.SizeByTeamAsync(teamIds, cancellationToken)).Values.Sum();
         var reserved = (await uploads.GetOpenByTeamsAsync(teamIds, clock.GetUtcNow(), cancellationToken)).Sum(u => u.Session.SizeBytes);

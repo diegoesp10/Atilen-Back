@@ -573,6 +573,12 @@ Authorization: Bearer {{token}}
 POST {{mediaUrl}}/media/clubs/me/storage/check
 Authorization: Bearer {{token}}
 
+### «Mi suscripción» (club o técnico): todo lo que conlleva la licencia. Al club, su licencia, quién ocupa cada licencia
+### de técnico y las jugadas que cubre; al técnico, solo lo suyo (sus equipos, el espacio y su licencia individual), sin
+### precios del club. Al jugador, 403 license.subscription_club_or_coach
+GET {{baseUrl}}/api/licensing/subscription
+Authorization: Bearer {{token}}
+
 ### Club: ampliaciones del espacio de vídeo (con la licencia contratada y renovándose; 0 a MaxStoragePacks). Añadir vale
 ### ya y cobra la parte que queda del periodo; quitar baja el espacio ya y se deja de pagar en la renovación. Por debajo
 ### de lo que ocupan sus vídeos, 409 license.storage_too_small

@@ -300,26 +300,29 @@ internal sealed class LicenseDescriber(
     public async Task<int> ClubStaffCountAsync(Club club, CancellationToken cancellationToken) =>
         (await StaffCountsAsync(club.Teams.Select(t => t.TeamId), cancellationToken)).Values.Sum();
 
-    // La temporada en curso de cada equipo y sus nombramientos, para todos los equipos a la vez.
-    private async Task<(IReadOnlyDictionary<Guid, Season> Seasons, Dictionary<Guid, int> Staff)> SeasonsAndStaffAsync(
+    // La temporada en curso de cada equipo y los nombramientos que ocupan plaza en ella (vigentes o pendientes de
+    // canjear), para todos los equipos a la vez.
+    private async Task<(IReadOnlyDictionary<Guid, Season> Seasons, IReadOnlyList<CoachAppointment> Seats)> SeasonsAndSeatsAsync(
         IEnumerable<Guid> teamIds, CancellationToken cancellationToken)
     {
         var seasons = (await competitions.GetByTeamsAsync(teamIds, cancellationToken: cancellationToken))
             .Where(pair => pair.Value.CurrentSeason is not null)
             .ToDictionary(pair => pair.Key, pair => pair.Value.CurrentSeason!);
         var today = SquadAccess.Today(clock);
-        var staff = seasons.Count == 0
-            ? new Dictionary<Guid, int>()
+        IReadOnlyList<CoachAppointment> seats = seasons.Count == 0
+            ? []
             : (await appointments.GetByTeamsAndSeasonsAsync(seasons.Keys, seasons.Values.Select(s => s.Id), cancellationToken))
                 .Where(a => seasons.TryGetValue(a.TeamId, out var season) && season.Id == a.SeasonId)
                 .Where(a => a.StatusOn(today) is AppointmentStatus.Pending or AppointmentStatus.Active)
-                .GroupBy(a => a.TeamId)
-                .ToDictionary(g => g.Key, g => g.Count());
-        return (seasons, staff);
+                .ToList();
+        return (seasons, seats);
     }
 
+    private static Dictionary<Guid, int> CountByTeam(IEnumerable<CoachAppointment> seats) =>
+        seats.GroupBy(a => a.TeamId).ToDictionary(g => g.Key, g => g.Count());
+
     private async Task<Dictionary<Guid, int>> StaffCountsAsync(IEnumerable<Guid> teamIds, CancellationToken cancellationToken) =>
-        (await SeasonsAndStaffAsync(teamIds, cancellationToken)).Staff;
+        CountByTeam((await SeasonsAndSeatsAsync(teamIds, cancellationToken)).Seats);
 
     // Los técnicos de la licencia deben cubrir los nombramientos que ya tiene el club.
     public async Task EnsureStaffFitsAsync(Club club, int staffSeats, CancellationToken cancellationToken)
@@ -330,7 +333,13 @@ internal sealed class LicenseDescriber(
     }
 
     // onlyTeams: para un técnico o un jugador, sus equipos (no se le enseña el cuerpo técnico del resto del club).
-    public async Task<ClubLicenseDto> DescribeAsync(AccountLicense license, CancellationToken cancellationToken, IReadOnlySet<Guid>? onlyTeams = null)
+    public async Task<ClubLicenseDto> DescribeAsync(AccountLicense license, CancellationToken cancellationToken, IReadOnlySet<Guid>? onlyTeams = null) =>
+        (await DescribeWithSeatsAsync(license, cancellationToken, onlyTeams)).License;
+
+    // La licencia y quién ocupa cada una de sus plazas de técnico (los nombramientos que cuenta StaffInUse), con las
+    // mismas consultas.
+    public async Task<(ClubLicenseDto License, IReadOnlyList<CoachAppointment> Seats)> DescribeWithSeatsAsync(
+        AccountLicense license, CancellationToken cancellationToken, IReadOnlySet<Guid>? onlyTeams = null)
     {
         var today = SquadAccess.Today(clock);
         var o = await catalog.GetAsync(cancellationToken);
@@ -343,7 +352,8 @@ internal sealed class LicenseDescriber(
             .ToList();
         var teamMap = (await teams.GetByIdsAsync(wanted, cancellationToken)).ToDictionary(t => t.Id);
         var found = wanted.Where(teamMap.ContainsKey).ToList();
-        var (seasons, staff) = await SeasonsAndStaffAsync(found, cancellationToken);
+        var (seasons, seats) = await SeasonsAndSeatsAsync(found, cancellationToken);
+        var staff = CountByTeam(seats);
         var squadByTeam = seasons.Count == 0
             ? new Dictionary<Guid, Guid>()
             : (await squads.GetRefsAsync(seasons.Keys, seasons.Values.Select(s => s.Id), cancellationToken))
@@ -360,13 +370,14 @@ internal sealed class LicenseDescriber(
             .ToList();
 
         var used = club is null ? 0 : await videoSpace.UsedBytesAsync(club, cancellationToken);
-        return new ClubLicenseDto(
+        var dto = new ClubLicenseDto(
             license.HolderId, club?.Name ?? "Club", license.StatusOn(today),
             license.TrialEndsOn, license.PaidUntil, license.ValidUntil,
             Math.Max(0, license.ValidUntil.DayNumber - today.DayNumber + 1),
             license.IsContracted, license.Interval, license.AutoRenew, license.NextInterval,
             license.StaffSeats, license.NextStaffSeats, license.StaffLimit(o.TrialStaffSeats), covered.Sum(t => t.StaffCount),
             license.RenewsOn, RenewalPrice(license, o), covered, ClubVideoSpace.Summary(license, o, used));
+        return (dto, seats);
     }
 
     public async Task<IndividualLicenseDto> DescribeIndividualAsync(AccountLicense license, bool coveredByClub, CancellationToken cancellationToken)

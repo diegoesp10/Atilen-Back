@@ -10,6 +10,7 @@ public interface ILicensingRepository
     Task<LicensingCatalogDto> GetCatalogAsync(CancellationToken cancellationToken = default);
     Task<LicensingStatusDto> GetStatusAsync(CancellationToken cancellationToken = default);
     Task<ClubLicenseDto> GetClubLicenseAsync(CancellationToken cancellationToken = default);
+    Task<MySubscriptionDto> GetMySubscriptionAsync(CancellationToken cancellationToken = default);
     Task<LicenseCheckoutDto> BeginCheckoutAsync(LicenseCheckoutRequest request, CancellationToken cancellationToken = default);
     Task<LicenseCheckoutDto> GetCheckoutAsync(string sessionId, CancellationToken cancellationToken = default);
     Task<ClubLicenseDto> ConfirmPaymentAsync(string sessionId, CancellationToken cancellationToken = default);
@@ -54,6 +55,7 @@ internal sealed class LicensingRepository(
     IQueryHandler<GetLicensingCatalogQuery, LicensingCatalogDto> getCatalog,
     IQueryHandler<GetLicensingStatusQuery, LicensingStatusDto> getStatus,
     IQueryHandler<GetClubLicenseQuery, ClubLicenseDto> getClubLicense,
+    IQueryHandler<GetMySubscriptionQuery, MySubscriptionDto> getMySubscription,
     ICommandHandler<BeginLicenseCheckoutCommand, LicenseCheckoutDto> beginCheckout,
     IQueryHandler<GetLicenseCheckoutQuery, LicenseCheckoutDto> getCheckout,
     ICommandHandler<ConfirmLicensePaymentCommand, ClubLicenseDto> confirmPayment,
@@ -79,6 +81,9 @@ internal sealed class LicensingRepository(
 
     public Task<ClubLicenseDto> GetClubLicenseAsync(CancellationToken cancellationToken = default) =>
         getClubLicense.Handle(new GetClubLicenseQuery(), cancellationToken);
+
+    public Task<MySubscriptionDto> GetMySubscriptionAsync(CancellationToken cancellationToken = default) =>
+        getMySubscription.Handle(new GetMySubscriptionQuery(), cancellationToken);
 
     public Task<LicenseCheckoutDto> BeginCheckoutAsync(LicenseCheckoutRequest request, CancellationToken cancellationToken = default) =>
         beginCheckout.Handle(new BeginLicenseCheckoutCommand(request.Interval, request.StaffSeats), cancellationToken);

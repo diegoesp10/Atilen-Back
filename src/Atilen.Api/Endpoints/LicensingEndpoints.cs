@@ -25,6 +25,12 @@ internal static class LicensingEndpoints
             .WithDescription("Solo clubes. Una licencia de club, que cubre el primer equipo y sus filiales con todas las funciones para el club, más las licencias de técnico contratadas (una bolsa para todos sus equipos). Empieza con la prueba (con unos técnicos incluidos) al darse de alta y después se paga como suscripción mensual o anual. Sin licencia vigente, el club, su cuerpo técnico y sus jugadores pierden el acceso a los datos privados de sus equipos (no se borran).")
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        group.MapGet("/subscription", (ILicensingRepository licensing, CancellationToken ct) => licensing.GetMySubscriptionAsync(ct))
+            .WithName("GetMySubscription")
+            .WithSummary("Mi suscripción")
+            .WithDescription("Solo clubes y cuerpo técnico (403 a los jugadores). Todo lo que conlleva la licencia, para «Mi suscripción». El club: su licencia entera (facturación, renovación, técnicos contratados y en uso, equipos que cubre y espacio de vídeo), quién ocupa cada licencia de técnico (los nombramientos de la temporada vigentes o pendientes de canjear) y cuántas jugadas destacadas cubre a sus jugadores y a su cuerpo técnico. El técnico: solo lo que le toca de la licencia de cada club que le cubre (sus equipos con su nombramiento, hasta cuándo tiene acceso y el espacio de vídeo del club y lo que ocupan sus equipos, sin importes ni el resto del cuerpo técnico), su licencia individual (si la tiene o, sin club, la prueba que estrena) y sus jugadas destacadas. Incluye los precios públicos.")
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
         group.MapPost("/club/checkout", (LicenseCheckoutRequest request, ILicensingRepository licensing, CancellationToken ct) => licensing.BeginCheckoutAsync(request, ct))
             .WithName("BeginLicenseCheckout")
             .WithSummary("Contratar la licencia de club")

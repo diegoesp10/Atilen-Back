@@ -317,6 +317,7 @@ public static class ErrorCode
     public const string LicenseStaffSeatsClubOnly = "license.staff_seats_club_only";
     public const string LicenseAccountRequired = "license.account_required";
     public const string LicenseIndividualOnly = "license.individual_only";
+    public const string LicenseSubscriptionClubOrCoach = "license.subscription_club_or_coach";
     public const string LicenseCoveredByClub = "license.covered_by_club";
     public const string LicenseStorageClubOnly = "license.storage_club_only";
     public const string LicenseStorageContractRequired = "license.storage_contract_required";

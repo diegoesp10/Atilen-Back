@@ -306,6 +306,7 @@ public static class ErrorCatalog
         (ErrorCode.LicenseStaffSeatsClubOnly, "Las licencias de técnico van solo con la licencia de club."),
         (ErrorCode.LicenseAccountRequired, "Necesitas una licencia vigente para usar esto: la de tu club o tu licencia individual."),
         (ErrorCode.LicenseIndividualOnly, "La licencia individual es para cuentas de jugador o de entrenador."),
+        (ErrorCode.LicenseSubscriptionClubOrCoach, "«Mi suscripción» es de las cuentas de club y del cuerpo técnico."),
         (ErrorCode.LicenseCoveredByClub, "Ya te cubre la licencia de tu club: no necesitas la individual mientras sigas en un equipo con licencia."),
         (ErrorCode.LicenseStorageClubOnly, "El espacio de vídeo va con la licencia de club."),
         (ErrorCode.LicenseStorageContractRequired, "El espacio de vídeo se amplía una vez contratada la licencia de club; durante la prueba tienes el espacio que incluye."),

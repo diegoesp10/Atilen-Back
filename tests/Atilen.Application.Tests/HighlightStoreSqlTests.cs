@@ -61,6 +61,11 @@ public class HighlightStoreSqlTests
             Assert.Equal((new HighlightCount(1, 0), new HighlightCount(2, 0)), (withoutClub[coach.UserId], withoutClub[player.UserId]));
             Assert.Equal((new HighlightCount(1, 1), new HighlightCount(2, 1)), (withClub[coach.UserId], withClub[player.UserId]));
             Assert.Equal((new HighlightCount(1, 0), new HighlightCount(2, 0)), (otherClub[coach.UserId], otherClub[player.UserId]));
+
+            // Lo que cubre cada club, de sus jugadores y de su cuerpo técnico («Mi suscripción»): la del jugador que paga su
+            // licencia no cuenta.
+            Assert.Equal(new HighlightClubCover(Players: 1, Staff: 1), await store.CountCoveredByClubAsync(club));
+            Assert.Equal(new HighlightClubCover(0, 0), await store.CountCoveredByClubAsync(Guid.NewGuid()));
         }
         finally
         {

@@ -2267,6 +2267,12 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Code = "license.subscription_club_or_coach",
+                            Language = "es",
+                            Message = "«Mi suscripción» es de las cuentas de club y del cuerpo técnico."
+                        },
+                        new
+                        {
                             Code = "license.covered_by_club",
                             Language = "es",
                             Message = "Ya te cubre la licencia de tu club: no necesitas la individual mientras sigas en un equipo con licencia."

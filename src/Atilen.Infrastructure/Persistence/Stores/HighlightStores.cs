@@ -115,6 +115,17 @@ internal sealed class HighlightStore(AppDbContext db) : IHighlightStore
         return ids.ToDictionary(id => id, id => rows.GetValueOrDefault(id));
     }
 
+    // Una sola consulta agrupada por dueño: de un jugador o de alguien del cuerpo técnico.
+    public async Task<HighlightClubCover> CountCoveredByClubAsync(Guid clubId, CancellationToken cancellationToken = default)
+    {
+        var rows = await db.Highlights.AsNoTracking()
+            .Where(h => h.CoveredByClubId == clubId)
+            .GroupBy(h => h.OwnerPlayerId != null)
+            .Select(g => new { OfPlayer = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        return new HighlightClubCover(rows.Where(r => r.OfPlayer).Sum(r => r.Count), rows.Where(r => !r.OfPlayer).Sum(r => r.Count));
+    }
+
     public async Task<IReadOnlyList<Highlight>> GetCoveredByClubAsync(Guid ownerPlayerId, Guid clubId, CancellationToken cancellationToken = default) =>
         await db.Highlights.Where(h => h.OwnerPlayerId == ownerPlayerId && h.CoveredByClubId == clubId).ToListAsync(cancellationToken);
 
