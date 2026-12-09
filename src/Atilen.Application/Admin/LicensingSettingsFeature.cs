@@ -9,7 +9,7 @@ using Atilen.Domain.Licensing;
 namespace Atilen.Application.Admin;
 
 public sealed record LicensePriceSettingsDto(
-    [property: Description("Club (la licencia de club), Team (cada equipo del club), StaffSeat (cada licencia de técnico), StoragePack (cada ampliación del espacio de vídeo de un equipo), IndividualPlayer o IndividualCoach (las individuales).")]
+    [property: Description("Club (la licencia de club), Team (cada equipo del club de más del que lleva la licencia), StaffSeat (cada licencia de técnico), StoragePack (cada ampliación del espacio de vídeo de un equipo), IndividualPlayer o IndividualCoach (las individuales).")]
     LicenseItem Item,
     int MonthlyPriceCents,
     int YearlyPriceCents,

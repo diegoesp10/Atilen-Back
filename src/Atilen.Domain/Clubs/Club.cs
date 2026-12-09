@@ -1,6 +1,7 @@
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Federations;
+using Atilen.Domain.Licensing;
 
 namespace Atilen.Domain.Clubs;
 
@@ -79,6 +80,9 @@ public sealed class Club : AggregateRoot
 
     // Ampliaciones del espacio de vídeo de todos sus equipos: las que paga la licencia del club.
     public int StoragePacks => _teams.Sum(t => t.StoragePacks);
+
+    // Equipos que se pagan aparte de la licencia: todos menos el que lleva (AccountLicense.IncludedTeams).
+    public int BilledTeams => AccountLicense.BilledTeamsOf(_teams.Count);
 
     // El club decide las ampliaciones de cada equipo; lo que se paga lo lleva la licencia (AccountLicense.ChangeStoragePacks).
     public void SetTeamStoragePacks(Guid teamId, int storagePacks) => Team(teamId).SetStoragePacks(storagePacks);

@@ -105,7 +105,7 @@ public class StripeLicenseGatewayTests
         var form = Assert.Single(stripe.Requests).Form;
         string Line(int index) => $"{form[$"line_items[{index}][quantity]"]}×{form[$"line_items[{index}][price_data][unit_amount]"]}·{form[$"line_items[{index}][price_data][product_data][metadata][item]"]}";
         Assert.Equal(["1×990·club", "3×250·staff_seat", "2×200·team", "1×150·storage_pack"], Enumerable.Range(0, 4).Select(Line).ToList());
-        Assert.Equal("Licencia de club + 2 equipos + 3 técnicos + 1 ampliación de espacio · CD Vallobín", form["subscription_data[description]"]);
+        Assert.Equal("Licencia de club + 2 equipos más + 3 técnicos + 1 ampliación de espacio · CD Vallobín", form["subscription_data[description]"]);
     }
 
     [Fact]

@@ -14,7 +14,7 @@ namespace Atilen.Application.Clubs.ManageTeams;
 
 public sealed record ClubTeamsChangeDto(
     ClubDto Club,
-    [property: Description("Lo que se ha cobrado al momento por el equipo añadido: su parte hasta la renovación de la licencia, con el método de pago guardado. 0 al quitarlo, sin la licencia contratada o mientras dura la prueba (entra en el primer cobro).")]
+    [property: Description("Lo que se ha cobrado al momento por el equipo añadido: su parte hasta la renovación de la licencia, con el método de pago guardado. 0 al quitarlo, si es el que lleva la licencia, sin la licencia contratada o mientras dura la prueba (entra en el primer cobro).")]
     int ChargedNowCents);
 
 public sealed record AddClubTeamCommand(
@@ -27,8 +27,8 @@ internal sealed class AddClubTeamValidator : AbstractValidator<AddClubTeamComman
 }
 
 // La licencia es del club y cubre su primer equipo y sus filiales: solo se vinculan equipos del mismo club del
-// catálogo (los que se agrupan con él por el nombre), nunca otro club. Cada equipo se paga aparte: con la licencia
-// contratada y un periodo pagado, se cobra al momento su parte hasta la renovación.
+// catálogo (los que se agrupan con él por el nombre), nunca otro club. Uno va con la licencia y cada uno de más se paga
+// aparte: con la licencia contratada y un periodo pagado, se cobra al momento su parte hasta la renovación.
 internal sealed class AddClubTeamHandler(
     ICurrentUser currentUser,
     AccountStores stores,

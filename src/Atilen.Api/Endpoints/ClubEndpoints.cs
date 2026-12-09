@@ -42,7 +42,7 @@ internal static class ClubEndpoints
         group.MapDelete("/teams/{teamId:guid}", (Guid teamId, IClubsRepository clubs, CancellationToken ct) => clubs.RemoveTeamAsync(teamId, ct))
             .WithName("RemoveClubTeam")
             .WithSummary("Quitar un filial de la licencia del club")
-            .WithDescription("Deja de estar cubierto por la licencia del club. Los nombramientos ya emitidos para ese equipo no cambian. El club conserva al menos un equipo. Con un periodo pagado, el equipo y sus ampliaciones de espacio dejan de pagarse en la renovación (sin devolución de lo ya pagado).")
+            .WithDescription("Deja de estar cubierto por la licencia del club. Los nombramientos ya emitidos para ese equipo no cambian. El club conserva al menos un equipo. Con un periodo pagado, el equipo (si era de los que se pagan aparte) y sus ampliaciones de espacio dejan de pagarse en la renovación (sin devolución de lo ya pagado).")
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 

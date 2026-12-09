@@ -42,11 +42,11 @@ internal sealed class ClubLicenseBilling(ILicensePaymentGateway gateway, ILicens
         return chargeNow;
     }
 
-    // Tras vincular o quitar un equipo: la licencia paga los equipos que tiene el club y, al quitar uno, sus ampliaciones de
-    // espacio dejan de pagarse en la renovación.
+    // Tras vincular o quitar un equipo: la licencia paga los equipos de más del club (el primero va con ella) y, al quitar
+    // uno, sus ampliaciones de espacio dejan de pagarse en la renovación.
     public async Task<int> SyncClubTeamsAsync(Club club, AccountLicense license, CancellationToken cancellationToken)
     {
-        var charged = await ChangeAsync(license, LicenseItem.Team, club.Teams.Count, cancellationToken);
+        var charged = await ChangeAsync(license, LicenseItem.Team, club.BilledTeams, cancellationToken);
         if (license.IsRenewing && license.IsActiveOn(SquadAccess.Today(clock)) && club.StoragePacks != license.RenewalStoragePacks)
             charged += await ChangeAsync(license, LicenseItem.StoragePack, club.StoragePacks, cancellationToken);
         return charged;

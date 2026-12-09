@@ -77,7 +77,12 @@ public sealed class AccountLicense : AggregateRoot
     // Licencias de técnico contratadas: la bolsa del club para todos sus equipos (0 en la individual).
     public int StaffSeats { get; private set; }
 
-    // Equipos que se pagan en el periodo en curso: los vinculados al club (0 en la individual).
+    // La licencia de club lleva un equipo (09-12-2026); cada uno de más se paga aparte.
+    public const int IncludedTeams = 1;
+
+    public static int BilledTeamsOf(int clubTeams) => Math.Max(0, clubTeams - IncludedTeams);
+
+    // Equipos que se pagan aparte en el periodo en curso: los del club menos el que lleva la licencia (0 en la individual).
     public int Teams { get; private set; }
 
     // Ampliaciones del espacio de vídeo que se pagan en el periodo en curso: la suma de las de todos los equipos del club
@@ -289,7 +294,7 @@ public sealed class AccountLicense : AggregateRoot
         return added;
     }
 
-    // Equipos que se pagan: los vinculados al club. Sin contratar (o con la licencia caducada) solo se apuntan, para el alta;
+    // Equipos que se pagan aparte (BilledTeamsOf de los vinculados al club). Sin contratar (o con la licencia caducada) solo se apuntan, para el alta;
     // contratada, el que se añade vale ya (devuelve cuántos, para cobrar su parte proporcional) y el que se quita deja de
     // pagarse en la próxima renovación. Con la renovación cancelada no se añaden equipos que nadie va a pagar.
     public int ChangeTeams(int teams, DateOnly today, DateTimeOffset now)

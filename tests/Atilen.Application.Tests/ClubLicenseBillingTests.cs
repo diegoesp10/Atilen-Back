@@ -4,13 +4,27 @@ using Atilen.Domain.Licensing;
 
 namespace Atilen.Application.Tests;
 
-// Lo que paga aparte la licencia de un club (técnicos, equipos y ampliaciones de espacio): con un periodo pagado, lo
-// añadido se cobra al momento, la parte que queda hasta la renovación; en la prueba entra en el primer cobro, y lo quitado
-// deja de pagarse en la renovación.
+// Lo que paga aparte la licencia de un club (técnicos, equipos de más del que lleva y ampliaciones de espacio): con un
+// periodo pagado, lo añadido se cobra al momento, la parte que queda hasta la renovación; en la prueba entra en el primer
+// cobro, y lo quitado deja de pagarse en la renovación.
 public class ClubLicenseBillingTests
 {
     private static readonly DateTimeOffset Start = new(2026, 11, 1, 10, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly Linked = DateOnly.FromDateTime(Start.UtcDateTime);
+
+    [Fact]
+    public async Task The_first_team_goes_with_the_club_license_and_only_the_others_are_paid_apart()
+    {
+        var world = new World(Linked.AddDays(5));
+        Assert.Equal((1, 0, 0), (world.Club.Teams.Count, world.Club.BilledTeams, world.License.Teams));
+
+        world.Club.AddTeam(Guid.NewGuid(), Start);
+        world.Club.AddTeam(Guid.NewGuid(), Start);
+        await world.Billing().SyncClubTeamsAsync(world.Club, world.License, default);
+
+        Assert.Equal((3, 2), (world.Club.Teams.Count, world.License.Teams));
+        Assert.Equal(2, world.Changes.Single().Quantity);
+    }
 
     [Fact]
     public async Task In_the_trial_a_new_team_counts_at_once_and_is_charged_with_the_first_payment()
@@ -20,9 +34,9 @@ public class ClubLicenseBillingTests
 
         var charged = await world.Billing().SyncClubTeamsAsync(world.Club, world.License, default);
 
-        Assert.Equal((0, 2), (charged, world.License.Teams));
-        // La suscripción ya lleva dos equipos para el primer cobro, sin cobrar nada ahora.
-        Assert.Equal(new AddOnChange(world.License.Id, "sub_1", LicenseItem.Team, 2, 0, world.License.ValidUntil), Assert.Single(world.Changes));
+        Assert.Equal((0, 1), (charged, world.License.Teams));
+        // La suscripción ya lleva el equipo de más para el primer cobro, sin cobrar nada ahora.
+        Assert.Equal(new AddOnChange(world.License.Id, "sub_1", LicenseItem.Team, 1, 0, world.License.ValidUntil), Assert.Single(world.Changes));
     }
 
     [Fact]
@@ -38,7 +52,7 @@ public class ClubLicenseBillingTests
         var periodDays = world.PeriodEnd.DayNumber - world.PeriodEnd.AddMonths(-1).DayNumber;
         var expected = (int)Math.Round(200m * 15 / periodDays, MidpointRounding.AwayFromZero);
         Assert.Equal(expected, charged);
-        Assert.Equal((LicenseItem.Team, 2, expected), (world.Changes[0].Item, world.Changes[0].Quantity, world.Changes[0].ChargeNowCents));
+        Assert.Equal((LicenseItem.Team, 1, expected), (world.Changes[0].Item, world.Changes[0].Quantity, world.Changes[0].ChargeNowCents));
     }
 
     [Fact]
@@ -71,10 +85,10 @@ public class ClubLicenseBillingTests
         var charged = await world.Billing().SyncClubTeamsAsync(world.Club, world.License, default);
 
         Assert.Equal(0, charged);
-        Assert.Equal(new LicenseAddOns(0, 1, 0), world.License.RenewalAddOns);
+        Assert.Equal(LicenseAddOns.None, world.License.RenewalAddOns);
         // Lo pagado sigue hasta la renovación.
-        Assert.Equal((2, 2), (world.License.Teams, world.License.StoragePacks));
-        Assert.Equal([(LicenseItem.Team, 1, 0), (LicenseItem.StoragePack, 0, 0)], world.Changes.Select(c => (c.Item, c.Quantity, c.ChargeNowCents)).ToList());
+        Assert.Equal((1, 2), (world.License.Teams, world.License.StoragePacks));
+        Assert.Equal([(LicenseItem.Team, 0, 0), (LicenseItem.StoragePack, 0, 0)], world.Changes.Select(c => (c.Item, c.Quantity, c.ChargeNowCents)).ToList());
     }
 
     [Fact]
@@ -85,7 +99,7 @@ public class ClubLicenseBillingTests
 
         var charged = await world.Billing().SyncClubTeamsAsync(world.Club, world.License, default);
 
-        Assert.Equal((0, 2), (charged, world.License.Teams));
+        Assert.Equal((0, 1), (charged, world.License.Teams));
         Assert.Empty(world.Changes);
     }
 
@@ -103,8 +117,8 @@ public class ClubLicenseBillingTests
             Club = Club.Register(Guid.NewGuid(), "CD Vallobín", Start);
             Club.AddTeam(Guid.NewGuid(), Start);
             License = AccountLicense.StartForClub(Club.Id, Linked, 30, Start);
-            License.ChangeTeams(1, Linked, Start);
-            if (contracted) License.Subscribe(BillingInterval.Monthly, new LicenseAddOns(0, 1, 0), "mock", "sub_1", "cus_1", Start);
+            License.ChangeTeams(Club.BilledTeams, Linked, Start);
+            if (contracted) License.Subscribe(BillingInterval.Monthly, new LicenseAddOns(0, Club.BilledTeams, 0), "mock", "sub_1", "cus_1", Start);
         }
 
         // Primer mes ya cobrado: el periodo pagado acaba un mes después del fin de la prueba.

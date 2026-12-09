@@ -51,9 +51,9 @@ public sealed record ClubLicenseDto(
     int StaffLimit,
     [property: Description("Técnicos con nombramiento vigente o pendiente de canjear en todos los equipos del club.")]
     int StaffInUse,
-    [property: Description("Equipos que se pagan en el periodo en curso (cada uno aparte de la licencia de club).")]
+    [property: Description("Equipos que se pagan aparte en el periodo en curso: los del club menos el que lleva la licencia de club.")]
     int BilledTeams,
-    [property: Description("Equipos que se pagarán desde la próxima renovación si se ha quitado alguno.")]
+    [property: Description("Equipos que se pagarán aparte desde la próxima renovación si se ha quitado alguno.")]
     int? NextBilledTeams,
     [property: Description("Día del próximo cobro, si se renueva.")]
     DateOnly? RenewsOn,
@@ -96,7 +96,7 @@ public sealed record IndividualLicenseDto(
     bool CoveredByClub);
 
 public sealed record LicensingCatalogDto(
-    [property: Description("Licencia de club: todas las funciones para el club y sus equipos (cada equipo se paga aparte, Team).")]
+    [property: Description("Licencia de club: todas las funciones para el club, con IncludedTeams equipos (cada uno de más se paga aparte, Team).")]
     LicensePriceDto Club,
     [property: Description("Cada licencia de técnico: una cuenta del cuerpo técnico en cualquiera de los equipos del club.")]
     LicensePriceDto StaffSeat,
@@ -127,8 +127,10 @@ public sealed record LicensingCatalogDto(
     int HighlightsPerPlayer,
     [property: Description("Jugadas destacadas que puede tener el jugador con su licencia individual (y el cuerpo técnico).")]
     int HighlightsPerAccount,
-    [property: Description("Cada equipo del club, aparte de la licencia de club: con él va su propio espacio de vídeo (IncludedStorageGb).")]
-    LicensePriceDto Team);
+    [property: Description("Cada equipo del club de más de los que lleva la licencia de club (IncludedTeams): con él va su propio espacio de vídeo (IncludedStorageGb).")]
+    LicensePriceDto Team,
+    [property: Description("Equipos que lleva la licencia de club sin pagarse aparte (el primero).")]
+    int IncludedTeams);
 
 public sealed record LicensingStatusDto(
     [property: Description("true si la cuenta pertenece a algún equipo con licencia vigente (prueba o pagada).")]
@@ -241,13 +243,14 @@ internal static class LicenseTexts
 
     public static string StoragePacks(int count) => count == 1 ? "1 ampliación de espacio" : $"{count} ampliaciones de espacio";
 
-    public static string Teams(int count) => count == 1 ? "1 equipo" : $"{count} equipos";
+    // Los equipos que se pagan aparte de la licencia de club, que lleva el primero.
+    public static string ExtraTeams(int count) => count == 1 ? "1 equipo más" : $"{count} equipos más";
 
     public static string Subscription(AccountLicense license, LicenseAddOns addOns) => license.Holder switch
     {
         LicenseHolder.Player => "individual de jugador",
         LicenseHolder.Coach => "individual de entrenador",
-        _ => "club" + (addOns.Teams > 0 ? $" + {Teams(addOns.Teams)}" : "") + (addOns.StaffSeats > 0 ? $" + {Staff(addOns.StaffSeats)}" : "")
+        _ => "club" + (addOns.Teams > 0 ? $" + {ExtraTeams(addOns.Teams)}" : "") + (addOns.StaffSeats > 0 ? $" + {Staff(addOns.StaffSeats)}" : "")
             + (addOns.StoragePacks > 0 ? $" + {StoragePacks(addOns.StoragePacks)}" : ""),
     };
 }
@@ -273,7 +276,7 @@ internal sealed class LicenseDescriber(
         return new(Price(o, LicenseItem.Club), Price(o, LicenseItem.StaffSeat), o.Currency, o.TrialDays, o.TrialStaffSeats, o.MaxStaffSeats,
             AccountLicense.RenewalGraceDays, options.Value.Provider, Price(o, LicenseItem.IndividualPlayer), Price(o, LicenseItem.IndividualCoach),
             Price(o, LicenseItem.StoragePack), o.IncludedStorageGb, o.StoragePackGb, o.MaxStoragePacks, o.HighlightsPerPlayer, o.HighlightsPerAccount,
-            Price(o, LicenseItem.Team));
+            Price(o, LicenseItem.Team), AccountLicense.IncludedTeams);
     }
 
     private static LicensePriceDto Price(LicensingSettings settings, LicenseItem item) =>
@@ -467,7 +470,7 @@ internal sealed class LicenseSubscriptions(
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
-    // staffSeats y teams: los técnicos y los equipos de la licencia de club (0 en la individual).
+    // staffSeats y teams: los técnicos y los equipos que se pagan aparte de la licencia de club (0 en la individual).
     public async Task<LicenseCheckoutDto> BeginCheckoutAsync(
         AccountLicense license, BillingInterval interval, int staffSeats, int teams, CancellationToken cancellationToken)
     {
@@ -643,7 +646,7 @@ internal sealed class BeginLicenseCheckoutHandler(
         var (club, license) = await accounts.CurrentClubAsync(cancellationToken);
         (await catalog.GetAsync(cancellationToken)).EnsureStaffSeatsAllowed(command.StaffSeats);
         await describer.EnsureStaffFitsAsync(club, command.StaffSeats, cancellationToken);
-        return await subscriptions.BeginCheckoutAsync(license, command.Interval, command.StaffSeats, club.Teams.Count, cancellationToken);
+        return await subscriptions.BeginCheckoutAsync(license, command.Interval, command.StaffSeats, club.BilledTeams, cancellationToken);
     }
 }
 

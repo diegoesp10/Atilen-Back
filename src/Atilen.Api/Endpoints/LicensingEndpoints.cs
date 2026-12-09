@@ -12,7 +12,7 @@ internal static class LicensingEndpoints
             .AllowAnonymous()
             .WithName("GetLicensingPlans")
             .WithSummary("Precios de las licencias")
-            .WithDescription("Público. El precio mensual y anual de la licencia de club (el primer equipo y sus filiales, con todas las funciones para el club), de cada licencia de técnico y de las licencias individuales de jugador y de entrenador sin club, la prueba (días y técnicos incluidos), el tope de técnicos por club y la pasarela en uso («mock» = pago simulado).");
+            .WithDescription("Público. El precio mensual y anual de la licencia de club (con un equipo y todas las funciones para el club), de cada equipo de más, de cada licencia de técnico y de las licencias individuales de jugador y de entrenador sin club, la prueba (días y técnicos incluidos), el tope de técnicos por club y la pasarela en uso («mock» = pago simulado).");
 
         group.MapGet("/status", (ILicensingRepository licensing, CancellationToken ct) => licensing.GetStatusAsync(ct))
             .WithName("GetLicensingStatus")
@@ -22,7 +22,7 @@ internal static class LicensingEndpoints
         group.MapGet("/club", (ILicensingRepository licensing, CancellationToken ct) => licensing.GetClubLicenseAsync(ct))
             .WithName("GetClubLicense")
             .WithSummary("Licencia del club")
-            .WithDescription("Solo clubes. Una licencia de club, que cubre el primer equipo y sus filiales con todas las funciones para el club, más las licencias de técnico contratadas (una bolsa para todos sus equipos). Empieza con la prueba (con unos técnicos incluidos) al darse de alta y después se paga como suscripción mensual o anual. Sin licencia vigente, el club, su cuerpo técnico y sus jugadores pierden el acceso a los datos privados de sus equipos (no se borran).")
+            .WithDescription("Solo clubes. Una licencia de club, que lleva un equipo con todas las funciones para el club, más los equipos de más (cada uno se paga aparte) y las licencias de técnico contratadas (una bolsa para todos sus equipos). Empieza con la prueba (con unos técnicos incluidos) al darse de alta y después se paga como suscripción mensual o anual. Sin licencia vigente, el club, su cuerpo técnico y sus jugadores pierden el acceso a los datos privados de sus equipos (no se borran).")
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         group.MapGet("/subscription", (ILicensingRepository licensing, CancellationToken ct) => licensing.GetMySubscriptionAsync(ct))

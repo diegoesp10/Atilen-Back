@@ -264,6 +264,13 @@ public class AccountLicenseTests
         Assert.Equal(0, license.StaffLimit(trialStaffSeats: 2));
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(4, 3)]
+    public void The_club_license_carries_one_team_and_each_other_is_paid_apart(int clubTeams, int billed) =>
+        Assert.Equal(billed, AccountLicense.BilledTeamsOf(clubTeams));
+
     [Fact]
     public void Teams_are_only_noted_before_contracting_and_enter_the_first_charge()
     {

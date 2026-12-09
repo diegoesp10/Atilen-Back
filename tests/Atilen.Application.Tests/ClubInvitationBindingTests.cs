@@ -114,7 +114,8 @@ public class ClubInvitationBindingTests
         var updated = await add.Handle(new AddClubTeamCommand(_caudalB.Id), default);
         Assert.Equal([_caudal.Id, _caudalB.Id], updated.Club.Teams.Select(t => t.TeamId));
         Assert.Empty(updated.Club.AvailableFilials);
-        Assert.Equal((0, 2), (updated.ChargedNowCents, license.Teams));
+        // El primer equipo va con la licencia: el filial es el que se paga aparte.
+        Assert.Equal((0, 1), (updated.ChargedNowCents, license.Teams));
     }
 
     [Fact]

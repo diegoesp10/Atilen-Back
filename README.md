@@ -382,7 +382,7 @@ Endpoint ──(1 línea)──▶ Repository (fachada) ──▶ Application (v
 | GET | `/api/clubs/catalog?search=` | Catálogo de clubes del proveedor (equipos agrupados, si ya tienen cuenta y desde cuándo están verificados); de aquí sale el nombre del alta. Público |
 | GET | `/api/clubs/me` | El club: equipos vinculados (y los filiales que puede añadir), nombramientos (el código solo mientras está pendiente), desde cuándo está verificado (`verifiedAt`) y su web y sus redes sociales (`socialLinks`) |
 | PUT | `/api/clubs/me/social-links` | Solo la cuenta del club: su web y sus redes (`website`, `instagram`, `x`, `facebook`, `tikTok`, `youTube`; el enlace del perfil o solo el usuario, vacío para quitarla). Las guarda en la dirección https de cada red y salen en la ficha pública de sus equipos; errores por campo (400) |
-| POST / DELETE | `/api/clubs/me/teams[/{teamId}]` | Añadir a la licencia del club un filial que aparece después (solo del mismo club del catálogo: si no, 422 `club.team_not_filial`) / quitarlo. Cada equipo se paga aparte (`LicenseItem.Team`): con un periodo pagado, el nuevo se cobra al momento, la parte que queda (`chargedNowCents`); con la renovación cancelada no se añade (422 `license.teams_renewal_required`); el quitado deja de pagarse, con sus ampliaciones, en la renovación. Ver *Licencias* |
+| POST / DELETE | `/api/clubs/me/teams[/{teamId}]` | Añadir a la licencia del club un filial que aparece después (solo del mismo club del catálogo: si no, 422 `club.team_not_filial`) / quitarlo. La licencia lleva un equipo y cada uno más se paga aparte (`LicenseItem.Team`): con un periodo pagado, el nuevo se cobra al momento, la parte que queda (`chargedNowCents`); con la renovación cancelada no se añade (422 `license.teams_renewal_required`); el quitado deja de pagarse, con sus ampliaciones, en la renovación. Ver *Licencias* |
 | POST | `/api/clubs/me/teams/{teamId}/squad` | El club abre la plantilla de su equipo en una temporada (la crea con las fichas publicadas si no existe), para consultarla |
 | PUT | `/api/clubs/me/teams/{teamId}/crest` | El club cambia el escudo de uno de sus equipos (multipart `file`, hasta 2 MB) |
 | PUT | `/api/clubs/me/teams/{teamId}/pitch` | El club apunta las medidas del terreno de juego de su equipo (`lengthM` 60-130, `widthM` 35-90; los dos a `null` para quitarlas): con ellas el analizador de vídeo calibra el campo |
@@ -555,8 +555,8 @@ traducen a `ProblemDetails` (400 validación o cuerpo malformado, 401, 403, 404,
 - `AccountLicense` (`Domain/Licensing`) es de un **club** (cubre sus equipos vinculados, con su cuerpo técnico y sus
   jugadores) o de una **persona**, jugador o entrenador: la **individual**, para sus herramientas propias cuando no le
   cubre la de un club; nunca abre lo privado de ningún equipo. Se cobra por partidas (`LicenseItem`): la de club, cada
-  equipo del club (`Team`, desde el 09-12-2026: 2 €/mes o 20 €/año por equipo, el primero incluido, pensado para las
-  canteras), cada licencia de técnico (`StaffSeat`, una bolsa del club que reparte entre sus equipos), las ampliaciones
+  equipo de más (`Team`, desde el 09-12-2026: 2 €/mes o 20 €/año por equipo; la de club lleva el primero,
+  `AccountLicense.IncludedTeams`, y `Club.BilledTeams` cuenta los demás; pensado para las canteras), cada licencia de técnico (`StaffSeat`, una bolsa del club que reparte entre sus equipos), las ampliaciones
   del espacio de vídeo de cada equipo (`StoragePack`) y las individuales. Lo que va aparte de la de club se lleva por
   cantidades (`LicenseAddOns`: técnicos, equipos y ampliaciones) y el precio del periodo es
   `LicensingSettings.SubscriptionPriceCents(item, interval, addOns)`.
@@ -565,7 +565,9 @@ traducen a `ProblemDetails` (400 validación o cuerpo malformado, 401, 403, 404,
   renovación contando hoy (`AccountLicense.ProrationCents`: medio mes de un técnico de 2,50 € son 1,25 €); la renovación
   ya cobra el periodo entero. En la prueba no se cobra nada: entra en el primer cobro. Lo que se quita sigue pagado hasta
   la renovación (`NextStaffSeats`, `NextTeams`, `NextStoragePacks`). Antes de contratar, los equipos solo se apuntan
-  (`ChangeTeams`); al contratar, la licencia sale con los equipos que tiene el club. Las respuestas dicen lo cobrado
+  (`ChangeTeams`); al contratar, la licencia sale con los equipos de más que tiene el club. El catálogo da
+  `includedTeams` para que el frontal haga la misma cuenta, y la migración `IncludedClubTeam` quitó el primero de las
+  licencias que ya existían. Las respuestas dicen lo cobrado
   (`chargedNowCents`) y el pago queda en `LicensePayments` (`LicensePaymentKind.StaffSeats`, `Teams` o `StoragePacks`).
 - Empieza con una prueba, una sola vez por cuenta (la del club cuenta desde que vinculó su primer equipo); después es
   una suscripción mensual o anual que se renueva sola hasta cancelarla, con 3 días de cortesía mientras se cobra la

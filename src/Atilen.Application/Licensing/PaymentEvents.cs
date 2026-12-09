@@ -207,7 +207,7 @@ internal sealed class ApplyLicenseEventHandler(
     private static string MidPeriodText(LicensePaymentKind kind, AccountLicense license) => kind switch
     {
         LicensePaymentKind.StoragePacks => $"Espacio de vídeo ampliado ({LicenseTexts.StoragePacks(license.StoragePacks)} en total)",
-        LicensePaymentKind.Teams => $"Equipos añadidos ({LicenseTexts.Teams(license.Teams)} en total)",
+        LicensePaymentKind.Teams => $"Equipos añadidos ({LicenseTexts.ExtraTeams(license.Teams)} en total)",
         _ => $"Técnicos añadidos ({LicenseTexts.Staff(license.StaffSeats)} en total)",
     };
 

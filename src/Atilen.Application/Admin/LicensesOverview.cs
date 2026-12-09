@@ -86,9 +86,9 @@ public sealed record AdminLicenseDto(
     long StorageLimitBytes = 0,
     [property: System.ComponentModel.Description("Lo que ocupan sus vídeos y sus subidas en curso, en bytes.")]
     long StorageUsedBytes = 0,
-    [property: System.ComponentModel.Description("Equipos que se pagan en el periodo en curso.")]
+    [property: System.ComponentModel.Description("Equipos que se pagan aparte en el periodo en curso (sin el que lleva la licencia de club).")]
     int Teams = 0,
-    [property: System.ComponentModel.Description("Equipos de la próxima renovación si se ha quitado alguno.")]
+    [property: System.ComponentModel.Description("Equipos que se pagarán aparte desde la próxima renovación si se ha quitado alguno.")]
     int? NextTeams = null);
 
 public sealed record AdminLicensePaymentDto(

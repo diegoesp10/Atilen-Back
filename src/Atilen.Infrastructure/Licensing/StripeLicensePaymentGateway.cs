@@ -356,7 +356,7 @@ internal sealed class StripeLicensePaymentGateway(HttpClient http, IOptions<Lice
         LicenseItem.IndividualPlayer => "Licencia individual de jugador",
         LicenseItem.IndividualCoach => "Licencia individual de entrenador",
         _ => "Licencia de club"
-            + (addOns.Teams > 0 ? addOns.Teams == 1 ? " + 1 equipo" : $" + {addOns.Teams} equipos" : "")
+            + (addOns.Teams > 0 ? addOns.Teams == 1 ? " + 1 equipo más" : $" + {addOns.Teams} equipos más" : "")
             + (addOns.StaffSeats > 0 ? addOns.StaffSeats == 1 ? " + 1 técnico" : $" + {addOns.StaffSeats} técnicos" : "")
             + (addOns.StoragePacks > 0 ? addOns.StoragePacks == 1 ? " + 1 ampliación de espacio" : $" + {addOns.StoragePacks} ampliaciones de espacio" : ""),
     };

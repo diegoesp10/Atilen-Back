@@ -65,7 +65,7 @@ public sealed class LicensingSettings : AggregateRoot
         return settings;
     }
 
-    // Cada equipo del club se paga aparte de la licencia (09-12-2026): 2 €/mes o 20 €/año.
+    // Cada equipo de más del que lleva la licencia de club se paga aparte (09-12-2026): 2 €/mes o 20 €/año.
     public const int DefaultTeamMonthlyCents = 200;
     public const int DefaultTeamYearlyCents = 2000;
 
