@@ -8,7 +8,7 @@ namespace Atilen.Application.Tests;
 
 // Compresión real con el ffmpeg instalado en la máquina (en la imagen del servicio de vídeo siempre lo está):
 // TT_RUN_FFMPEG_TESTS=1. Sin la variable no hace nada.
-public class FfmpegIntegrationTests : IDisposable
+public sealed class FfmpegIntegrationTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "tt-ffmpeg-" + Guid.NewGuid().ToString("N"));
 

@@ -143,7 +143,7 @@ public class R2VideoStoragePrefixTests
     }
 }
 
-public class AdminVideoStorageCheckTests : IDisposable
+public sealed class AdminVideoStorageCheckTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "tt-videos-" + Guid.NewGuid().ToString("N"));
     private readonly DiskVideoStorage _storage;

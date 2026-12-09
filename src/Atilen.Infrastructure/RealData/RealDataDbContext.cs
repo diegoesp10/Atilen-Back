@@ -9,8 +9,8 @@ namespace Atilen.Infrastructure.RealData;
 // AppDbContext de siempre apuntando a esta base (RealDataAmbient).
 public sealed class RealDataDbContext(DbContextOptions<RealDataDbContext> options) : DbContext(options)
 {
-    protected override void OnModelCreating(ModelBuilder builder) =>
-        builder.ApplyConfigurationsFromAssembly(typeof(RealDataDbContext).Assembly, ConfiguresRealData);
+    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(RealDataDbContext).Assembly, ConfiguresRealData);
 
     private static bool ConfiguresRealData(Type configuration) =>
         configuration.GetInterfaces().Any(i => i.IsGenericType

@@ -281,7 +281,6 @@ public class FederationHttpSqlTests(FederationSqlFixture fixture) : IClassFixtur
     {
         public int Count { get; private set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) { Count++; return Task.FromResult(response(request)); }
-        protected override void Dispose(bool disposing) { } // Cada cliente es efímero; se comparte el contador de la prueba.
     }
 }
 

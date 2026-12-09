@@ -28,7 +28,7 @@ public class VideoViewsTests
     [Fact]
     public async Task A_player_counts_once_and_watching_again_within_half_an_hour_is_the_same_time()
     {
-        var f = new Fixture();
+        using var f = new Fixture();
 
         var first = await f.Watch(f.PlayerUser);
         f.Clock.Advance(TimeSpan.FromMinutes(10));
@@ -46,7 +46,7 @@ public class VideoViewsTests
     [Fact]
     public async Task Watching_again_after_half_an_hour_is_one_more_time_but_still_one_person()
     {
-        var f = new Fixture();
+        using var f = new Fixture();
 
         await f.Watch(f.PlayerUser);
         f.Clock.Advance(TimeSpan.FromMinutes(31));
@@ -59,7 +59,7 @@ public class VideoViewsTests
     [Fact]
     public async Task What_the_uploader_and_the_club_of_the_team_watch_is_not_counted()
     {
-        var f = new Fixture();
+        using var f = new Fixture();
 
         var byUploader = await f.Watch(f.UploaderUser);
         var byClub = await f.Watch(f.ClubUser);
@@ -73,7 +73,7 @@ public class VideoViewsTests
     [Fact]
     public async Task The_rest_of_the_staff_and_whoever_has_a_pass_count_and_the_pass_is_noted()
     {
-        var f = new Fixture();
+        using var f = new Fixture();
 
         await f.Watch(f.AssistantUser);
         var last = await f.Watch(f.PassHolderUser);
@@ -86,7 +86,7 @@ public class VideoViewsTests
     [Fact]
     public async Task Only_the_own_playback_ticket_of_that_video_records_a_view()
     {
-        var f = new Fixture();
+        using var f = new Fixture();
         var someoneElses = f.Tickets.Issue(f.Video.Id, f.Assistant.UserId).Ticket;
         var otherVideo = f.Tickets.Issue(Guid.NewGuid(), f.Player.UserId).Ticket;
         var download = f.Tickets.Issue(f.Video.Id, f.Player.UserId, download: true).Ticket;
@@ -103,7 +103,7 @@ public class VideoViewsTests
     [Fact]
     public async Task A_view_sent_before_a_few_seconds_of_playback_is_refused()
     {
-        var f = new Fixture();
+        using var f = new Fixture();
         var ticket = f.Tickets.Issue(f.Video.Id, f.Player.UserId).Ticket;
         f.Clock.Advance(TimeSpan.FromSeconds(2));
 
@@ -116,7 +116,7 @@ public class VideoViewsTests
     [Fact]
     public async Task Whoever_lost_access_after_the_ticket_no_longer_counts()
     {
-        var f = new Fixture();
+        using var f = new Fixture();
         var ticket = f.Tickets.Issue(f.Video.Id, f.PassHolder.UserId).Ticket;
         f.Pass.RevokedAfterRedeeming(f.Clock.GetUtcNow());
         f.Clock.Advance(Playback);
@@ -130,7 +130,7 @@ public class VideoViewsTests
     [Fact]
     public async Task Only_the_uploader_and_the_club_of_the_team_see_who_watched_it()
     {
-        var f = new Fixture();
+        using var f = new Fixture();
         await f.Watch(f.PlayerUser);
         f.Clock.Advance(TimeSpan.FromMinutes(1));
         await f.Watch(f.PassHolderUser);
@@ -158,7 +158,7 @@ public class VideoViewsTests
     [Fact]
     public async Task The_coach_who_uploaded_it_and_left_the_squad_no_longer_sees_the_list_but_the_club_does()
     {
-        var f = new Fixture();
+        using var f = new Fixture();
         await f.Watch(f.PlayerUser);
         f.Squad.RemoveStaff(f.Uploader.Id, f.Clock.GetUtcNow());
 
@@ -169,7 +169,7 @@ public class VideoViewsTests
     [Fact]
     public async Task The_match_videos_carry_the_count_for_whoever_watches_and_the_list_only_for_the_owners()
     {
-        var f = new Fixture();
+        using var f = new Fixture();
         await f.Watch(f.PlayerUser);
         await f.Watch(f.AssistantUser);
 
@@ -197,7 +197,7 @@ public class VideoViewsTests
     [Fact]
     public async Task Delete_is_offered_only_to_the_current_staff_who_can_actually_delete_it()
     {
-        var f = new Fixture();
+        using var f = new Fixture();
 
         var forClub = Assert.Single(await f.List(f.ClubUser).Handle(new(f.Played.Id), default));
         Assert.False(forClub.CanDelete);
@@ -216,7 +216,7 @@ public class VideoViewsTests
     [Fact]
     public async Task Deleting_the_video_also_deletes_who_watched_it()
     {
-        var f = new Fixture();
+        using var f = new Fixture();
         await f.Watch(f.PlayerUser);
         await f.Watch(f.PassHolderUser);
 
@@ -245,7 +245,7 @@ public class VideoViewsTests
         public bool IsAdmin => true;
     }
 
-    private sealed class Fixture
+    private sealed class Fixture : IDisposable
     {
         public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
         public Club Club { get; }
@@ -269,7 +269,7 @@ public class VideoViewsTests
         public User PlayerUser => new(Player.UserId, PlayerId: Player.Id);
         public User ClubUser => new(Club.UserId, ClubId: Club.Id);
 
-        private readonly IMemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
+        private readonly MemoryCache _cache = new(new MemoryCacheOptions());
 
         public Fixture()
         {
@@ -299,6 +299,8 @@ public class VideoViewsTests
 
             Tickets = new MemoryVideoTickets(_cache, Options.Create(new VideoOptions()), Clock);
         }
+
+        public void Dispose() => _cache.Dispose();
 
         // Lo que hace la web: pide el ticket, reproduce unos segundos y manda la visualización.
         public async Task<VideoViewCountDto> Watch(User user)

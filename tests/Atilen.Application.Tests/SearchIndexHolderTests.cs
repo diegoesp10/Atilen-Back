@@ -20,8 +20,8 @@ public class SearchIndexHolderTests
     public async Task A_search_never_waits_for_the_index_to_be_rebuilt_except_the_first()
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 26, 10, 0, 0, TimeSpan.Zero));
-        var source = new GatedCorpusSource();
-        var holder = new SearchIndexHolder(
+        using var source = new GatedCorpusSource();
+        using var holder = new SearchIndexHolder(
             new ServiceCollection().AddSingleton<ISearchCorpusSource>(source).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
             clock, NullLogger<SearchIndexHolder>.Instance);
 
@@ -81,7 +81,7 @@ public class SearchIndexHolderTests
     }
 
     // Cada lectura devuelve un equipo más que la anterior y no termina hasta que la prueba la deja.
-    private sealed class GatedCorpusSource : ISearchCorpusSource
+    private sealed class GatedCorpusSource : ISearchCorpusSource, IDisposable
     {
         private readonly SemaphoreSlim _gate = new(0);
         private int _loads;
@@ -97,5 +97,7 @@ public class SearchIndexHolderTests
             var teams = Enumerable.Range(1, loads).Select(i => new CorpusTeam(Guid.NewGuid(), $"Equipo {i}", $"E{i}", null, null, null, null)).ToList();
             return new SearchCorpus([], teams, [], [], [], []);
         }
+
+        public void Dispose() => _gate.Dispose();
     }
 }

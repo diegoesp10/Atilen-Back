@@ -57,8 +57,8 @@ public sealed record SearchQuery(
 // plano y mientras tanto se sigue buscando en el anterior (medio segundo; un enlace a algo recién borrado da «no
 // encontrado»). Si alguien ha buscado hace poco, se empieza a rehacer en cuanto cambian los datos, para que la
 // siguiente búsqueda ya lo vea; si no, al buscar. Como mucho uno cada pocos segundos: una sincronización guarda muchas
-// veces seguidas.
-public sealed class SearchIndexHolder(IServiceScopeFactory scopes, TimeProvider clock, ILogger<SearchIndexHolder> logger)
+// veces seguidas. Es un singleton: el contenedor lo libera (y con él el semáforo) al parar.
+public sealed class SearchIndexHolder(IServiceScopeFactory scopes, TimeProvider clock, ILogger<SearchIndexHolder> logger) : IDisposable
 {
     // Cada guardado que toca lo que se busca ya lo marca para rehacer (Invalidate); esto es solo por si algo cambia por fuera.
     private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(30);
@@ -135,6 +135,8 @@ public sealed class SearchIndexHolder(IServiceScopeFactory scopes, TimeProvider 
             _building.Release();
         }
     }
+
+    public void Dispose() => _building.Dispose();
 }
 
 internal sealed class SearchHandler(
