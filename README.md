@@ -1478,6 +1478,17 @@ analicen sin más pasos. En Pilot y Production no: el trabajador va en el equipo
 
 Desde el repositorio del frontal, su `Start-Docker.ps1` arranca también la API (mismo entorno) si no está en marcha.
 
+**Docker Desktop cerrado o caído**: si Docker no responde, los dos `Start-Docker.ps1` lo abren con
+`scripts/Start-DockerDesktop.ps1`. Un cierre sin su parada (apagar Windows con Docker abierto, un cierre forzado, un
+cuelgue) deja el socket `engine.sock` en `%LOCALAPPDATA%\docker-secrets-engine`, que no se puede abrir ni borrar
+(error 1920), y Docker se cae al arrancar con «initializing Secrets Engine … El sistema no tiene acceso al archivo». El
+script aparta antes esa carpeta a `docker-secrets-engine.stale-AAAAMMDD-HHmmss` (Docker la vuelve a crear), abre Docker
+y espera al motor; si estaba abierto pero caído por ese error, lo cierra y hace lo mismo, y cualquier otra caída la deja
+como está y la cuenta. Nunca «Reset to factory defaults»: borra imágenes y volúmenes. Con
+`.\scripts\Start-DockerDesktop.ps1 -Install` queda en el menú Inicio «Abrir Docker Desktop (Atilen)» para abrirlo
+siempre por ahí (copia del script en `%LOCALAPPDATA%\Atilen`, que se pone al día con otro `-Install`; registro en
+`docker-desktop.log`); `-Uninstall` lo quita.
+
 | | Desarrollo (`compose.development.yaml`) | Publicación (`compose.production.yaml`) |
 |---|---|---|
 | `ASPNETCORE_ENVIRONMENT` | `Development` (`appsettings.Development.json`): `/docs`, errores detallados, clave JWT de desarrollo | `Production` (`appsettings.Production.json`): sin `/docs` (salvo `OpenApi:Enabled` con Basic Auth) |

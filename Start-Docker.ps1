@@ -64,8 +64,18 @@ function New-Secret([int]$Length) {
     return 'Tt9' + (-join ($bytes | ForEach-Object { $chars[$_ % $chars.Length] }))
 }
 
-$dockerOs = docker info --format '{{.OSType}}' 2>$null
-if ($LASTEXITCODE -ne 0 -or $dockerOs -ne 'linux') { throw 'Docker Desktop debe estar iniciado con contenedores Linux.' }
+function Test-DockerLinux {
+    $ErrorActionPreference = 'Continue'
+    $dockerOs = docker info --format '{{.OSType}}' 2>$null
+    return $LASTEXITCODE -eq 0 -and $dockerOs -eq 'linux'
+}
+
+# Si Docker no responde, lo abre scripts/Start-DockerDesktop.ps1, que aparta antes el socket viejo que deja un cierre
+# sin su parada (si no, Docker se cae al arrancar con «initializing Secrets Engine»).
+if (-not (Test-DockerLinux)) {
+    & (Join-Path $PSScriptRoot 'scripts/Start-DockerDesktop.ps1')
+    if (-not (Test-DockerLinux)) { throw 'Docker Desktop debe estar iniciado con contenedores Linux.' }
+}
 
 $envName = $Environment.ToLowerInvariant()
 $envFile = Join-Path $PSScriptRoot ".env.$envName"
