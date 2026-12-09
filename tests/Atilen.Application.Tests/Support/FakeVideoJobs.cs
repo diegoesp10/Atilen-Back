@@ -1,7 +1,8 @@
 using Atilen.Application.Abstractions.Videos;
 
-namespace Atilen.Application.Tests.VideoAnalysis;
+namespace Atilen.Application.Tests.Support;
 
+// El registro de trabajos de vídeo: apunta el último que empezó y cómo acabó.
 internal sealed class FakeVideoJobs : IVideoJobLog
 {
     public string? StartedJob;
