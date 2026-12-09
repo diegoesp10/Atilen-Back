@@ -28,6 +28,8 @@
 #                             GPU de NVIDIA (nvidia-smi) y uv, al final se lanza Start-Analyzer.ps1 de ese entorno en
 #                             una ventana minimizada (salvo que ya haya uno en marcha), que analiza lo que el
 #                             contenedor de vídeo encola.
+#   -UpdateMinutes            lo que avisa la página «Actualizando» de la web que tarda el cambio de la API y el
+#                             servicio de vídeo (por defecto 2).
 param(
     [ValidateSet('Development', 'Production', 'Pilot', 'FakeDatos')][string]$Environment = 'Development',
     [ValidateSet('Local', 'Container')][string]$Database,
@@ -35,7 +37,8 @@ param(
     [switch]$WithJobs,
     [switch]$SkipBuild,
     [switch]$ReplaceData,
-    [switch]$NoAnalyzer
+    [switch]$NoAnalyzer,
+    [ValidateRange(1, 60)][int]$UpdateMinutes = 2
 )
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
@@ -46,6 +49,16 @@ function Invoke-Native([scriptblock]$Command, [string]$Message) {
     $ErrorActionPreference = 'Continue'
     & $Command
     if ($LASTEXITCODE -ne 0) { throw $Message }
+}
+
+# El aviso «actualizando» de la web (atilen-status, en la imagen del repositorio Atilen-Front): mientras se cambian la API
+# y el servicio de vídeo, quien tenga la web abierta ve «Actualizando» y no un error. Sin la web en marcha, o con una
+# imagen anterior a este aviso, no hace nada.
+function Set-AppStatus([string[]]$Arguments) {
+    $ErrorActionPreference = 'Continue'
+    if (docker ps -q --filter 'name=^atilen-web$' --filter 'status=running') {
+        docker exec atilen-web atilen-status @Arguments 2>$null | Out-Null
+    }
 }
 
 function Read-EnvFile([string]$Path) {
@@ -253,7 +266,12 @@ Invoke-Native {
         atilen-api:local -c 'chown app:app /app/keys; chmod 700 /app/keys'
 } "No se pudo preparar el volumen $keysVolume."
 
-Invoke-Native { docker @compose up -d --wait --wait-timeout 300 } 'La API o el servicio de vídeo no alcanzaron un estado saludable. Consulta docker compose logs.'
+Set-AppStatus 'updating', "$UpdateMinutes"
+try {
+    Invoke-Native { docker @compose up -d --wait --wait-timeout 300 } 'La API o el servicio de vídeo no alcanzaron un estado saludable. Consulta docker compose logs.'
+} finally {
+    Set-AppStatus 'live'
+}
 $apiPort = if ($settings['TT_API_PORT']) { $settings['TT_API_PORT'] } else { '8181' }
 $videosPort = if ($settings['TT_VIDEOS_PORT']) { $settings['TT_VIDEOS_PORT'] } else { '8182' }
 Write-Host "API Docker ($Environment) lista en el contenedor atilen-api-${envName}: http://127.0.0.1:$apiPort/api/health" -ForegroundColor Green

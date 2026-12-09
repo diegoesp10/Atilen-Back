@@ -1488,7 +1488,14 @@ comparten origen. Con Docker Desktop en modo Linux:
 .\Start-Docker.ps1 -SkipBuild                         # reutiliza las imágenes
 .\Start-Docker.ps1 -ReplaceData                       # vuelve a copiar escudos y fotos de src/Atilen.Api/data
 .\Start-Docker.ps1 -Environment FakeDatos -NoAnalyzer # sin lanzar el analizador de vídeo (Start-Analyzer.ps1)
+.\Start-Docker.ps1 -UpdateMinutes 5                   # lo que avisa la web que tarda el cambio (2 por defecto)
 ```
+
+**Aviso «Actualizando» de la web**: mientras se cambian los contenedores de la API y del servicio de vídeo, quien tenga
+la web abierta ve su página «Actualizando» (cuánto falta, y al acabar vuelve sola a donde estaba) y no la de error. El
+script lo enciende antes de `compose up` y lo apaga al acabar, salga bien o mal, con el `atilen-status` del contenedor
+de la web (`docker exec atilen-web atilen-status updating <minutos>` / `live`; ver «Docker» en el README del frontal).
+Sin la web en marcha no hace nada. Para publicar a mano en el servidor, lo mismo antes y después del cambio.
 
 En Development y FakeDatos, si el equipo tiene GPU de NVIDIA (`nvidia-smi`) y `uv`, el script lanza al final
 `Start-Analyzer.ps1` en una ventana minimizada (si no hay ya uno de ese entorno en marcha) para que los vídeos se
