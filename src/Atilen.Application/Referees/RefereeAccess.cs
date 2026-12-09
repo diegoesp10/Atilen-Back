@@ -9,7 +9,6 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.Referees;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
-using FluentValidation;
 
 namespace Atilen.Application.Referees;
 

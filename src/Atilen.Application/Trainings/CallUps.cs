@@ -10,7 +10,6 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Trainings;
-using FluentValidation;
 
 namespace Atilen.Application.Trainings;
 

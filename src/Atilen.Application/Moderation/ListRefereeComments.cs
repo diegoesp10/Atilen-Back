@@ -4,7 +4,6 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.Moderation;
 using Atilen.Domain.Referees;
 using Atilen.Domain.Teams;
-using FluentValidation;
 
 namespace Atilen.Application.Moderation;
 

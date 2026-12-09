@@ -8,7 +8,6 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Standings;
 using Atilen.Domain.Teams;
-using FluentValidation;
 
 namespace Atilen.Application.Personal;
 

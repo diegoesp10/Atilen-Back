@@ -2,7 +2,6 @@ using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Squads;
-using FluentValidation;
 
 namespace Atilen.Application.Squads.Injuries;
 

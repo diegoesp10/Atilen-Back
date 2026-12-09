@@ -4,7 +4,6 @@ using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Referees;
-using FluentValidation;
 
 namespace Atilen.Application.Referees;
 

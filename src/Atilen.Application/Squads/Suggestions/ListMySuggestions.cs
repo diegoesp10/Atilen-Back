@@ -8,7 +8,6 @@ using Atilen.Domain.Performances;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
-using FluentValidation;
 
 namespace Atilen.Application.Squads.Suggestions;
 

@@ -1,5 +1,4 @@
 using Atilen.Domain.Referees;
-using FluentValidation;
 
 namespace Atilen.Application.Referees;
 

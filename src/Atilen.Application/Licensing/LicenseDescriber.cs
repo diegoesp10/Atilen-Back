@@ -9,7 +9,6 @@ using Atilen.Domain.Licensing;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
-using FluentValidation;
 using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Licensing;

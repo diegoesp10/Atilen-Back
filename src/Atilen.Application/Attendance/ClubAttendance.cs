@@ -12,7 +12,6 @@ using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Teams;
-using FluentValidation;
 
 namespace Atilen.Application.Attendance;
 

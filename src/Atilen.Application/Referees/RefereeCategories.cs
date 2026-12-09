@@ -3,7 +3,6 @@ using Atilen.Application.Competitions;
 using Atilen.Domain.Common;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Referees;
-using FluentValidation;
 
 namespace Atilen.Application.Referees;
 

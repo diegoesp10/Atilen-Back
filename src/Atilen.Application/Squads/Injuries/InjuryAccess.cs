@@ -4,7 +4,6 @@ using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Squads;
-using FluentValidation;
 
 namespace Atilen.Application.Squads.Injuries;
 
