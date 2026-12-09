@@ -39,7 +39,7 @@ public class LicenseAlertTests
     {
         var f = new Fixture();
         var license = AccountLicense.StartForClub(f.Club.Id, StartDay, 0, Start);
-        license.Subscribe(BillingInterval.Monthly, 1, "mock", "sub_1", null, Start);
+        license.Subscribe(BillingInterval.Monthly, new LicenseAddOns(1, 0, 0), "mock", "sub_1", null, Start);
         license.RecordPaidPeriod(StartDay.AddDays(20), Start);
         license.CancelRenewal(Start);
 
@@ -56,7 +56,7 @@ public class LicenseAlertTests
     {
         var f = new Fixture();
         var license = AccountLicense.StartForClub(f.Club.Id, StartDay, 0, Start);
-        license.Subscribe(BillingInterval.Monthly, 0, "mock", "sub_1", null, Start);
+        license.Subscribe(BillingInterval.Monthly, LicenseAddOns.None, "mock", "sub_1", null, Start);
         license.RecordPaidPeriod(StartDay.AddDays(20), Start);
         license.CancelRenewal(Start);
         await f.SyncOn(license, StartDay.AddDays(10));
@@ -81,7 +81,7 @@ public class LicenseAlertTests
             [
                 new(LicenseItem.Club, 490, 4900, null, null), new(LicenseItem.StaffSeat, 250, 2500, null, null),
                 new(LicenseItem.IndividualPlayer, 490, 4900, null, null), new(LicenseItem.IndividualCoach, 990, 9900, null, null),
-                new(LicenseItem.StoragePack, 150, 1500, null, null),
+                new(LicenseItem.StoragePack, 150, 1500, null, null), new(LicenseItem.Team, 200, 2000, null, null),
             ],
             Start);
         var license = AccountLicense.StartForClub(f.Club.Id, StartDay, 30, Start);

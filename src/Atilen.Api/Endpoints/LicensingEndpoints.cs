@@ -110,15 +110,16 @@ internal static class LicensingEndpoints
         group.MapPut("/club/staff-seats", (StaffSeatsRequest request, ILicensingRepository licensing, CancellationToken ct) => licensing.ChangeStaffSeatsAsync(request, ct))
             .WithName("ChangeStaffSeats")
             .WithSummary("Comprar o quitar licencias de técnico")
-            .WithDescription("Solo clubes, una vez contratada la licencia de club y con la renovación activa. Fija cuántas licencias de técnico tiene el club (una bolsa para todos sus equipos). Las que se añaden valen ya y, si hay un periodo pagado, se cobra al momento su parte proporcional hasta la renovación; durante la prueba no se cobra nada hasta el primer cobro. Las que se quitan valen desde la próxima renovación y nunca por debajo de los nombramientos vigentes o pendientes.")
+            .WithDescription("Solo clubes, una vez contratada la licencia de club y con la renovación activa. Fija cuántas licencias de técnico tiene el club (una bolsa para todos sus equipos). Las que se añaden valen ya y, si hay un periodo pagado, se cobra al momento con el método de pago guardado su parte proporcional hasta la renovación (chargedNowCents); durante la prueba no se cobra nada hasta el primer cobro. Las que se quitan valen desde la próxima renovación y nunca por debajo de los nombramientos vigentes o pendientes.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        group.MapPut("/club/storage-packs", (StoragePacksRequest request, ILicensingRepository licensing, CancellationToken ct) => licensing.ChangeStoragePacksAsync(request, ct))
-            .WithName("ChangeStoragePacks")
-            .WithSummary("Ampliar o reducir el espacio de vídeo del club")
-            .WithDescription("Solo clubes, una vez contratada la licencia de club y con la renovación activa. Fija cuántas ampliaciones del espacio de vídeo tiene el club (cada una suma StoragePackGb a lo que incluye la licencia, para todos sus equipos). Las que se añaden valen ya y, con un periodo pagado, se cobra al momento su parte proporcional hasta la renovación. Las que se quitan valen desde la próxima renovación (el espacio baja ya) y nunca por debajo de lo que ocupan los vídeos del club: 409 si no cabrían.")
+        group.MapPut("/club/teams/{teamId:guid}/storage-packs",
+                (Guid teamId, StoragePacksRequest request, ILicensingRepository licensing, CancellationToken ct) => licensing.ChangeTeamStoragePacksAsync(teamId, request, ct))
+            .WithName("ChangeTeamStoragePacks")
+            .WithSummary("Ampliar o reducir el espacio de vídeo de un equipo del club")
+            .WithDescription("Solo clubes, una vez contratada la licencia de club y con la renovación activa. Cada equipo tiene su propio espacio: lo que incluye cada equipo (IncludedStorageGb) más sus ampliaciones (cada una suma StoragePackGb, hasta MaxStoragePacks por equipo); esto fija las de un equipo del club. Las que se añaden valen ya y, con un periodo pagado, se cobra al momento con el método de pago guardado su parte proporcional hasta la renovación (chargedNowCents). Las que se quitan bajan su espacio ya, dejan de pagarse en la próxima renovación y nunca por debajo de lo que ocupan los vídeos de ese equipo: 409 license.storage_too_small si no cabrían.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);

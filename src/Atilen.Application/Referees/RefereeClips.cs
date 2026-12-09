@@ -118,7 +118,7 @@ internal sealed class RefereeClipAttacher(
         if (added > 0)
         {
             var club = await clubs.GetByTeamAsync(teamId, cancellationToken) ?? throw new ConflictException(ErrorCode.VideoClubRequired);
-            var room = await ClubVideoSpaceGuard.EnsureRoomAsync(club, added, gate, space, storageAlerts, unitOfWork, cancellationToken);
+            var room = await ClubVideoSpaceGuard.EnsureRoomAsync(club, teamId, added, gate, space, storageAlerts, unitOfWork, cancellationToken);
             await storageAlerts.SyncAsync(room.Club, room.SpaceAfter, cancellationToken);
         }
 

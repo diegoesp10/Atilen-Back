@@ -32,7 +32,7 @@ internal static class ClubEndpoints
         group.MapPost("/teams", (ClubTeamRequest request, IClubsRepository clubs, CancellationToken ct) => clubs.AddTeamAsync(request.TeamId, ct))
             .WithName("AddClubTeam")
             .WithSummary("Añadir un filial a la licencia del club")
-            .WithDescription("El primer equipo y los filiales del club quedan vinculados al darse de alta; esto es para un filial que aparece después (availableFilials de GET /api/clubs/me). Solo equipos del mismo club del catálogo: la licencia del club no cubre equipos de otros clubes. Un equipo solo puede pertenecer a un club.")
+            .WithDescription("El primer equipo y los filiales del club quedan vinculados al darse de alta; esto es para un filial que aparece después (availableFilials de GET /api/clubs/me). Solo equipos del mismo club del catálogo: la licencia del club no cubre equipos de otros clubes. Un equipo solo puede pertenecer a un club. Cada equipo se paga aparte de la licencia (catalog.team) y trae su propio espacio de vídeo: con la licencia contratada y un periodo pagado se cobra al momento su parte hasta la renovación (chargedNowCents); durante la prueba entra en el primer cobro. 422 license.teams_renewal_required con la renovación cancelada.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -42,7 +42,7 @@ internal static class ClubEndpoints
         group.MapDelete("/teams/{teamId:guid}", (Guid teamId, IClubsRepository clubs, CancellationToken ct) => clubs.RemoveTeamAsync(teamId, ct))
             .WithName("RemoveClubTeam")
             .WithSummary("Quitar un filial de la licencia del club")
-            .WithDescription("Deja de estar cubierto por la licencia del club. Los nombramientos ya emitidos para ese equipo no cambian. El club conserva al menos un equipo.")
+            .WithDescription("Deja de estar cubierto por la licencia del club. Los nombramientos ya emitidos para ese equipo no cambian. El club conserva al menos un equipo. Con un periodo pagado, el equipo y sus ampliaciones de espacio dejan de pagarse en la renovación (sin devolución de lo ya pagado).")
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 

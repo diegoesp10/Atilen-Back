@@ -378,6 +378,9 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ClubId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("StoragePacks")
+                        .HasColumnType("int");
+
                     b.Property<Guid>("TeamId")
                         .HasColumnType("uniqueidentifier");
 
@@ -2293,13 +2296,25 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         {
                             Code = "license.storage_packs_range",
                             Language = "es",
-                            Message = "Un club puede tener entre 0 y {0} ampliaciones de espacio."
+                            Message = "Cada equipo puede tener entre 0 y {0} ampliaciones de espacio."
                         },
                         new
                         {
                             Code = "license.storage_too_small",
                             Language = "es",
-                            Message = "Los vídeos del club ocupan {0} y el espacio se quedaría en {1}. Borra vídeos antes de reducirlo."
+                            Message = "Los vídeos de {0} ocupan {1} y su espacio se quedaría en {2}. Borra vídeos de ese equipo antes de reducirlo."
+                        },
+                        new
+                        {
+                            Code = "license.teams_club_only",
+                            Language = "es",
+                            Message = "Los equipos van solo con la licencia de club."
+                        },
+                        new
+                        {
+                            Code = "license.teams_renewal_required",
+                            Language = "es",
+                            Message = "Con la renovación cancelada no se pueden añadir equipos: reactiva la renovación de la licencia y vuelve a intentarlo."
                         },
                         new
                         {
@@ -2641,7 +2656,7 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         {
                             Code = "video.club_storage_full",
                             Language = "es",
-                            Message = "El vídeo ocupa {0} y al club le quedan {1} libres de {2}. Borra vídeos que ya no necesitéis o amplía el espacio desde la licencia del club."
+                            Message = "El vídeo ocupa {0} y a {1} le quedan {2}. Borra vídeos de ese equipo que ya no necesitéis o pide al club que amplíe su espacio."
                         },
                         new
                         {
@@ -4017,6 +4032,9 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.Property<int?>("NextStoragePacks")
                         .HasColumnType("int");
 
+                    b.Property<int?>("NextTeams")
+                        .HasColumnType("int");
+
                     b.Property<DateOnly?>("PaidUntil")
                         .HasColumnType("date");
 
@@ -4036,6 +4054,9 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.Property<string>("SubscriptionRef")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("Teams")
+                        .HasColumnType("int");
 
                     b.Property<DateOnly>("TrialEndsOn")
                         .HasColumnType("date");
@@ -4127,6 +4148,9 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.Property<int>("StoragePacks")
                         .HasColumnType("int");
 
+                    b.Property<int>("Teams")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("LicenseId");
@@ -4211,6 +4235,14 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                             MonthlyPriceCents = 150,
                             SettingsId = new Guid("01a16f00-0000-7000-8000-000000000001"),
                             YearlyPriceCents = 1500
+                        },
+                        new
+                        {
+                            Id = new Guid("01a16f00-0000-7000-8000-000000000016"),
+                            Item = "Team",
+                            MonthlyPriceCents = 200,
+                            SettingsId = new Guid("01a16f00-0000-7000-8000-000000000001"),
+                            YearlyPriceCents = 2000
                         });
                 });
 

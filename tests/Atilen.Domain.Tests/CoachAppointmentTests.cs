@@ -102,4 +102,24 @@ public class CoachAppointmentTests
         Assert.False(club.Manages(TestData.HomeTeamId));
         Assert.Throws<DomainException>(() => club.RemoveTeam(TestData.HomeTeamId));
     }
+
+    [Fact]
+    public void Each_team_keeps_its_own_storage_packs_and_takes_them_when_it_leaves()
+    {
+        var club = Club.Register(Guid.NewGuid(), "CD Vallobín", TestData.Now);
+        club.AddTeam(TestData.HomeTeamId, TestData.Now);
+        club.AddTeam(TestData.AwayTeamId, TestData.Now);
+
+        club.SetTeamStoragePacks(TestData.HomeTeamId, 2);
+        club.SetTeamStoragePacks(TestData.AwayTeamId, 1);
+        Assert.Equal((2, 1, 3), (club.Team(TestData.HomeTeamId).StoragePacks, club.Team(TestData.AwayTeamId).StoragePacks, club.StoragePacks));
+        Assert.Throws<DomainException>(() => club.SetTeamStoragePacks(Guid.NewGuid(), 1));
+        Assert.Throws<DomainException>(() => club.SetTeamStoragePacks(TestData.HomeTeamId, -1));
+
+        club.RemoveTeam(TestData.AwayTeamId);
+        Assert.Equal(2, club.StoragePacks);
+
+        club.ClearStoragePacks();
+        Assert.Equal(0, club.StoragePacks);
+    }
 }

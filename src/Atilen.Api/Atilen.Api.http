@@ -97,7 +97,9 @@ Accept-Language: es-ES,es;q=0.9
 ### Catálogo de clubes (público): de aquí sale el nombre con el que se da de alta un club
 GET {{baseUrl}}/api/clubs/catalog?search=lealtad
 
-### Club: añadir un filial que aparece después (el primer equipo y los filiales ya quedan vinculados al darse de alta)
+### Club: añadir un filial que aparece después (el primer equipo y los filiales ya quedan vinculados al darse de alta).
+### Cada equipo se paga aparte: con un periodo pagado se cobra al momento la parte que queda (chargedNowCents); en la
+### prueba entra en el primer cobro. Con la renovación cancelada, 422 license.teams_renewal_required
 POST {{baseUrl}}/api/clubs/me/teams
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -583,10 +585,11 @@ Authorization: Bearer {{token}}
 GET {{baseUrl}}/api/licensing/subscription
 Authorization: Bearer {{token}}
 
-### Club: ampliaciones del espacio de vídeo (con la licencia contratada y renovándose; 0 a MaxStoragePacks). Añadir vale
-### ya y cobra la parte que queda del periodo; quitar baja el espacio ya y se deja de pagar en la renovación. Por debajo
-### de lo que ocupan sus vídeos, 409 license.storage_too_small
-PUT {{baseUrl}}/api/licensing/club/storage-packs
+### Club: ampliaciones del espacio de vídeo de uno de sus equipos (con la licencia contratada y renovándose; 0 a
+### MaxStoragePacks por equipo). Añadir vale ya y, con un periodo pagado, cobra al momento la parte que queda
+### (chargedNowCents); quitar baja su espacio ya y se deja de pagar en la renovación. Por debajo de lo que ocupan los
+### vídeos de ese equipo, 409 license.storage_too_small
+PUT {{baseUrl}}/api/licensing/club/teams/{{teamId}}/storage-packs
 Authorization: Bearer {{token}}
 Content-Type: application/json
 

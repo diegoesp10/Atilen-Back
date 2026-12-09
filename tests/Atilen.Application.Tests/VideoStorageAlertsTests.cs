@@ -4,12 +4,13 @@ using Atilen.Application.Videos;
 using Atilen.Domain.Alerts;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Licensing;
+using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
 
 namespace Atilen.Application.Tests;
 
-// Avisos del espacio de vídeo en la campanita del club: al pasar del 80 % y del 95 %, y cuando un vídeo no cabe; se
-// resuelven al bajar de nivel o al cambiar el espacio, y el mismo no vuelve en una semana.
+// Avisos del espacio de vídeo de cada equipo en la campanita del club: al pasar del 80 % y del 95 %, y cuando un vídeo no
+// cabe; se resuelven al bajar de nivel o al cambiar el espacio del equipo, y el mismo no vuelve en una semana.
 public class VideoStorageAlertsTests
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 3, 10, 0, 0, TimeSpan.Zero);
@@ -34,7 +35,7 @@ public class VideoStorageAlertsTests
         world.Stored = StorageUnits.Gb(41);
         await world.SyncAsync();
         var low = Assert.Single(world.Alerts);
-        Assert.Equal((AlertKind.VideoStorageLow, "Queda poco espacio de vídeo", "/club/espacio", false),
+        Assert.Equal((AlertKind.VideoStorageLow, "Queda poco espacio de vídeo en CD Vallobín", $"/club/espacio?equipo={world.Team.Id}", false),
             (low.Kind, low.Title, low.Link, low.IsResolved));
         Assert.Contains("41 GB de 50 GB (82 %)", low.Message);
         Assert.Contains("quedan 9 GB libres", low.Message);
@@ -43,7 +44,7 @@ public class VideoStorageAlertsTests
         await world.SyncAsync();
         Assert.True(low.IsResolved);
         var almost = Assert.Single(world.Alerts, a => !a.IsResolved);
-        Assert.Equal("El espacio de vídeo está casi lleno", almost.Title);
+        Assert.Equal("El espacio de vídeo de CD Vallobín está casi lleno", almost.Title);
 
         await world.SyncAsync();
         Assert.Equal(2, world.Alerts.Count);
@@ -75,11 +76,11 @@ public class VideoStorageAlertsTests
     public async Task More_space_resolves_the_alert_and_less_space_brings_it_back_with_the_new_limit()
     {
         var world = new World();
-        world.License.Subscribe(BillingInterval.Monthly, 0, "mock", "sub_1", "cus_1", Start);
+        world.License.Subscribe(BillingInterval.Monthly, LicenseAddOns.None, "mock", "sub_1", "cus_1", Start);
         world.Stored = StorageUnits.Gb(45);
         await world.SyncAsync();
 
-        world.License.ChangeStoragePacks(1, World.Today, Start);
+        world.AddPack();
         await world.SyncAsync();
         Assert.All(world.Alerts, a => Assert.True(a.IsResolved));
 
@@ -93,22 +94,38 @@ public class VideoStorageAlertsTests
     public async Task A_video_that_does_not_fit_warns_the_club_once_a_day_until_the_space_changes()
     {
         var world = new World();
-        world.License.Subscribe(BillingInterval.Monthly, 0, "mock", "sub_1", "cus_1", Start);
+        world.License.Subscribe(BillingInterval.Monthly, LicenseAddOns.None, "mock", "sub_1", "cus_1", Start);
         world.Stored = StorageUnits.Gb(44);
-        var summary = await world.Space.DescribeAsync(world.Club, world.License, default);
+        var team = await world.Space.DescribeTeamAsync(world.Club, world.License, world.Team.Id, default);
 
-        await world.Alerts_().RefusedAsync(world.Club, summary, StorageUnits.Gb(8), default);
-        await world.Alerts_().RefusedAsync(world.Club, summary, StorageUnits.Gb(9), default);
+        await world.Alerts_().RefusedAsync(world.Club, team, StorageUnits.Gb(8), default);
+        await world.Alerts_().RefusedAsync(world.Club, team, StorageUnits.Gb(9), default);
         await world.SyncAsync();
 
         var refused = Assert.Single(world.Alerts);
-        Assert.Equal("Un vídeo no ha cabido en el espacio del club", refused.Title);
+        Assert.Equal("Un vídeo no ha cabido en el espacio de CD Vallobín", refused.Title);
         Assert.Contains("un vídeo de 8 GB y a CD Vallobín le quedan 6 GB libres de 50 GB", refused.Message);
 
-        world.License.ChangeStoragePacks(1, World.Today, Start);
+        world.AddPack();
         await world.SyncAsync();
         Assert.True(refused.IsResolved);
         Assert.Single(world.Alerts);
+    }
+
+    [Fact]
+    public async Task Each_team_warns_about_its_own_space_and_club_wide_alerts_from_before_are_resolved()
+    {
+        var world = new World();
+        var old = Alert.ForClub(world.Club.Id, AlertKind.VideoStorageLow, "video-storage:80:50", "Queda poco espacio de vídeo", "…", "/club/espacio", null, Start);
+        world.Alerts.Add(old);
+        world.AddFilial(StorageUnits.Gb(10));
+        world.Stored = StorageUnits.Gb(41);
+
+        await world.SyncAsync();
+
+        Assert.True(old.IsResolved);
+        var open = Assert.Single(world.Alerts, a => !a.IsResolved);
+        Assert.Equal("Queda poco espacio de vídeo en CD Vallobín", open.Title);
     }
 
     private sealed class World
@@ -118,20 +135,23 @@ public class VideoStorageAlertsTests
         public MutableClock Clock { get; } = new(Start);
         public Club Club { get; }
         public AccountLicense License { get; }
+        public Team Team { get; } = Team.Create("CD Vallobín", "VAL", null);
+        public Team Filial { get; } = Team.Create("CD Vallobín ‘B’", "VAL B", null);
         public long Stored { get; set; }
+        public long FilialStored { get; set; }
         public List<Alert> Alerts { get; } = [];
         public ClubVideoSpace Space { get; }
 
         public World()
         {
             Club = Club.Register(Guid.NewGuid(), "CD Vallobín", Start);
-            Club.AddTeam(Guid.NewGuid(), Start);
+            Club.AddTeam(Team.Id, Start);
             License = AccountLicense.StartForClub(Club.Id, Today, 30, Start);
             Space = new ClubVideoSpace(
                 Stub<IMatchVideoStore>((method, args) => method switch
                 {
                     nameof(IMatchVideoStore.SizeByTeamAsync) => Task.FromResult<IReadOnlyDictionary<Guid, long>>(
-                        ((IReadOnlyCollection<Guid>)args![0]!).ToDictionary(id => id, _ => Stored)),
+                        ((IReadOnlyCollection<Guid>)args![0]!).ToDictionary(id => id, id => id == Filial.Id ? FilialStored : Stored)),
                     _ => throw new NotSupportedException(method),
                 }),
                 Stub<IVideoUploadStore>((method, _) => method switch
@@ -142,6 +162,12 @@ public class VideoStorageAlertsTests
                 Stub<Domain.Highlights.IHighlightClipStore>((method, _) => method switch
                 {
                     nameof(Domain.Highlights.IHighlightClipStore.SizeByTeamAsync) => Task.FromResult<IReadOnlyDictionary<Guid, long>>(new Dictionary<Guid, long>()),
+                    _ => throw new NotSupportedException(method),
+                }),
+                Stub<ITeamStore>((method, args) => method switch
+                {
+                    nameof(ITeamStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Team>>(
+                        new[] { Team, Filial }.Where(t => ((IEnumerable<Guid>)args![0]!).Contains(t.Id)).ToList()),
                     _ => throw new NotSupportedException(method),
                 }),
                 new Catalog(),
@@ -161,6 +187,19 @@ public class VideoStorageAlertsTests
             Clock);
 
         public Task SyncAsync() => Alerts_().SyncAsync(Club, License, default);
+
+        // Una ampliación para el equipo, que paga la licencia.
+        public void AddPack()
+        {
+            Club.SetTeamStoragePacks(Team.Id, Club.Team(Team.Id).StoragePacks + 1);
+            License.ChangeStoragePacks(Club.StoragePacks, Today, Start);
+        }
+
+        public void AddFilial(long stored)
+        {
+            Club.AddTeam(Filial.Id, Start.AddMinutes(1));
+            FilialStored = stored;
+        }
 
         private object? Add(Alert alert)
         {

@@ -102,17 +102,14 @@ internal sealed class MockPaymentGateway(
     public Task ResumeRenewalAsync(string subscriptionRef, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task ChangeRenewalAsync(
-        string subscriptionRef, LicenseItem item, BillingInterval interval, int staffSeats, int storagePacks, CancellationToken cancellationToken) =>
+        string subscriptionRef, LicenseItem item, BillingInterval interval, LicenseAddOns addOns, CancellationToken cancellationToken) =>
         Task.CompletedTask;
 
-    // Como Stripe con always_invoice: los técnicos añadidos con un periodo pagado se cobran ya con una factura
-    // «subscription_update» por su parte proporcional.
-    public Task ChangeStaffSeatsAsync(StaffSeatsChange change, CancellationToken cancellationToken) =>
-        InvoiceMidPeriodAsync(change.LicenseId, change.SubscriptionRef, change.ChargeNowCents, change.PeriodEnd, SubscriptionChanges.StaffSeats, cancellationToken);
-
-    // Igual con las ampliaciones del espacio de vídeo.
-    public Task ChangeStoragePacksAsync(StoragePacksChange change, CancellationToken cancellationToken) =>
-        InvoiceMidPeriodAsync(change.LicenseId, change.SubscriptionRef, change.ChargeNowCents, change.PeriodEnd, SubscriptionChanges.StoragePacks, cancellationToken);
+    // Como Stripe con always_invoice: lo añadido con un periodo pagado (técnicos, equipos o espacio) se cobra ya, con el
+    // método de pago que se dio al contratar, en una factura «subscription_update» por su parte proporcional.
+    public Task ChangeAddOnAsync(AddOnChange change, CancellationToken cancellationToken) =>
+        InvoiceMidPeriodAsync(
+            change.LicenseId, change.SubscriptionRef, change.ChargeNowCents, change.PeriodEnd, SubscriptionChanges.For(change.Item), cancellationToken);
 
     private async Task InvoiceMidPeriodAsync(
         Guid licenseId, string subscriptionRef, int chargeNowCents, DateOnly periodEnd, string change, CancellationToken cancellationToken)
@@ -179,7 +176,7 @@ internal sealed class MockPaymentGateway(
         var subscription = license.SubscriptionRef ?? throw new DomainException(ErrorCode.LicenseNoSubscription);
         var settings = await catalog.GetAsync(cancellationToken);
         var interval = license.NextInterval ?? license.Interval ?? BillingInterval.Monthly;
-        var price = settings.SubscriptionPriceCents(license.Item, interval, license.RenewalStaffSeats, license.RenewalStoragePacks);
+        var price = settings.SubscriptionPriceCents(license.Item, interval, license.RenewalAddOns);
         // Una factura por periodo: la de la renovación que toca (cobrarla dos veces o reintentarla es el mismo id).
         var renewsOn = license.RenewsOn ?? license.ValidUntil.AddDays(1);
         var invoiceId = $"in_mock_{license.Id:N}_{renewsOn:yyyyMMdd}";

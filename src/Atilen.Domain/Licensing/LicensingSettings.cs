@@ -3,11 +3,11 @@ using Atilen.Domain.Common;
 namespace Atilen.Domain.Licensing;
 
 // Condiciones comerciales de las licencias, editables por el administrador: moneda, prueba (días, los mismos para clubes y
-// para la licencia individual, y técnicos incluidos), tope de técnicos por club, espacio de vídeo (lo que incluye la
-// licencia de club, el tamaño de cada ampliación y cuántas como mucho), jugadas destacadas (las que el club cubre a cada
-// jugador y las que puede tener una cuenta como mucho), días de antelación de los avisos de caducidad y los
-// precios de la licencia de club, de cada licencia de técnico, de cada ampliación de espacio y de las individuales de
-// jugador y de entrenador, con sus precios de Stripe. Una sola fila; sus cambios valen para las altas, pruebas y renovaciones nuevas
+// para la licencia individual, y técnicos incluidos), tope de técnicos por club, espacio de vídeo de cada equipo (lo que
+// incluye, el tamaño de cada ampliación y cuántas como mucho), jugadas destacadas (las que el club cubre a cada jugador y
+// las que puede tener una cuenta como mucho), días de antelación de los avisos de caducidad y los precios de la licencia
+// de club, de cada licencia de técnico, de cada equipo, de cada ampliación de espacio y de las individuales de jugador y
+// de entrenador, con sus precios de Stripe. Una sola fila; sus cambios valen para las altas, pruebas y renovaciones nuevas
 // (lo ya contratado en Stripe sigue con su precio hasta que se cambie su renovación).
 public sealed class LicensingSettings : AggregateRoot
 {
@@ -25,10 +25,10 @@ public sealed class LicensingSettings : AggregateRoot
     // Licencias de técnico que puede tener un club como mucho.
     public int MaxStaffSeats { get; private set; }
 
-    // GB de vídeo que incluye la licencia de club, también durante la prueba.
+    // GB de vídeo que incluye cada equipo del club, también durante la prueba.
     public int IncludedStorageGb { get; private set; }
 
-    // GB de cada ampliación del espacio y ampliaciones que puede tener un club como mucho.
+    // GB de cada ampliación del espacio y ampliaciones que puede tener cada equipo como mucho.
     public int StoragePackGb { get; private set; }
     public int MaxStoragePacks { get; private set; }
 
@@ -61,10 +61,16 @@ public sealed class LicensingSettings : AggregateRoot
         settings._prices.Add(LicensePriceSettings.Create(SingletonId, LicenseItem.IndividualPlayer, 490, 4900, null, null));
         settings._prices.Add(LicensePriceSettings.Create(SingletonId, LicenseItem.IndividualCoach, 990, 9900, null, null));
         settings._prices.Add(LicensePriceSettings.Create(SingletonId, LicenseItem.StoragePack, DefaultStoragePackMonthlyCents, DefaultStoragePackYearlyCents, null, null));
+        settings._prices.Add(LicensePriceSettings.Create(SingletonId, LicenseItem.Team, DefaultTeamMonthlyCents, DefaultTeamYearlyCents, null, null));
         return settings;
     }
 
-    // Espacio de vídeo de partida (02-12-2026): 50 GB incluidos y ampliaciones de 50 GB. El precio es provisional.
+    // Cada equipo del club se paga aparte de la licencia (09-12-2026): 2 €/mes o 20 €/año.
+    public const int DefaultTeamMonthlyCents = 200;
+    public const int DefaultTeamYearlyCents = 2000;
+
+    // Espacio de vídeo de partida (02-12-2026), de cada equipo desde el 09-12-2026: 50 GB incluidos y ampliaciones de 50 GB.
+    // El precio es provisional.
     public const int DefaultIncludedStorageGb = 50;
     public const int DefaultStoragePackGb = 50;
     public const int DefaultMaxStoragePacks = 40;
@@ -80,11 +86,10 @@ public sealed class LicensingSettings : AggregateRoot
 
     public int PriceCents(LicenseItem item, BillingInterval interval) => For(item).PriceCents(interval);
 
-    // Lo que cuesta cada periodo de una suscripción: la licencia (la de club o la individual) más los técnicos y las
-    // ampliaciones de espacio, que solo lleva la de club.
-    public int SubscriptionPriceCents(LicenseItem item, BillingInterval interval, int staffSeats, int storagePacks = 0) =>
-        PriceCents(item, interval) + staffSeats * PriceCents(LicenseItem.StaffSeat, interval)
-        + storagePacks * PriceCents(LicenseItem.StoragePack, interval);
+    // Lo que cuesta cada periodo de una suscripción: la licencia (la de club o la individual) más lo que lleva aparte la de
+    // club (técnicos, equipos y ampliaciones de espacio).
+    public int SubscriptionPriceCents(LicenseItem item, BillingInterval interval, LicenseAddOns addOns) =>
+        PriceCents(item, interval) + LicenseAddOns.Items.Sum(addOn => addOns.Quantity(addOn) * PriceCents(addOn, interval));
 
     public void EnsureStaffSeatsAllowed(int staffSeats)
     {
@@ -113,7 +118,7 @@ public sealed class LicensingSettings : AggregateRoot
         Guard.InRange(trialStaffSeats, 0, maxStaffSeats, "técnicos de la prueba");
         Guard.InRange(includedStorageGb, 0, 100_000, "GB de vídeo incluidos");
         Guard.InRange(storagePackGb, 1, 100_000, "GB de cada ampliación");
-        Guard.InRange(maxStoragePacks, 0, 1_000, "ampliaciones de espacio por club");
+        Guard.InRange(maxStoragePacks, 0, 1_000, "ampliaciones de espacio por equipo");
         Guard.InRange(highlightsPerAccount, 1, 10_000, "jugadas por cuenta");
         Guard.InRange(highlightsPerPlayer, 0, highlightsPerAccount, "jugadas que cubre el club a cada jugador");
         var alertDays = expiryAlertDays.Distinct().OrderByDescending(d => d).ToArray();

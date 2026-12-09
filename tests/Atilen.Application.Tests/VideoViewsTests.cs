@@ -328,7 +328,7 @@ public class VideoViewsTests
                 new VideoStorageAlerts(
                     Stub<Domain.Alerts.IAlertStore>((method, _) => throw new NotSupportedException(method)),
                     new ClubVideoSpace(VideoStore, Stub<IVideoUploadStore>((method, _) => throw new NotSupportedException(method)),
-                        Stub<Domain.Highlights.IHighlightClipStore>((method, _) => throw new NotSupportedException(method)),
+                        Stub<Domain.Highlights.IHighlightClipStore>((method, _) => throw new NotSupportedException(method)), TeamStore,
                         Stub<Licensing.ILicensingCatalog>((method, _) => throw new NotSupportedException(method)), Clock),
                     Stub<IClubStore>((method, _) => method == nameof(IClubStore.GetByTeamAsync) ? Task.FromResult<Club?>(null) : throw new NotSupportedException(method)),
                     Stub<Domain.Licensing.ILicenseStore>((method, _) => throw new NotSupportedException(method)), Clock),

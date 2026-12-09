@@ -323,6 +323,8 @@ public static class ErrorCode
     public const string LicenseStorageContractRequired = "license.storage_contract_required";
     public const string LicenseStoragePacksRange = "license.storage_packs_range";
     public const string LicenseStorageTooSmall = "license.storage_too_small";
+    public const string LicenseTeamsClubOnly = "license.teams_club_only";
+    public const string LicenseTeamsRenewalRequired = "license.teams_renewal_required";
     public const string AuthIndependentNotForClubs = "auth.independent_not_for_clubs";
     public const string FollowNotFound = "follow.not_found";
     public const string FollowLimit = "follow.limit";

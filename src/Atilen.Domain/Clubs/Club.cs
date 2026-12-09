@@ -74,6 +74,21 @@ public sealed class Club : AggregateRoot
 
     public bool Manages(Guid teamId) => _teams.Any(t => t.TeamId == teamId);
 
+    public ClubTeam Team(Guid teamId) =>
+        _teams.FirstOrDefault(t => t.TeamId == teamId) ?? throw new DomainException(ErrorCode.ClubTeamNotInClub);
+
+    // Ampliaciones del espacio de vídeo de todos sus equipos: las que paga la licencia del club.
+    public int StoragePacks => _teams.Sum(t => t.StoragePacks);
+
+    // El club decide las ampliaciones de cada equipo; lo que se paga lo lleva la licencia (AccountLicense.ChangeStoragePacks).
+    public void SetTeamStoragePacks(Guid teamId, int storagePacks) => Team(teamId).SetStoragePacks(storagePacks);
+
+    // Una suscripción nueva sin las ampliaciones pagadas: los equipos se quedan con lo que incluye cada uno.
+    public void ClearStoragePacks()
+    {
+        foreach (var team in _teams) team.SetStoragePacks(0);
+    }
+
     public ClubTeam AddTeam(Guid teamId, DateTimeOffset now)
     {
         if (Manages(teamId))
@@ -84,10 +99,10 @@ public sealed class Club : AggregateRoot
         return team;
     }
 
+    // Con el equipo se van sus ampliaciones de espacio (la licencia deja de pagarlas en la renovación).
     public void RemoveTeam(Guid teamId)
     {
-        var team = _teams.FirstOrDefault(t => t.TeamId == teamId)
-            ?? throw new DomainException(ErrorCode.ClubTeamNotInClub);
+        var team = Team(teamId);
         if (_teams.Count == 1)
             throw new DomainException(ErrorCode.ClubLastTeam);
 
@@ -101,7 +116,12 @@ public sealed class ClubTeam : Entity
     public Guid TeamId { get; private set; }
     public DateTimeOffset AddedAt { get; private set; }
 
+    // Ampliaciones del espacio de vídeo de este equipo, aparte de lo que incluye cada equipo (LicensingSettings).
+    public int StoragePacks { get; private set; }
+
     private ClubTeam() { }
+
+    internal void SetStoragePacks(int storagePacks) => StoragePacks = Guard.NotNegative(storagePacks, "ampliaciones de espacio");
 
     internal static ClubTeam Create(Guid clubId, Guid teamId, DateTimeOffset now) =>
         new()

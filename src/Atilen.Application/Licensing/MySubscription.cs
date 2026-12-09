@@ -70,10 +70,8 @@ public sealed record CoachClubCoverDto(
     bool Renews,
     [property: Description("Sus equipos de este club, con su nombramiento.")]
     IReadOnlyList<CoachSeatDto> Teams,
-    [property: Description("Espacio de vídeo del club: lo comparten todos sus equipos y es el que gastan los vídeos que sube.")]
-    ClubStorageDto Storage,
-    [property: Description("Lo que ocupan sus equipos del espacio del club (vídeos, jugadas recortadas de ellos que cubre el club y subidas en curso), en bytes.")]
-    long TeamsUsedBytes);
+    [property: Description("Espacio de vídeo de cada uno de sus equipos de este club: cada equipo tiene el suyo, lo amplía el club y es el que gastan los vídeos que sube a ese equipo.")]
+    IReadOnlyList<TeamStorageDto> Storage);
 
 public sealed record CoachSubscriptionDto(
     [property: Description("Los clubes cuya licencia le cubre, con solo lo que le toca a él: sus equipos, su nombramiento, hasta cuándo y el espacio de vídeo. Nada de lo que paga el club.")]
@@ -186,12 +184,11 @@ internal sealed class GetMySubscriptionHandler(
                         appointment?.Role, appointment?.ValidFrom, appointment?.ValidUntil);
                 })
                 .ToList();
-            var storage = await videoSpace.DescribeAsync(club, license, cancellationToken);
-            var teamsUsed = await videoSpace.UsedBytesAsync(clubSquads.Select(s => s.TeamId).Distinct().ToList(), cancellationToken);
+            var storage = await videoSpace.DescribeTeamsAsync(club, license, clubSquads.Select(s => s.TeamId).Distinct().ToList(), cancellationToken);
             covers.Add(new CoachClubCoverDto(
                 club.Id, club.Name, license.StatusOn(today), license.ValidUntil,
                 Math.Max(0, license.ValidUntil.DayNumber - today.DayNumber + 1),
-                license.IsRenewing && license.IsActiveOn(today), seats, storage, teamsUsed));
+                license.IsRenewing && license.IsActiveOn(today), seats, storage));
         }
 
         var coveredByClub = await accounts.CoveredByClubAsync(cancellationToken);

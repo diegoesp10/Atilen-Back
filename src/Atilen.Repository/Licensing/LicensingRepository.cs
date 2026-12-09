@@ -15,8 +15,8 @@ public interface ILicensingRepository
     Task<LicenseCheckoutDto> GetCheckoutAsync(string sessionId, CancellationToken cancellationToken = default);
     Task<ClubLicenseDto> ConfirmPaymentAsync(string sessionId, CancellationToken cancellationToken = default);
     Task<ClubLicenseDto> ChangeRenewalAsync(LicenseRenewalRequest request, CancellationToken cancellationToken = default);
-    Task<ClubLicenseDto> ChangeStaffSeatsAsync(StaffSeatsRequest request, CancellationToken cancellationToken = default);
-    Task<ClubLicenseDto> ChangeStoragePacksAsync(StoragePacksRequest request, CancellationToken cancellationToken = default);
+    Task<ClubLicenseChangeDto> ChangeStaffSeatsAsync(StaffSeatsRequest request, CancellationToken cancellationToken = default);
+    Task<ClubLicenseChangeDto> ChangeTeamStoragePacksAsync(Guid teamId, StoragePacksRequest request, CancellationToken cancellationToken = default);
     Task<ClubLicenseDto> CancelRenewalAsync(CancellationToken cancellationToken = default);
     Task<ClubLicenseDto> ResumeRenewalAsync(CancellationToken cancellationToken = default);
     Task<bool> HandleWebhookAsync(string payload, string? signature, CancellationToken cancellationToken = default);
@@ -48,7 +48,7 @@ public sealed record StaffSeatsRequest(
     int StaffSeats);
 
 public sealed record StoragePacksRequest(
-    [property: Description("Ampliaciones del espacio de vídeo que quiere tener el club (0 = solo lo que incluye la licencia).")]
+    [property: Description("Ampliaciones del espacio de vídeo que quiere tener el equipo (0 = solo lo que incluye cada equipo).")]
     int StoragePacks);
 
 internal sealed class LicensingRepository(
@@ -60,8 +60,8 @@ internal sealed class LicensingRepository(
     IQueryHandler<GetLicenseCheckoutQuery, LicenseCheckoutDto> getCheckout,
     ICommandHandler<ConfirmLicensePaymentCommand, ClubLicenseDto> confirmPayment,
     ICommandHandler<ChangeLicenseRenewalCommand, ClubLicenseDto> changeRenewal,
-    ICommandHandler<ChangeStaffSeatsCommand, ClubLicenseDto> changeStaffSeats,
-    ICommandHandler<ChangeStoragePacksCommand, ClubLicenseDto> changeStoragePacks,
+    ICommandHandler<ChangeStaffSeatsCommand, ClubLicenseChangeDto> changeStaffSeats,
+    ICommandHandler<ChangeTeamStoragePacksCommand, ClubLicenseChangeDto> changeTeamStoragePacks,
     ICommandHandler<CancelLicenseRenewalCommand, ClubLicenseDto> cancelRenewal,
     ICommandHandler<ResumeLicenseRenewalCommand, ClubLicenseDto> resumeRenewal,
     ICommandHandler<HandleLicenseWebhookCommand, bool> handleWebhook,
@@ -97,11 +97,11 @@ internal sealed class LicensingRepository(
     public Task<ClubLicenseDto> ChangeRenewalAsync(LicenseRenewalRequest request, CancellationToken cancellationToken = default) =>
         changeRenewal.Handle(new ChangeLicenseRenewalCommand(request.Interval), cancellationToken);
 
-    public Task<ClubLicenseDto> ChangeStaffSeatsAsync(StaffSeatsRequest request, CancellationToken cancellationToken = default) =>
+    public Task<ClubLicenseChangeDto> ChangeStaffSeatsAsync(StaffSeatsRequest request, CancellationToken cancellationToken = default) =>
         changeStaffSeats.Handle(new ChangeStaffSeatsCommand(request.StaffSeats), cancellationToken);
 
-    public Task<ClubLicenseDto> ChangeStoragePacksAsync(StoragePacksRequest request, CancellationToken cancellationToken = default) =>
-        changeStoragePacks.Handle(new ChangeStoragePacksCommand(request.StoragePacks), cancellationToken);
+    public Task<ClubLicenseChangeDto> ChangeTeamStoragePacksAsync(Guid teamId, StoragePacksRequest request, CancellationToken cancellationToken = default) =>
+        changeTeamStoragePacks.Handle(new ChangeTeamStoragePacksCommand(teamId, request.StoragePacks), cancellationToken);
 
     public Task<ClubLicenseDto> CancelRenewalAsync(CancellationToken cancellationToken = default) =>
         cancelRenewal.Handle(new CancelLicenseRenewalCommand(), cancellationToken);

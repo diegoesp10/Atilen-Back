@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<Licensing.LicenseCheckoutCompletion>();
         services.AddScoped<Licensing.LicenseAccounts>();
         services.AddScoped<Licensing.LicenseSubscriptions>();
+        services.AddScoped<Licensing.ClubLicenseBilling>();
         services.AddScoped<Alerts.LicenseAlertSync>();
         services.AddScoped<Referees.MatchOfficialsWriter>();
         services.AddScoped<Referees.MatchOfficialsBuilder>();

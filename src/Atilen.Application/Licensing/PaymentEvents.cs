@@ -116,7 +116,7 @@ internal sealed class ApplyLicenseEventHandler(
                     return new LicenseEventOutcome(false, null, "Sesión de pago desconocida");
                 if (payment.IsPaid) return new LicenseEventOutcome(false, payment.LicenseId, "Alta ya confirmada");
                 var license = await completion.CompleteAsync(payment, cancellationToken);
-                return new LicenseEventOutcome(true, payment.LicenseId, $"Suscripción dada de alta ({SubscriptionText(license, payment.StaffSeats, payment.StoragePacks, payment.Interval)})");
+                return new LicenseEventOutcome(true, payment.LicenseId, $"Suscripción dada de alta ({SubscriptionText(license, payment.AddOns, payment.Interval)})");
             }
 
             case InvoicePaidEvent invoice:
@@ -135,34 +135,24 @@ internal sealed class ApplyLicenseEventHandler(
                     return new LicenseEventOutcome(true, license.Id, $"Primer cobro: pagado hasta el {invoice.PeriodEnd:dd/MM/yyyy}");
                 }
 
-                // Espacio de vídeo ampliado a mitad de periodo: igual que los técnicos.
-                if (invoice.BillingReason == "subscription_update" && invoice.Change == SubscriptionChanges.StoragePacks)
-                {
-                    var packs = LicensePayment.Begin(
-                        license, LicensePaymentKind.StoragePacks, license.Interval ?? BillingInterval.Monthly, license.StaffSeats,
-                        invoice.AmountCents, invoice.AmountCents, invoice.Currency, gateway.Provider, invoice.InvoiceId, now, license.StoragePacks);
-                    packs.MarkPaid(now);
-                    licenses.AddPayment(packs);
-                    await unitOfWork.SaveChangesAsync(cancellationToken);
-                    return new LicenseEventOutcome(true, license.Id, $"Espacio de vídeo ampliado ({LicenseTexts.StoragePacks(license.StoragePacks)} en total): {Money(invoice.AmountCents, invoice.Currency)} hasta la renovación");
-                }
-
-                // Técnicos añadidos a mitad de periodo: su parte proporcional, sin tocar lo pagado ni los cambios pedidos.
+                // Técnicos, equipos o espacio de vídeo añadidos a mitad de periodo: su parte proporcional, sin tocar lo pagado
+                // ni los cambios pedidos.
                 if (invoice.BillingReason == "subscription_update")
                 {
-                    var seats = LicensePayment.Begin(
-                        license, LicensePaymentKind.StaffSeats, license.Interval ?? BillingInterval.Monthly, license.StaffSeats,
-                        invoice.AmountCents, invoice.AmountCents, invoice.Currency, gateway.Provider, invoice.InvoiceId, now, license.StoragePacks);
-                    seats.MarkPaid(now);
-                    licenses.AddPayment(seats);
+                    var kind = SubscriptionChanges.Kind(invoice.Change);
+                    var added = LicensePayment.Begin(
+                        license, kind, license.Interval ?? BillingInterval.Monthly, license.AddOns,
+                        invoice.AmountCents, invoice.AmountCents, invoice.Currency, gateway.Provider, invoice.InvoiceId, now);
+                    added.MarkPaid(now);
+                    licenses.AddPayment(added);
                     await unitOfWork.SaveChangesAsync(cancellationToken);
-                    return new LicenseEventOutcome(true, license.Id, $"Técnicos añadidos ({LicenseTexts.Staff(license.StaffSeats)} en total): {Money(invoice.AmountCents, invoice.Currency)} hasta la renovación");
+                    return new LicenseEventOutcome(true, license.Id, $"{MidPeriodText(kind, license)}: {Money(invoice.AmountCents, invoice.Currency)} hasta la renovación");
                 }
 
                 license.RecordRenewal(invoice.PeriodEnd, now);
                 var renewal = LicensePayment.Begin(
-                    license, LicensePaymentKind.Renewal, license.Interval ?? BillingInterval.Monthly, license.StaffSeats,
-                    invoice.AmountCents, invoice.AmountCents, invoice.Currency, gateway.Provider, invoice.InvoiceId, now, license.StoragePacks);
+                    license, LicensePaymentKind.Renewal, license.Interval ?? BillingInterval.Monthly, license.AddOns,
+                    invoice.AmountCents, invoice.AmountCents, invoice.Currency, gateway.Provider, invoice.InvoiceId, now);
                 renewal.MarkPaid(now);
                 licenses.AddPayment(renewal);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -179,15 +169,12 @@ internal sealed class ApplyLicenseEventHandler(
                     return new LicenseEventOutcome(false, license.Id, "Intento ya apuntado");
 
                 var midPeriod = failed.BillingReason == "subscription_update";
-                var kind = !midPeriod ? LicensePaymentKind.Renewal
-                    : failed.Change == SubscriptionChanges.StoragePacks ? LicensePaymentKind.StoragePacks
-                    : LicensePaymentKind.StaffSeats;
+                var kind = midPeriod ? SubscriptionChanges.Kind(failed.Change) : LicensePaymentKind.Renewal;
                 var payment = LicensePayment.Begin(
                     license, kind,
                     (midPeriod ? license.Interval : license.NextInterval ?? license.Interval) ?? BillingInterval.Monthly,
-                    midPeriod ? license.StaffSeats : license.RenewalStaffSeats,
-                    failed.AmountCents, failed.AmountCents, failed.Currency, gateway.Provider, reference, now,
-                    midPeriod ? license.StoragePacks : license.RenewalStoragePacks);
+                    midPeriod ? license.AddOns : license.RenewalAddOns,
+                    failed.AmountCents, failed.AmountCents, failed.Currency, gateway.Provider, reference, now);
                 payment.MarkFailed(failed.Reason);
                 licenses.AddPayment(payment);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -214,8 +201,15 @@ internal sealed class ApplyLicenseEventHandler(
         (licenseId is { } id ? await licenses.GetByIdAsync(id, cancellationToken) : null)
         ?? await licenses.GetBySubscriptionAsync(subscriptionRef, cancellationToken);
 
-    private static string SubscriptionText(AccountLicense license, int staffSeats, int storagePacks, BillingInterval interval) =>
-        $"{LicenseTexts.Subscription(license, staffSeats, storagePacks)}, {(interval == BillingInterval.Yearly ? "anual" : "mensual")}";
+    private static string SubscriptionText(AccountLicense license, LicenseAddOns addOns, BillingInterval interval) =>
+        $"{LicenseTexts.Subscription(license, addOns)}, {(interval == BillingInterval.Yearly ? "anual" : "mensual")}";
+
+    private static string MidPeriodText(LicensePaymentKind kind, AccountLicense license) => kind switch
+    {
+        LicensePaymentKind.StoragePacks => $"Espacio de vídeo ampliado ({LicenseTexts.StoragePacks(license.StoragePacks)} en total)",
+        LicensePaymentKind.Teams => $"Equipos añadidos ({LicenseTexts.Teams(license.Teams)} en total)",
+        _ => $"Técnicos añadidos ({LicenseTexts.Staff(license.StaffSeats)} en total)",
+    };
 
     internal static string Money(int cents, string currency) =>
         $"{cents / 100m:0.00} {(currency == "EUR" ? "€" : currency)}".Replace('.', ',');

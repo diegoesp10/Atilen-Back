@@ -9,9 +9,11 @@ using Atilen.Application.Clubs.GetMyClub;
 using Atilen.Application.Clubs.Invitations;
 using Atilen.Application.Clubs.ManageTeams;
 using Atilen.Application.Common;
+using Atilen.Application.Licensing;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
+using Atilen.Domain.Licensing;
 using Atilen.Domain.Teams;
 
 namespace Atilen.Application.Tests;
@@ -98,13 +100,21 @@ public class ClubInvitationBindingTests
         var mine = await new GetMyClubHandler(user, Stores()).Handle(new GetMyClubQuery(), default);
         Assert.Equal([_caudalB.Id], mine.AvailableFilials.Select(f => f.TeamId));
 
-        var add = new AddClubTeamHandler(user, Stores(), Stub<IUnitOfWork>((_, _) => Task.FromResult(1)));
+        // En la prueba, el equipo nuevo no se cobra: entra en el primer cobro.
+        var license = AccountLicense.StartForClub(club.Id, DateOnly.FromDateTime(DateTime.UtcNow), 30, DateTimeOffset.UtcNow);
+        var gate = Stub<ILicenseGate>((method, _) => method == nameof(ILicenseGate.EnsureForClubAsync) ? Task.FromResult(license) : throw new NotSupportedException(method));
+        var billing = new ClubLicenseBilling(
+            Stub<ILicensePaymentGateway>((method, _) => throw new NotSupportedException(method)),
+            Stub<ILicensingCatalog>((method, _) => throw new NotSupportedException(method)),
+            TimeProvider.System);
+        var add = new AddClubTeamHandler(user, Stores(), gate, billing, Stub<IUnitOfWork>((_, _) => Task.FromResult(1)));
         var other = await Assert.ThrowsAsync<DomainException>(() => add.Handle(new AddClubTeamCommand(_barcia.Id), default));
         Assert.Equal(ErrorCode.ClubTeamNotFilial, other.Code);
 
         var updated = await add.Handle(new AddClubTeamCommand(_caudalB.Id), default);
-        Assert.Equal([_caudal.Id, _caudalB.Id], updated.Teams.Select(t => t.TeamId));
-        Assert.Empty(updated.AvailableFilials);
+        Assert.Equal([_caudal.Id, _caudalB.Id], updated.Club.Teams.Select(t => t.TeamId));
+        Assert.Empty(updated.Club.AvailableFilials);
+        Assert.Equal((0, 2), (updated.ChargedNowCents, license.Teams));
     }
 
     [Fact]

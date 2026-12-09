@@ -60,7 +60,7 @@ public class MySubscriptionTests
     public async Task The_coach_only_sees_what_concerns_him_of_his_club_license()
     {
         var world = new World();
-        world.License.Subscribe(BillingInterval.Yearly, 3, "mock", "sub_1", "cus_1", Now);
+        world.License.Subscribe(BillingInterval.Yearly, new LicenseAddOns(3, 0, 0), "mock", "sub_1", "cus_1", Now);
         world.Appoint(world.FirstTeam, "Abel", StaffRole.HeadCoach, redeemedBy: world.Coach);
         world.Appoint(world.Filial, "Otro Técnico", StaffRole.HeadCoach);
         world.CoachSquads.Add(world.SquadOf(world.FirstTeam));
@@ -77,8 +77,9 @@ public class MySubscriptionTests
         Assert.Equal(("CD Vallobín", LicenseStatus.Trial, true), (cover.ClubName, cover.Status, cover.Renews));
         var team = Assert.Single(cover.Teams);
         Assert.Equal((world.FirstTeam.Id, (StaffRole?)StaffRole.HeadCoach, (DateOnly?)SeasonEnd), (team.TeamId, team.Role, team.ValidUntil));
-        // El espacio es el del club entero; lo de sus equipos, aparte.
-        Assert.Equal((StorageUnits.Gb(17), StorageUnits.Gb(12)), (cover.Storage.UsedBytes, cover.TeamsUsedBytes));
+        // Solo el espacio de su equipo: cada equipo tiene el suyo.
+        var space = Assert.Single(cover.Storage);
+        Assert.Equal((world.FirstTeam.Id, StorageUnits.Gb(12), StorageUnits.Gb(50)), (space.TeamId, space.UsedBytes, space.LimitBytes));
         Assert.Null(coach.Individual);
         Assert.Equal((4, LicensingSettings.DefaultHighlightsPerAccount, true), (coach.Highlights.Saved, coach.Highlights.Max, coach.Highlights.CanSave));
 
@@ -169,7 +170,7 @@ public class MySubscriptionTests
             var catalog = Stub<ILicensingCatalog>((method, _) => method == nameof(ILicensingCatalog.GetAsync)
                 ? Task.FromResult(LicensingSettings.CreateDefault(Now))
                 : throw new NotSupportedException(method));
-            var space = new ClubVideoSpace(Videos, Uploads, Clips, catalog, clock);
+            var space = new ClubVideoSpace(Videos, Uploads, Clips, Teams, catalog, clock);
             var describer = new LicenseDescriber(Clubs, Players, Coaches, Teams, Squads, CompetitionStore, AppointmentStore, catalog, space,
                 Options.Create(new LicensingOptions()), clock);
             return new GetMySubscriptionHandler(user, new LicenseAccounts(user, Gate, Clubs, Licenses), describer, Gate, Licenses, Clubs,

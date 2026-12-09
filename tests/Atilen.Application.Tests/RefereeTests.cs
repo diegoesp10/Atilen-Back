@@ -547,7 +547,7 @@ public class RefereeTests
         {
             get
             {
-                var space = new ClubVideoSpace(Unused<IMatchVideoStore>(), Unused<IVideoUploadStore>(), ClipStore, Unused<ILicensingCatalog>(), Clock);
+                var space = new ClubVideoSpace(Unused<IMatchVideoStore>(), Unused<IVideoUploadStore>(), ClipStore, Teams, Unused<ILicensingCatalog>(), Clock);
                 var alerts = new VideoStorageAlerts(Unused<IAlertStore>(), space, ClubStore, Unused<ILicenseStore>(), Clock);
                 return new RefereeClipAttacher(VideoStore, ClipStore, ClubStore, Licenses, space, alerts, Unit, Clock);
             }

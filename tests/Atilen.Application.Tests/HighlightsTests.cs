@@ -622,7 +622,7 @@ public class HighlightsTests
             // La caché caduca las entradas con el reloj de verdad: el ticket tiene que salir con ese mismo reloj (con el de la prueba,
             // fijo en el pasado, caducaba al crearse en cuanto pasaban unas horas desde esa fecha).
             Tickets = new MemoryVideoTickets(new MemoryCache(new MemoryCacheOptions()), Options.Create(new VideoOptions()), TimeProvider.System);
-            Space = new ClubVideoSpace(VideoStore, UploadStore, Clips, Catalog, Clock);
+            Space = new ClubVideoSpace(VideoStore, UploadStore, Clips, TeamStore, Catalog, Clock);
         }
 
         public Task<HighlightDto> Create(User user, IReadOnlyList<Guid>? players = null, decimal start = 754.34m, decimal end = 769m, bool send = false) =>
