@@ -192,7 +192,7 @@ internal sealed class SyncSeasonHandler(
 
         var externalIdByTeamId = teamsByExternalId.ToDictionary(kv => kv.Value.Id, kv => kv.Key);
         var known = matchesByExternalId.Values
-            .Select(m => ToSnapshot(m, externalIdByTeamId))
+            .Select(m => SyncMapping.ToSnapshot(m, externalIdByTeamId))
             .OfType<MatchSnapshot>()
             .ToList();
 
@@ -223,7 +223,7 @@ internal sealed class SyncSeasonHandler(
                 team = Team.Create(ts.Name, ts.ShortName, ExternalRef.Create(providerName, ts.ExternalId));
                 teams.Add(team);
                 teamsByExternalId[ts.ExternalId] = team;
-                progress.Event(SyncEventKind.Team, league, $"Equipo nuevo: {team.Name}", Ref(team), change: "new");
+                progress.Event(SyncEventKind.Team, league, $"Equipo nuevo: {team.Name}", SyncMapping.Ref(team), change: "new");
             }
 
             // El escudo que publica el proveedor se descarga una vez y se sirve desde aquí; su URL no se guarda. Con
@@ -258,12 +258,12 @@ internal sealed class SyncSeasonHandler(
             }
 
             var before = (match!.Status, match.Score?.Home, match.Score?.Away, match.KickoffAt);
-            ApplyMatchSnapshot(match, ms, now);
+            SyncMapping.ApplyMatchSnapshot(match, ms, now);
             syncedMatches++;
 
             var change = isNew ? "new" : before != (match.Status, match.Score?.Home, match.Score?.Away, match.KickoffAt) ? "updated" : "same";
             progress.Event(
-                SyncEventKind.Match, league, MatchText(match, home, away), Ref(home), Ref(away),
+                SyncEventKind.Match, league, SyncMapping.MatchText(match, home, away), SyncMapping.Ref(home), SyncMapping.Ref(away),
                 match.Score?.Home, match.Score?.Away, match.Matchday, match.KickoffAt, match.Id, change);
         }
 
@@ -290,7 +290,7 @@ internal sealed class SyncSeasonHandler(
         if (standingSnapshots.OrderBy(s => s.Position).FirstOrDefault() is { } leader
             && teamsByExternalId.TryGetValue(leader.TeamExternalId, out var leaderTeam))
             progress.Event(SyncEventKind.Standings, league,
-                $"Clasificación: {syncedStandings} equipos · líder {leaderTeam.Name} con {leader.Points} puntos en {leader.Played} partidos", Ref(leaderTeam));
+                $"Clasificación: {syncedStandings} equipos · líder {leaderTeam.Name} con {leader.Points} puntos en {leader.Played} partidos", SyncMapping.Ref(leaderTeam));
         progress.League(league, l => l with { Standings = syncedStandings });
 
         // 6. Plantillas (el catálogo entero de jugadores de la web: solo si se piden)
@@ -327,7 +327,7 @@ internal sealed class SyncSeasonHandler(
                 teamRoster++;
             }
 
-            progress.Event(SyncEventKind.Roster, league, $"Plantilla de {team.Name}: {teamRoster} {(teamRoster == 1 ? "ficha" : "fichas")}", Ref(team));
+            progress.Event(SyncEventKind.Roster, league, $"Plantilla de {team.Name}: {teamRoster} {(teamRoster == 1 ? "ficha" : "fichas")}", SyncMapping.Ref(team));
             progress.League(league, l => l with { Roster = syncedRoster });
         }
 
@@ -351,63 +351,5 @@ internal sealed class SyncSeasonHandler(
             SeasonYear.MarkCurrent(years, year.Id);
 
         return year;
-    }
-
-    private static SyncTeamRefDto Ref(Team team) => new(team.Id, team.Name, team.CrestLink());
-
-    private static string MatchText(Match match, Team home, Team away)
-    {
-        var score = match.Score is { } s ? $"{s.Home}-{s.Away}" : "vs";
-        var state = match.Status switch
-        {
-            MatchStatus.Played => "jugado",
-            MatchStatus.Postponed => "aplazado",
-            MatchStatus.Cancelled => "suspendido",
-            MatchStatus.InProgress => "en juego",
-            _ => "por jugar",
-        };
-        return $"J{match.Matchday} · {home.Name} {score} {away.Name} ({state})";
-    }
-
-    private static MatchSnapshot? ToSnapshot(Match match, IReadOnlyDictionary<Guid, string> externalIdByTeamId)
-    {
-        if (match.ExternalRef is null
-            || !externalIdByTeamId.TryGetValue(match.HomeTeamId, out var home)
-            || !externalIdByTeamId.TryGetValue(match.AwayTeamId, out var away))
-            return null;
-
-        return new MatchSnapshot(
-            match.ExternalRef.ExternalId, match.Matchday, home, away, match.KickoffAt, match.Status,
-            match.Score?.Home, match.Score?.Away, match.Venue);
-    }
-
-    private static void ApplyMatchSnapshot(Match match, MatchSnapshot snapshot, DateTimeOffset now)
-    {
-        // Jornada, fecha y campo se corrigen siempre (también en partidos ya jugados: antes se guardaba la fecha
-        // provisional del calendario en lugar de la real).
-        match.UpdateFixture(snapshot.Matchday, snapshot.KickoffAt, snapshot.Venue);
-
-        switch (snapshot.Status)
-        {
-            case MatchStatus.Played when snapshot.HomeGoals is { } home && snapshot.AwayGoals is { } away:
-                match.RecordResult(home, away, now);
-                break;
-
-            case MatchStatus.Postponed when match.Status != MatchStatus.Played:
-                match.Postpone();
-                break;
-
-            case MatchStatus.Cancelled when match.Status != MatchStatus.Played:
-                match.Cancel();
-                break;
-
-            case MatchStatus.InProgress when match.Status != MatchStatus.Played:
-                match.MarkInProgress();
-                break;
-
-            case MatchStatus.Scheduled when match.Status is MatchStatus.Postponed or MatchStatus.InProgress:
-                match.Reschedule(snapshot.KickoffAt);
-                break;
-        }
     }
 }
