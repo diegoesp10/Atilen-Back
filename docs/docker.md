@@ -23,7 +23,7 @@ comparten origen. Con Docker Desktop en modo Linux:
 **Aviso «Actualizando» de la web**: mientras se cambian los contenedores de la API y del servicio de vídeo, quien tenga
 la web abierta ve su página «Actualizando» (cuánto falta, y al acabar vuelve sola a donde estaba) y no la de error. El
 script lo enciende antes de `compose up` y lo apaga al acabar, salga bien o mal, con el `atilen-status` del contenedor
-de la web (`docker exec atilen-web atilen-status updating <minutos>` / `live`; ver «Docker» en el README del frontal).
+de la web (`docker exec atilen-web atilen-status updating <minutos>` / `live`; ver [«Docker»](https://github.com/diegoesp10/Atilen-Front/blob/HEAD/docs/docker.md) en el frontal).
 Sin la web en marcha no hace nada. Para publicar a mano en el servidor, lo mismo antes y después del cambio.
 
 En Development y FakeDatos, si el equipo tiene GPU de NVIDIA (`nvidia-smi`) y `uv`, el script lanza al final

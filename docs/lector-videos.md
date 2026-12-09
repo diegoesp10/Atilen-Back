@@ -215,7 +215,7 @@ calidad, los endpoints `GET/POST …/video-analysis`, `POST …/video-analysis/a
 vídeo» del acta interna con la elección del equipo, la asignación de jugadores seguidos a fichas y el volcado. La
 asignación viaja con el volcado (no hay `PUT …/tracklets` aparte) y no hay `ProposedMatchSheet`: la propuesta es el
 `acta-propuesta.json` guardado tal cual. Queda fuera, de momento, la campanita al terminar, el minimapa y los eventos
-con su clip. Cómo funciona: [README del backend, «Análisis del vídeo: la propuesta de acta
+con su clip. Cómo funciona: [«Análisis del vídeo: la propuesta de acta
 interna»](videos.md#análisis-del-vídeo-la-propuesta-de-acta-interna).
 
 **Hecho el 16-11-2026** (que funcione de punta a punta sin vigilarlo): en el servicio de vídeo, `Analysis:Enabled`
