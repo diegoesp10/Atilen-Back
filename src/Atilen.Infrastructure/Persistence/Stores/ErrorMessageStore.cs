@@ -1,6 +1,6 @@
+using Atilen.Domain.Common.Errors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Infrastructure.Persistence.Stores;
 

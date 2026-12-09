@@ -1,8 +1,8 @@
+using Atilen.Application.Abstractions.Teams;
+using Atilen.Infrastructure.Images;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using StbImageSharp;
-using Atilen.Application.Abstractions.Teams;
-using Atilen.Infrastructure.Images;
 
 namespace Atilen.Infrastructure.Teams;
 
@@ -16,11 +16,11 @@ internal sealed class CrestThumbnails(ILogger<CrestThumbnails> logger) : ICrestT
 
     private static readonly HashSet<string> Decodable = new(StringComparer.OrdinalIgnoreCase) { "image/png", "image/jpeg", "image/gif", "image/bmp" };
 
-    private readonly MemoryCache cache = new(new MemoryCacheOptions { SizeLimit = 32L * 1024 * 1024 });
+    private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = 32L * 1024 * 1024 });
 
     public async Task<CrestFile?> GetAsync(string crestKey, int size, Func<CancellationToken, Task<CrestFile?>> openOriginal, CancellationToken cancellationToken)
     {
-        if (cache.TryGetValue((crestKey, size), out Thumbnail? cached) && cached is not null) return cached.Open();
+        if (_cache.TryGetValue((crestKey, size), out Thumbnail? cached) && cached is not null) return cached.Open();
 
         var original = await openOriginal(cancellationToken);
         if (original is null || !Decodable.Contains(original.ContentType)) return original;
@@ -34,11 +34,11 @@ internal sealed class CrestThumbnails(ILogger<CrestThumbnails> logger) : ICrestT
         if (bytes is null) return await openOriginal(cancellationToken);
 
         var thumbnail = Shrink(bytes, size, crestKey) is { } png ? new Thumbnail(png, "image/png") : new Thumbnail(bytes, original.ContentType);
-        cache.Set((crestKey, size), thumbnail, new MemoryCacheEntryOptions { Size = thumbnail.Bytes.Length });
+        _cache.Set((crestKey, size), thumbnail, new MemoryCacheEntryOptions { Size = thumbnail.Bytes.Length });
         return thumbnail.Open();
     }
 
-    public void Dispose() => cache.Dispose();
+    public void Dispose() => _cache.Dispose();
 
     private byte[]? Shrink(byte[] bytes, int size, string crestKey)
     {

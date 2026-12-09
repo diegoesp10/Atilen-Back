@@ -3,11 +3,11 @@ using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Application.Competitions;
 using Atilen.Application.Standings;
+using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Standings;
 using Atilen.Domain.Teams;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Application.Stats.GetLeagueTable;
 

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
@@ -20,6 +19,7 @@ using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Trainings;
 using Atilen.Domain.Videos;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

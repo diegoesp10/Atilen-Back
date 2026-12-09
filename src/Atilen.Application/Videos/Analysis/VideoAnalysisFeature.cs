@@ -1,11 +1,8 @@
-using FluentValidation;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
 using Atilen.Application.OfficialSheets;
-using Atilen.Application.Squads;
 using Atilen.Application.Squads.MatchSheet;
 using Atilen.Application.Squads.TeamStats;
 using Atilen.Domain.Clubs;
@@ -21,6 +18,8 @@ using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Trainings;
 using Atilen.Domain.Videos;
+using FluentValidation;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Videos.Analysis;
 

@@ -255,15 +255,15 @@ internal sealed class SearchIndex
     private static SearchDoc PlayerDoc(
         Guid id, string name, Position? position, int? shirt, string? photo, CorpusTeam team, string link, Guid? squadId, Guid? rosterEntryId,
         DateTimeOffset? verifiedAt) => new()
-    {
-        VerifiedAt = verifiedAt,
-        Type = SearchTypes.Player, Id = id, Title = name, NormalizedTitle = SearchText.Normalize(name),
-        Subtitle = Join(team.Name, PositionLabel(position), shirt is { } n ? $"Dorsal {n}" : null),
-        Link = link, ImageUrl = photo, ImageKind = "photo", SecondaryImageUrl = team.CrestUrl,
-        Prior = 0.3,
-        Fields = [SearchText.Tokens(name), SearchText.Tokens(team.Name), shirt is { } d ? [d.ToString(), $"dorsal{d}"] : []],
-        TeamId = team.Id, RestrictedToSquadId = squadId, RosterEntryId = rosterEntryId,
-    };
+        {
+            VerifiedAt = verifiedAt,
+            Type = SearchTypes.Player, Id = id, Title = name, NormalizedTitle = SearchText.Normalize(name),
+            Subtitle = Join(team.Name, PositionLabel(position), shirt is { } n ? $"Dorsal {n}" : null),
+            Link = link, ImageUrl = photo, ImageKind = "photo", SecondaryImageUrl = team.CrestUrl,
+            Prior = 0.3,
+            Fields = [SearchText.Tokens(name), SearchText.Tokens(team.Name), shirt is { } d ? [d.ToString(), $"dorsal{d}"] : []],
+            TeamId = team.Id, RestrictedToSquadId = squadId, RosterEntryId = rosterEntryId,
+        };
 
     public SearchOutcome Search(string query, SearchViewer viewer, string? type)
     {

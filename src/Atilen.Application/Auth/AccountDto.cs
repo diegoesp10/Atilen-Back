@@ -6,11 +6,11 @@ using Atilen.Application.Licensing;
 using Atilen.Application.Players;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
+using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Application.Auth;
 

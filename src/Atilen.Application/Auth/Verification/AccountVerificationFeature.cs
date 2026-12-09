@@ -1,17 +1,17 @@
 using System.ComponentModel;
-using FluentValidation;
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.Email;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Auth.PasswordReset;
 using Atilen.Application.Common;
+using Atilen.Application.Common.Email;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Players;
-using Atilen.Application.Common.Email;
+using FluentValidation;
+using Microsoft.Extensions.Logging;
 using static Atilen.Application.Common.Email.EmailLayout;
 
 namespace Atilen.Application.Auth.Verification;

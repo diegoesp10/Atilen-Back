@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Globalization;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
@@ -11,8 +11,8 @@ using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
-using Atilen.Domain.MatchReports;
 using Atilen.Domain.Matches;
+using Atilen.Domain.MatchReports;
 using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;

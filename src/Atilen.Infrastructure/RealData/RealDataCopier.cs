@@ -1,11 +1,11 @@
 using System.Data;
+using Atilen.Application.Jobs;
+using Atilen.Infrastructure.Jobs;
+using Atilen.Infrastructure.Teams;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Atilen.Application.Jobs;
-using Atilen.Infrastructure.Jobs;
-using Atilen.Infrastructure.Teams;
 
 namespace Atilen.Infrastructure.RealData;
 

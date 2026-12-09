@@ -1,19 +1,19 @@
 using System.ComponentModel;
-using FluentValidation;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
 using Atilen.Application.Licensing;
-using Atilen.Domain.Coaches;
 using Atilen.Domain.Clubs;
+using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
+using FluentValidation;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Videos;
 

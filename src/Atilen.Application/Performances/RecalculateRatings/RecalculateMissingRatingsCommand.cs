@@ -1,9 +1,9 @@
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Domain.Common;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Performances;
 using Atilen.Domain.Squads;
+using Microsoft.Extensions.Logging;
 
 namespace Atilen.Application.Performances.RecalculateRatings;
 

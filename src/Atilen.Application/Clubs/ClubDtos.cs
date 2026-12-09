@@ -2,11 +2,10 @@ using System.ComponentModel;
 using Atilen.Application.Auth;
 using Atilen.Application.Clubs.Catalog;
 using Atilen.Application.Common;
+using Atilen.Application.Teams;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Squads;
-
-using Atilen.Application.Teams;
 
 namespace Atilen.Application.Clubs;
 

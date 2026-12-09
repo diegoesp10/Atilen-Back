@@ -3,12 +3,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.RegularExpressions;
+using Atilen.Application.Abstractions.Videos;
+using Atilen.Application.Videos.Analysis;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Abstractions.Videos;
-using Atilen.Application.Videos.Analysis;
 
 namespace Atilen.Hosting;
 

@@ -1,10 +1,10 @@
 using System.ComponentModel;
-using FluentValidation;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Federations;
 using Atilen.Domain.Players;
+using FluentValidation;
 
 namespace Atilen.Application.Squads.FederationRoster;
 

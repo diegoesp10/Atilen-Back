@@ -1,4 +1,4 @@
-﻿namespace Atilen.Api.Endpoints;
+namespace Atilen.Api.Endpoints;
 
 public static class EndpointExtensions
 {

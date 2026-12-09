@@ -1,7 +1,7 @@
 using System.Globalization;
 using Atilen.Application.Abstractions.Email;
-using Atilen.Domain.Common;
 using Atilen.Application.Common.Email;
+using Atilen.Domain.Common;
 using static Atilen.Application.Common.Email.EmailLayout;
 
 namespace Atilen.Application.Auth.PasswordReset;

@@ -1,6 +1,6 @@
+using Atilen.Domain.Competitions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Atilen.Domain.Competitions;
 
 namespace Atilen.Infrastructure.Persistence.Stores;
 

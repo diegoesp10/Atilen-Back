@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Videos;
 using Atilen.Domain.Clubs;
@@ -8,6 +6,8 @@ using Atilen.Domain.Highlights;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Highlights;
 

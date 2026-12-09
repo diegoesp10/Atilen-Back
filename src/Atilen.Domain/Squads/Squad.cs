@@ -1,6 +1,6 @@
 using Atilen.Domain.Common;
-using Atilen.Domain.Players;
 using Atilen.Domain.Common.Errors;
+using Atilen.Domain.Players;
 
 namespace Atilen.Domain.Squads;
 

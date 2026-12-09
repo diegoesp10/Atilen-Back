@@ -1,10 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
+using Atilen.Application.Abstractions.Identity;
+using Atilen.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Abstractions.Identity;
-using Atilen.Infrastructure.Persistence;
 
 namespace Atilen.Infrastructure.Identity;
 

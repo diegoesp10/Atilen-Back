@@ -1,5 +1,5 @@
-﻿using Atilen.Hosting;
 using Atilen.Application.Clubs.ManageTeams;
+using Atilen.Hosting;
 using Atilen.Repository.Clubs;
 
 namespace Atilen.Api.Endpoints;

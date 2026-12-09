@@ -1,8 +1,8 @@
+using Atilen.Application.Auth.Verification;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Auth.Verification;
 
 namespace Atilen.Infrastructure.Identity;
 

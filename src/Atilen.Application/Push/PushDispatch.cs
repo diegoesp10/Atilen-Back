@@ -1,9 +1,9 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Push;
 using Atilen.Domain.Common;
 using Atilen.Domain.Push;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Push;
 

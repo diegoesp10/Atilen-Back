@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using Atilen.Domain.Squads;
 
 namespace Atilen.Application.Squads.Injuries;

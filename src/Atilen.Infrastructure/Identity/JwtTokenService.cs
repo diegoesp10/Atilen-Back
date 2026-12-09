@@ -1,8 +1,8 @@
 using System.Text;
+using Atilen.Application.Abstractions.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using Atilen.Application.Abstractions.Identity;
 
 namespace Atilen.Infrastructure.Identity;
 

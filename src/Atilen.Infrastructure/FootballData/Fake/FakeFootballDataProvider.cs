@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using Atilen.Application.Abstractions.FootballData;
 using Atilen.Domain.Competitions;

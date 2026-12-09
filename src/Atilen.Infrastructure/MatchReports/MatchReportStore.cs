@@ -1,10 +1,10 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Atilen.Domain.MatchReports;
 using Atilen.Domain.Matches;
+using Atilen.Domain.MatchReports;
 using Atilen.Domain.OfficialSheets;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.Persistence.Configurations;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Atilen.Infrastructure.MatchReports;
 

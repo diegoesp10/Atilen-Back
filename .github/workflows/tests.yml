@@ -1,4 +1,4 @@
-# Compila la solución y pasa los tests de .NET en cada push y en cada pull request.
+# Comprueba el formato, compila la solución y pasa los tests de .NET en cada push y en cada pull request.
 # Los tests de SQL Server (TT_RUN_LOCAL_SQL_TESTS=1) no se ejecutan aquí: necesitan un SQL Server local con
 # seguridad integrada de Windows, así que se quedan como "omitidos" igual que en una máquina sin la variable.
 # Los tests del analizador de vídeo (Python, src/Atilen.Analisis) van aparte y no entran en este flujo.
@@ -47,6 +47,10 @@ jobs:
 
       - name: Restaurar
         run: dotnet restore Atilen.slnx
+
+      # Formato, estilo y nombres del .editorconfig (docs/convenciones.md). En local lo arregla `dotnet format Atilen.slnx`.
+      - name: Formato
+        run: dotnet format Atilen.slnx --no-restore --verify-no-changes --verbosity quiet
 
       - name: Compilar
         run: dotnet build Atilen.slnx --no-restore --configuration Release

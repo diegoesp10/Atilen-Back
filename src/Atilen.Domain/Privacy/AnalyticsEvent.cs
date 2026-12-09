@@ -1,5 +1,3 @@
-using Atilen.Domain.Common;
-
 namespace Atilen.Domain.Privacy;
 
 public enum AnalyticsEventType

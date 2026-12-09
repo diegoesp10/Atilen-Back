@@ -1,11 +1,6 @@
 using System.Buffers.Binary;
 using System.Reflection;
 using System.Security.Cryptography;
-using FluentValidation;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Admin;
 using Atilen.Application.Auth;
@@ -13,6 +8,11 @@ using Atilen.Application.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Infrastructure.Identity;
 using Atilen.Infrastructure.Persistence;
+using FluentValidation;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Atilen.Application.Tests;
 

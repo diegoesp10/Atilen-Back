@@ -1,5 +1,3 @@
-using FluentValidation;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Videos;
@@ -13,6 +11,7 @@ using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Highlights;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Videos;
+using FluentValidation;
 
 namespace Atilen.Application.Highlights;
 

@@ -1,8 +1,8 @@
 using System.Globalization;
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Videos.Analysis;
 using Atilen.Domain.Videos;
+using Microsoft.Extensions.Logging;
 
 namespace Atilen.Infrastructure.Videos.AnalysisWorker;
 

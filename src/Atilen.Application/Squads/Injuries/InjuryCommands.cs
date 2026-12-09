@@ -1,5 +1,4 @@
-﻿using System.ComponentModel;
-using FluentValidation;
+using System.ComponentModel;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Medical;
 using Atilen.Application.Abstractions.Messaging;
@@ -14,6 +13,7 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Trainings;
+using FluentValidation;
 
 namespace Atilen.Application.Squads.Injuries;
 

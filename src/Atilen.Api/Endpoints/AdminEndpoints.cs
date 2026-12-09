@@ -1,6 +1,6 @@
-using Atilen.Application.Auth.Verification;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Admin;
+using Atilen.Application.Auth.Verification;
 using Atilen.Application.Clubs.Invitations;
 using Atilen.Application.Jobs;
 using Atilen.Application.Squads.Injuries;

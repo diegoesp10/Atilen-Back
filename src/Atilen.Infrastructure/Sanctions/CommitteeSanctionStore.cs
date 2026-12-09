@@ -1,10 +1,10 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Atilen.Application.Common;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Sanctions;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.Persistence.Configurations;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Atilen.Infrastructure.Sanctions;
 

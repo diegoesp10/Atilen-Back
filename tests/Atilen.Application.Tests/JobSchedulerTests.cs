@@ -1,16 +1,14 @@
 using System.Net;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Common;
 using Atilen.Application.Jobs;
-using Atilen.Application.Licensing;
 using Atilen.Infrastructure.FootballData;
 using Atilen.Infrastructure.Jobs;
 using Atilen.Infrastructure.OfficialSheets.Asturfutbol;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.RealData;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Atilen.Application.Tests;
 

@@ -1,6 +1,6 @@
+using Atilen.Domain.Players;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Atilen.Domain.Players;
 
 namespace Atilen.Infrastructure.Persistence.Configurations;
 

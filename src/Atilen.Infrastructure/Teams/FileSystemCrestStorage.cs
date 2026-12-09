@@ -1,5 +1,5 @@
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Teams;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Infrastructure.Teams;
 

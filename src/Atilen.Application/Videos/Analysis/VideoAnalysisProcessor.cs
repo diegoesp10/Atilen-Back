@@ -1,9 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using FluentValidation;
-using FluentValidation.Results;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
 using Atilen.Application.Jobs;
@@ -12,6 +8,10 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
+using FluentValidation;
+using FluentValidation.Results;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Videos.Analysis;
 

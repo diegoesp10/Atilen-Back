@@ -1,11 +1,11 @@
 using System.ComponentModel;
-using FluentValidation;
 using Atilen.Application.Abstractions.Email;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Auth;
 using Atilen.Application.Auth.PasswordReset;
 using Atilen.Application.Auth.Verification;
 using Atilen.Application.Reschedules;
+using FluentValidation;
 
 namespace Atilen.Application.Admin;
 

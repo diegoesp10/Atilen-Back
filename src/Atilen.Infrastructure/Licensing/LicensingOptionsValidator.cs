@@ -1,6 +1,6 @@
+using Atilen.Application.Licensing;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Licensing;
 
 namespace Atilen.Infrastructure.Licensing;
 

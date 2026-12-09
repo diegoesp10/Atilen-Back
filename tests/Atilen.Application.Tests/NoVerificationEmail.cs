@@ -1,7 +1,7 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Atilen.Application.Abstractions.Email;
 using Atilen.Application.Auth;
 using Atilen.Application.Auth.Verification;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Atilen.Application.Tests;
 

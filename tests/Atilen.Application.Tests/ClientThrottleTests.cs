@@ -1,5 +1,5 @@
-using Microsoft.Extensions.Options;
 using Atilen.Infrastructure.Security;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

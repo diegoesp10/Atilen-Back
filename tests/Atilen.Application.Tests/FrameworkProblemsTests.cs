@@ -1,11 +1,11 @@
 using System.Text.Json;
+using Atilen.Application.Abstractions.Errors;
+using Atilen.Domain.Common.Errors;
+using Atilen.Hosting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Atilen.Application.Abstractions.Errors;
-using Atilen.Domain.Common.Errors;
-using Atilen.Hosting;
 
 namespace Atilen.Application.Tests;
 

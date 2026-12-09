@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using FluentValidation;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Videos;
@@ -16,6 +15,7 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.Referees;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Videos;
+using FluentValidation;
 
 namespace Atilen.Application.Referees;
 

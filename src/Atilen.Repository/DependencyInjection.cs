@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using Atilen.Repository.Admin;
 using Atilen.Repository.Auth;
 using Atilen.Repository.Clubs;
@@ -10,6 +9,7 @@ using Atilen.Repository.Squads;
 using Atilen.Repository.Stats;
 using Atilen.Repository.Teams;
 using Atilen.Repository.Videos;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Atilen.Repository;
 

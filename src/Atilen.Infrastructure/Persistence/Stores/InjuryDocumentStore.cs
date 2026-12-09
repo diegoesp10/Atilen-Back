@@ -1,5 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Domain.Squads;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Infrastructure.Persistence.Stores;
 

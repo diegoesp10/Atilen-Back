@@ -1,8 +1,8 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Highlights;
 using Atilen.Domain.Players;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Atilen.Infrastructure.Persistence.Configurations;
 

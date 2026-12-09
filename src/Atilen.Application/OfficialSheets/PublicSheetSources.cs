@@ -1,11 +1,7 @@
-using System.Collections.Concurrent;
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.OfficialSheets;
-using Atilen.Domain.Common;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Matches;
 using Atilen.Domain.OfficialSheets;
-using Atilen.Domain.Teams;
 
 namespace Atilen.Application.OfficialSheets;
 

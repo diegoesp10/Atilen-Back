@@ -1,6 +1,6 @@
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Atilen.Api.Infrastructure;
 using Atilen.Hosting;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Atilen.Api.Extensions;
 

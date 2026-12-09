@@ -4,16 +4,16 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Videos.Analysis;
 using Atilen.Domain.Videos;
 using Atilen.Hosting;
 using Atilen.Infrastructure.Videos;
 using Atilen.Infrastructure.Videos.AnalysisWorker;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

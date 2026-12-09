@@ -2,13 +2,13 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.FootballData;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Players;
 using Atilen.Domain.Referees;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Infrastructure.FootballData.FutbolAsturiano;
 

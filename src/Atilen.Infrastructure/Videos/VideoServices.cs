@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
+using Atilen.Application.Abstractions.Videos;
+using Atilen.Application.Passes;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Abstractions.Videos;
-using Atilen.Application.Passes;
 
 namespace Atilen.Infrastructure.Videos;
 

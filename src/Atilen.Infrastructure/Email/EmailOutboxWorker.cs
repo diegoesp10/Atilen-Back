@@ -1,11 +1,10 @@
-using MailKit;
+using Atilen.Application.Abstractions.Email;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
-using Atilen.Application.Abstractions.Email;
 
 namespace Atilen.Infrastructure.Email;
 

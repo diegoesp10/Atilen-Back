@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Application.Coaches.Photos;
 using Atilen.Application.Players.Photos;
 using Atilen.Application.Search;
@@ -8,6 +7,7 @@ using Atilen.Domain.Referees;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Infrastructure.Search;
 

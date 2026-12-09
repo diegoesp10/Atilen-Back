@@ -1,4 +1,3 @@
-using Atilen.Application.Abstractions.Identity;
 using Atilen.Repository.Reschedules;
 
 namespace Atilen.Api.Endpoints;

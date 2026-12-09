@@ -1,5 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Domain.Federations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Infrastructure.Persistence.Stores;
 

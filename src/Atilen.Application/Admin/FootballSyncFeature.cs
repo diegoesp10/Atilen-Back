@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using FluentValidation;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Application.Jobs;
@@ -7,6 +6,7 @@ using Atilen.Application.Sync;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
+using FluentValidation;
 
 namespace Atilen.Application.Admin;
 

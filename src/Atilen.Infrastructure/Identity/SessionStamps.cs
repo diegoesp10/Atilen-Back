@@ -1,12 +1,12 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using Atilen.Application.Abstractions.Identity;
+using Atilen.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
-using Atilen.Application.Abstractions.Identity;
-using Atilen.Infrastructure.Persistence;
 
 namespace Atilen.Infrastructure.Identity;
 

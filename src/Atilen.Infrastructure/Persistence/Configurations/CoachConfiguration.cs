@@ -1,6 +1,6 @@
+using Atilen.Domain.Coaches;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Atilen.Domain.Coaches;
 
 namespace Atilen.Infrastructure.Persistence.Configurations;
 

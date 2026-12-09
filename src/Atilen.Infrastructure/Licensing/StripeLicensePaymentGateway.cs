@@ -3,11 +3,11 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Licensing;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Licensing;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Infrastructure.Licensing;
 

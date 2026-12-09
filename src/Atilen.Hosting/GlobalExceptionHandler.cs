@@ -1,4 +1,8 @@
 using System.Text.Json;
+using Atilen.Application.Abstractions.Errors;
+using Atilen.Application.Common;
+using Atilen.Domain.Common;
+using Atilen.Domain.Common.Errors;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Diagnostics;
@@ -7,10 +11,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Net.Http.Headers;
-using Atilen.Application.Abstractions.Errors;
-using Atilen.Application.Common;
-using Atilen.Domain.Common;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Hosting;
 

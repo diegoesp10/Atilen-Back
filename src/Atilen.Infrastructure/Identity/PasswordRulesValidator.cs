@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Identity;
 using Atilen.Application.Auth;
+using Microsoft.AspNetCore.Identity;
 
 namespace Atilen.Infrastructure.Identity;
 

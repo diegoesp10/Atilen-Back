@@ -4,7 +4,6 @@ using Atilen.Application.Auth.Verification;
 using Atilen.Application.Common;
 using Atilen.Application.Teams;
 using Atilen.Domain.Clubs;
-using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Teams;
 

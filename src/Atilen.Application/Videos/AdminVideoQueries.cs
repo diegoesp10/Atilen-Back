@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using FluentValidation;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Videos;
@@ -8,9 +7,9 @@ using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Highlights;
-using Atilen.Domain.Matches;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
+using FluentValidation;
 
 namespace Atilen.Application.Videos;
 

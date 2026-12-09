@@ -1,7 +1,5 @@
 using System.ComponentModel;
 using System.Globalization;
-using FluentValidation;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Matches;
 using Atilen.Domain.Clubs;
@@ -9,6 +7,8 @@ using Atilen.Domain.Coaches;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Passes;
 using Atilen.Domain.Teams;
+using FluentValidation;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Passes;
 

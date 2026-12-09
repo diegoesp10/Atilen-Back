@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Infrastructure.Identity;
 

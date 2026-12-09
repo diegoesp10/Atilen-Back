@@ -5,10 +5,10 @@ using Atilen.Application.Squads.Injuries;
 using Atilen.Application.Teams;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
+using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
-using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Teams;
 
 namespace Atilen.Application.Squads;

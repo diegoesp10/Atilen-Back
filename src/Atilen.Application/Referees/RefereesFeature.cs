@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Text;
-using FluentValidation;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
@@ -18,6 +17,7 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.Referees;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
+using FluentValidation;
 
 namespace Atilen.Application.Referees;
 

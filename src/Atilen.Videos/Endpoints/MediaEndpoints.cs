@@ -1,11 +1,11 @@
-using Microsoft.AspNetCore.Http.Features;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Videos;
 using Atilen.Domain.Videos;
 using Atilen.Hosting;
 using Atilen.Repository.Videos;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Videos.Endpoints;
 

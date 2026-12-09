@@ -1,7 +1,7 @@
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Highlights;
 using Atilen.Domain.Highlights;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Videos.Workers;
 

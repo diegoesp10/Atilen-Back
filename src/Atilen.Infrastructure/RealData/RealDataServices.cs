@@ -1,7 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.RealData;
 using Atilen.Application.Abstractions.Teams;
 using Atilen.Application.Jobs;
@@ -9,6 +5,10 @@ using Atilen.Domain.Squads;
 using Atilen.Infrastructure.Jobs;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.Teams;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Atilen.Infrastructure.RealData;
 

@@ -1,4 +1,3 @@
-using FluentValidation;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Teams;
@@ -9,6 +8,7 @@ using Atilen.Application.Players.Photos;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
+using FluentValidation;
 
 namespace Atilen.Application.Coaches.Photos;
 

@@ -1,8 +1,8 @@
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
 using Atilen.Application.Videos.Processing;
 using Atilen.Domain.Videos;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Videos.Workers;
 

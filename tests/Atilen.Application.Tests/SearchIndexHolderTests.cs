@@ -1,10 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using Atilen.Application.Common;
 using Atilen.Application.Search;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
-using Atilen.Domain.Competitions;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Players;
 using Atilen.Domain.Referees;
@@ -12,6 +9,8 @@ using Atilen.Domain.Squads;
 using Atilen.Domain.Standings;
 using Atilen.Domain.Teams;
 using Atilen.Infrastructure.Search;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Atilen.Application.Tests;
 

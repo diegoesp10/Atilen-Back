@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Application.Common;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common.Errors;
@@ -7,6 +6,7 @@ using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Application.Tests;
 

@@ -1,10 +1,10 @@
 using System.ComponentModel;
 using System.Globalization;
-using FluentValidation;
-using FluentValidation.Results;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common.Spreadsheets;
 using Atilen.Domain.Common;
+using FluentValidation;
+using FluentValidation.Results;
 
 namespace Atilen.Application.Attendance;
 

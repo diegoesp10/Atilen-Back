@@ -1,9 +1,9 @@
 using System.Net;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Licensing;
 using Atilen.Domain.Common;
 using Atilen.Domain.Licensing;
 using Atilen.Infrastructure.Licensing;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

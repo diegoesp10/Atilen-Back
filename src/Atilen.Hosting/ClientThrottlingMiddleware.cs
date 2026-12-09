@@ -1,3 +1,6 @@
+using Atilen.Application.Abstractions.Errors;
+using Atilen.Domain.Common.Errors;
+using Atilen.Infrastructure.Security;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -5,9 +8,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Net.Http.Headers;
-using Atilen.Application.Abstractions.Errors;
-using Atilen.Domain.Common.Errors;
-using Atilen.Infrastructure.Security;
 
 namespace Atilen.Hosting;
 

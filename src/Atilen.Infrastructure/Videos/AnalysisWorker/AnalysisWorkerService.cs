@@ -1,8 +1,8 @@
+using Atilen.Application.Abstractions.Videos;
+using Atilen.Application.Videos.Analysis;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Abstractions.Videos;
-using Atilen.Application.Videos.Analysis;
 
 namespace Atilen.Infrastructure.Videos.AnalysisWorker;
 

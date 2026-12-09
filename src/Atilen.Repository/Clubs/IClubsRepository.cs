@@ -6,8 +6,8 @@ using Atilen.Application.Clubs.ManageTeams;
 using Atilen.Application.Clubs.Roster;
 using Atilen.Application.Clubs.Social;
 using Atilen.Application.Teams;
-using Atilen.Domain.Players;
 using Atilen.Application.Teams.ImportCrest;
+using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 
 namespace Atilen.Repository.Clubs;

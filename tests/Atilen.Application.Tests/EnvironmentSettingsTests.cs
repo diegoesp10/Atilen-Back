@@ -1,8 +1,4 @@
 using System.Text.RegularExpressions;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Jobs;
 using Atilen.Application.Licensing;
 using Atilen.Application.Passes;
@@ -11,6 +7,8 @@ using Atilen.Infrastructure.FootballData;
 using Atilen.Infrastructure.Jobs;
 using Atilen.Infrastructure.OfficialSheets.Asturfutbol;
 using Atilen.Infrastructure.Videos;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Atilen.Application.Tests;
 

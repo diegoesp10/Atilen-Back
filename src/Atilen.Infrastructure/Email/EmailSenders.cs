@@ -1,10 +1,10 @@
 using System.Security.Cryptography;
+using Atilen.Application.Abstractions.Email;
 using MailKit.Net.Smtp;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using MimeKit.Utils;
-using Atilen.Application.Abstractions.Email;
 
 namespace Atilen.Infrastructure.Email;
 

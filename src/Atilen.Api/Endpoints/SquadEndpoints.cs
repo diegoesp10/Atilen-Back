@@ -1,11 +1,11 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.Net.Http.Headers;
 using Atilen.Application.Clubs.ManageTeams;
+using Atilen.Application.Squads.TeamStats;
 using Atilen.Domain.Squads;
 using Atilen.Hosting;
-using Atilen.Application.Squads.TeamStats;
 using Atilen.Repository.Squads;
 using Atilen.Repository.Videos;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace Atilen.Api.Endpoints;
 

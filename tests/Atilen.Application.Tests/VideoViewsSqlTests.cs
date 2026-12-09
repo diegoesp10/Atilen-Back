@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Application.Common;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
@@ -10,6 +9,7 @@ using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.Persistence.Stores;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Application.Tests;
 

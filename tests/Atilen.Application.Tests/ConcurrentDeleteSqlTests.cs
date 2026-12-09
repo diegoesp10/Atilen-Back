@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Domain.Coaches;
 using Atilen.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Application.Tests;
 

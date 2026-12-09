@@ -1,6 +1,6 @@
+using Atilen.Domain.Common.Errors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Infrastructure.Persistence.Configurations;
 

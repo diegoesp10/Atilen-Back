@@ -1,6 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Jobs;
 using Atilen.Application.Sync;
 using Atilen.Domain.Competitions;
@@ -8,6 +5,9 @@ using Atilen.Infrastructure.OfficialSheets;
 using Atilen.Infrastructure.OfficialSheets.Asturfutbol;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.RealData;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Infrastructure.Jobs;
 

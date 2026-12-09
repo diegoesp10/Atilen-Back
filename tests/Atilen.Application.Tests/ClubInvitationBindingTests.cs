@@ -1,13 +1,11 @@
 using System.Reflection;
-using FluentValidation;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Auth;
 using Atilen.Application.Auth.Register;
-using Atilen.Application.Coaches.Appointments;
 using Atilen.Application.Clubs.GetMyClub;
 using Atilen.Application.Clubs.Invitations;
 using Atilen.Application.Clubs.ManageTeams;
+using Atilen.Application.Coaches.Appointments;
 using Atilen.Application.Common;
 using Atilen.Application.Licensing;
 using Atilen.Domain.Clubs;
@@ -15,6 +13,8 @@ using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Licensing;
 using Atilen.Domain.Teams;
+using FluentValidation;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

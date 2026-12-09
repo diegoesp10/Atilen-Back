@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.FootballData;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Infrastructure.FootballData.JsonFiles;
 

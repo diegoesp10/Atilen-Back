@@ -1,7 +1,7 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Domain.Clubs;
-using Atilen.Domain.Squads;
 using Atilen.Domain.Common.Errors;
+using Atilen.Domain.Squads;
 
 namespace Atilen.Application.Common;
 

@@ -1,7 +1,7 @@
+using Atilen.Application.Abstractions.Email;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
-using Atilen.Application.Abstractions.Email;
 
 namespace Atilen.Infrastructure.Email;
 

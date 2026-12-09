@@ -1,12 +1,12 @@
 using System.Reflection;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
 using Atilen.Application.Videos;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Videos;
 using Atilen.Infrastructure.Videos;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

@@ -1,7 +1,7 @@
-using Atilen.Domain.Squads;
 using Atilen.Domain.Common;
 using Atilen.Domain.Performances;
 using Atilen.Domain.Players;
+using Atilen.Domain.Squads;
 
 namespace Atilen.Domain.Tests;
 

@@ -1,10 +1,11 @@
 using System.ComponentModel;
-using FluentValidation;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Application.Grounds;
 using Atilen.Application.Matches;
+using Atilen.Application.Squads.Injuries;
+using Atilen.Application.Squads.Suspensions;
 using Atilen.Domain.Alerts;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
@@ -13,11 +14,10 @@ using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Grounds;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Players;
-using Atilen.Application.Squads.Injuries;
-using Atilen.Application.Squads.Suspensions;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Trainings;
+using FluentValidation;
 
 namespace Atilen.Application.Trainings;
 

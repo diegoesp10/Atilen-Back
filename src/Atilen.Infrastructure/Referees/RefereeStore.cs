@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Highlights;
@@ -9,6 +7,8 @@ using Atilen.Domain.Referees;
 using Atilen.Domain.Teams;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.Persistence.Configurations;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Atilen.Infrastructure.Referees;
 

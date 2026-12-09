@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using FluentValidation;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Application.Federations;
@@ -8,6 +7,7 @@ using Atilen.Application.Moderation;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Reschedules;
 using Atilen.Domain.Squads;
+using FluentValidation;
 
 namespace Atilen.Application.Reschedules;
 

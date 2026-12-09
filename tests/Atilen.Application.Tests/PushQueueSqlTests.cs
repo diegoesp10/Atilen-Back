@@ -1,6 +1,5 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
-using Microsoft.EntityFrameworkCore;
 using Atilen.Domain.Alerts;
 using Atilen.Domain.Players;
 using Atilen.Domain.Push;
@@ -8,6 +7,7 @@ using Atilen.Infrastructure.Alerts;
 using Atilen.Infrastructure.Identity;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.Push;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Application.Tests;
 

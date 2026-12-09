@@ -1,6 +1,4 @@
 using System.Reflection;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.OfficialSheets;
 using Atilen.Application.Abstractions.RealData;
 using Atilen.Application.OfficialSheets;
@@ -9,6 +7,8 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Referees;
 using Atilen.Infrastructure.OfficialSheets.Asturfutbol;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

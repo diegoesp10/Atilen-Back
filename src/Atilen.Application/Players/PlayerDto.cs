@@ -1,9 +1,8 @@
+using Atilen.Application.Teams;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
-
-using Atilen.Application.Teams;
 
 namespace Atilen.Application.Players;
 

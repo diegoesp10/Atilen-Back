@@ -1,13 +1,13 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using Atilen.Application.Abstractions.Errors;
+using Atilen.Domain.Common.Errors;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Net.Http.Headers;
-using Atilen.Application.Abstractions.Errors;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Hosting;
 

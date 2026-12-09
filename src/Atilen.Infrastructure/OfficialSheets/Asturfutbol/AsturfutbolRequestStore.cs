@@ -1,9 +1,9 @@
 using System.Data;
+using Atilen.Infrastructure.Persistence;
+using Atilen.Infrastructure.RealData;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.Extensions.DependencyInjection;
-using Atilen.Infrastructure.Persistence;
-using Atilen.Infrastructure.RealData;
 
 namespace Atilen.Infrastructure.OfficialSheets.Asturfutbol;
 

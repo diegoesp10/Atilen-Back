@@ -1,9 +1,9 @@
-using Microsoft.Extensions.Logging.Abstractions;
-using StbImageSharp;
 using Atilen.Application.Abstractions.Teams;
 using Atilen.Application.Teams;
 using Atilen.Infrastructure.Images;
 using Atilen.Infrastructure.Teams;
+using Microsoft.Extensions.Logging.Abstractions;
+using StbImageSharp;
 
 namespace Atilen.Application.Tests;
 

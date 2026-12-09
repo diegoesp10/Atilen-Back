@@ -1,6 +1,6 @@
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Videos.Analysis;
+using Microsoft.Extensions.Logging;
 
 namespace Atilen.Infrastructure.Videos.AnalysisWorker;
 

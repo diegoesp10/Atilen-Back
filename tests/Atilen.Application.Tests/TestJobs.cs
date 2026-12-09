@@ -1,14 +1,14 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Jobs;
 using Atilen.Application.Licensing;
 using Atilen.Infrastructure.FootballData;
 using Atilen.Infrastructure.Jobs;
 using Atilen.Infrastructure.OfficialSheets.Asturfutbol;
 using Atilen.Infrastructure.RealData;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

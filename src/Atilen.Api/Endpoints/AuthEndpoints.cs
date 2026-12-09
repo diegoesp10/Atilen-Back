@@ -1,14 +1,14 @@
-using Microsoft.AspNetCore.Http.HttpResults;
 using Atilen.Application.Auth;
 using Atilen.Application.Auth.ChangePassword;
 using Atilen.Application.Auth.Login;
 using Atilen.Application.Auth.PasswordReset;
-using Atilen.Application.Auth.Verification;
 using Atilen.Application.Auth.Register;
+using Atilen.Application.Auth.Verification;
 using Atilen.Application.Common;
 using Atilen.Hosting;
 using Atilen.Repository.Auth;
 using Atilen.Repository.Presence;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Atilen.Api.Endpoints;
 

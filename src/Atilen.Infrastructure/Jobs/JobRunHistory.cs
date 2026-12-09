@@ -1,8 +1,8 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Atilen.Application.Jobs;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.RealData;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Atilen.Infrastructure.Jobs;
 

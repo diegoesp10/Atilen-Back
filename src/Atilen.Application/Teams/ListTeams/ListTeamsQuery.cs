@@ -1,10 +1,10 @@
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Domain.Clubs;
+using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Standings;
 using Atilen.Domain.Teams;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Application.Teams.ListTeams;
 

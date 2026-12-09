@@ -1,7 +1,7 @@
 using System.Net;
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.Teams;
 using Atilen.Application.Common;
+using Microsoft.Extensions.Logging;
 
 namespace Atilen.Infrastructure.Teams;
 

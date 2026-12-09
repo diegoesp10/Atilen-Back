@@ -1,13 +1,13 @@
-using Atilen.Application.Squads;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Licensing;
 using Atilen.Application.Passes;
 using Atilen.Application.Performances;
+using Atilen.Application.Squads;
 using Atilen.Application.Squads.TeamStats;
 using Atilen.Domain.Clubs;
+using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Licensing;
 using Atilen.Domain.Matches;
@@ -16,7 +16,7 @@ using Atilen.Domain.Performances;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
-using Atilen.Domain.Common.Errors;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Matches.GetMatch;
 

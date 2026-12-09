@@ -1,12 +1,12 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Atilen.Application.Abstractions.Errors;
+using Atilen.Application.Abstractions.Identity;
+using Atilen.Domain.Common.Errors;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-using Atilen.Application.Abstractions.Errors;
-using Atilen.Application.Abstractions.Identity;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Hosting;
 

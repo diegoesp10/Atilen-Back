@@ -1,16 +1,16 @@
-using Atilen.Application.Licensing;
 using System.ComponentModel;
-using FluentValidation;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
+using Atilen.Application.Licensing;
 using Atilen.Application.Players.Invites;
 using Atilen.Domain.Common;
+using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
-using Atilen.Domain.Common.Errors;
+using FluentValidation;
 
 namespace Atilen.Application.Players.JoinSquad;
 

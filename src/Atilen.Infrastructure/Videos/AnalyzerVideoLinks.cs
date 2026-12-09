@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Infrastructure.Identity;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Infrastructure.Videos;
 

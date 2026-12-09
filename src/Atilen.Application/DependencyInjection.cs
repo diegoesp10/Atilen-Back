@@ -1,12 +1,12 @@
-using FluentValidation;
 using Atilen.Application.Abstractions.Errors;
-using Atilen.Application.Sync;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Auth;
 using Atilen.Application.Coaches.Appointments;
 using Atilen.Application.OfficialSheets;
+using Atilen.Application.Sync;
+using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Atilen.Application;
 

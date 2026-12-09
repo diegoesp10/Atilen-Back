@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
+using Atilen.Domain.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Atilen.Domain.Common;
 
 namespace Atilen.Infrastructure.Persistence.Configurations;
 

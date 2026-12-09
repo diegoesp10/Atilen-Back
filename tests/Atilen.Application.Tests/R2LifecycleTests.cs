@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.Extensions.Configuration;
 using Atilen.Infrastructure.Videos;
+using Microsoft.Extensions.Configuration;
 
 namespace Atilen.Application.Tests;
 

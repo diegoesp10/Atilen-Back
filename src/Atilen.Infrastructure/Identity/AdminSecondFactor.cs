@@ -1,13 +1,13 @@
 using System.Security.Cryptography;
+using Atilen.Application.Abstractions.Identity;
+using Atilen.Application.Admin;
+using Atilen.Application.Common;
+using Atilen.Domain.Common.Errors;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Abstractions.Identity;
-using Atilen.Application.Admin;
-using Atilen.Application.Common;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Infrastructure.Identity;
 

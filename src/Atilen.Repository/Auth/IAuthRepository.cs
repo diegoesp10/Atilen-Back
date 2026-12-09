@@ -2,8 +2,8 @@ using Atilen.Application.Auth;
 using Atilen.Application.Auth.ChangePassword;
 using Atilen.Application.Auth.Login;
 using Atilen.Application.Auth.PasswordReset;
-using Atilen.Application.Auth.Verification;
 using Atilen.Application.Auth.Register;
+using Atilen.Application.Auth.Verification;
 using Atilen.Application.Clubs.Invitations;
 using Atilen.Application.Squads;
 

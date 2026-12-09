@@ -1,6 +1,6 @@
+using Atilen.Domain.Federations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Atilen.Domain.Federations;
 
 namespace Atilen.Infrastructure.Persistence.Configurations;
 

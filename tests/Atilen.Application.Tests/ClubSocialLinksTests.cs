@@ -1,6 +1,4 @@
 using System.Reflection;
-using FluentValidation;
-using Microsoft.EntityFrameworkCore;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Clubs;
@@ -10,6 +8,8 @@ using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Infrastructure.Persistence;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Application.Tests;
 

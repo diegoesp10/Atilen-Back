@@ -1,8 +1,6 @@
 using System.Reflection;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Licensing;
-using Atilen.Application.Matches;
 using Atilen.Application.Matches.GetMatch;
 using Atilen.Application.Passes;
 using Atilen.Domain.Clubs;
@@ -15,6 +13,7 @@ using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

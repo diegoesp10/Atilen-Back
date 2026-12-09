@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Globalization;
-using FluentValidation;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
@@ -15,6 +14,7 @@ using Atilen.Domain.Passes;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
+using FluentValidation;
 
 namespace Atilen.Application.Passes;
 

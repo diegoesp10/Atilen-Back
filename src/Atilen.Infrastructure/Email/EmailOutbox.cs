@@ -1,6 +1,6 @@
 using System.Threading.Channels;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Email;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Infrastructure.Email;
 

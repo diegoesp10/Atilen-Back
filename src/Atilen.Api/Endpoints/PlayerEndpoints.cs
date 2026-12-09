@@ -1,6 +1,6 @@
-﻿using Atilen.Hosting;
-using Atilen.Application.Squads.Suggestions;
 using Atilen.Application.Players.JoinSquad;
+using Atilen.Application.Squads.Suggestions;
+using Atilen.Hosting;
 using Atilen.Repository.Players;
 
 namespace Atilen.Api.Endpoints;

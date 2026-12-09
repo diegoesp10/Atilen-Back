@@ -3,9 +3,9 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Atilen.Application.Abstractions.Videos;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Abstractions.Videos;
 
 namespace Atilen.Infrastructure.Videos;
 

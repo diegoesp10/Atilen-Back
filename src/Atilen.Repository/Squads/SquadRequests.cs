@@ -1,9 +1,9 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using Atilen.Application.Squads.FederationRoster;
 using Atilen.Application.Squads.Injuries;
-using Atilen.Application.Squads.Suggestions;
 using Atilen.Application.Squads.ManagePlayers;
 using Atilen.Application.Squads.MatchSheet;
+using Atilen.Application.Squads.Suggestions;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 

@@ -1,12 +1,11 @@
+using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Licensing;
+using Atilen.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Atilen.Application.Abstractions.Messaging;
-using Atilen.Application.Licensing;
-using Atilen.Domain.Licensing;
-using Atilen.Infrastructure.Persistence;
 
 namespace Atilen.Infrastructure.Licensing;
 

@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using FluentValidation;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
@@ -16,6 +15,7 @@ using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Players;
 using Atilen.Domain.Standings;
 using Atilen.Domain.Teams;
+using FluentValidation;
 
 namespace Atilen.Application.Personal;
 

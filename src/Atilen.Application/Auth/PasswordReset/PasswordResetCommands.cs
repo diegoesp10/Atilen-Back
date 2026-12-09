@@ -1,12 +1,12 @@
 using System.ComponentModel;
-using FluentValidation;
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.Email;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Application.Presence;
 using Atilen.Domain.Common.Errors;
+using FluentValidation;
+using Microsoft.Extensions.Logging;
 
 namespace Atilen.Application.Auth.PasswordReset;
 

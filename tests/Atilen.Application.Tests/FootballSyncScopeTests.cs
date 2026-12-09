@@ -1,8 +1,6 @@
 using System.Net;
 using System.Reflection;
 using System.Text;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.FootballData;
 using Atilen.Application.Admin;
 using Atilen.Application.Common;
@@ -13,6 +11,8 @@ using Atilen.Domain.Competitions;
 using Atilen.Domain.Matches;
 using Atilen.Infrastructure.FootballData;
 using Atilen.Infrastructure.FootballData.FutbolAsturiano;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

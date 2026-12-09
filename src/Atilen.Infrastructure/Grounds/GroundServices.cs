@@ -1,21 +1,20 @@
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Grounds;
+using Atilen.Application.Jobs;
+using Atilen.Domain.Grounds;
+using Atilen.Infrastructure.Jobs;
+using Atilen.Infrastructure.Persistence;
+using Atilen.Infrastructure.Persistence.Configurations;
+using Atilen.Infrastructure.RealData;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Abstractions.Messaging;
-using Atilen.Application.Grounds;
-using Atilen.Application.Jobs;
-using Atilen.Domain.Common;
-using Atilen.Domain.Grounds;
-using Atilen.Infrastructure.Jobs;
-using Atilen.Infrastructure.Persistence;
-using Atilen.Infrastructure.Persistence.Configurations;
-using Atilen.Infrastructure.RealData;
 
 namespace Atilen.Infrastructure.Grounds;
 

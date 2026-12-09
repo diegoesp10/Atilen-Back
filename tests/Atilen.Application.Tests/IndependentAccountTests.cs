@@ -1,5 +1,4 @@
 using System.Reflection;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Auth;
 using Atilen.Application.Auth.Register;
@@ -28,6 +27,7 @@ using Atilen.Domain.Standings;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Trainings;
 using Atilen.Domain.Videos;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 
@@ -473,11 +473,12 @@ public class IndependentAccountTests
                 (nameof(ICoachStore.Add), args => Run(() => Coaches.Add((Coach)args[0]!))),
                 (nameof(ICoachStore.GetByUserIdAsync), args => Task.FromResult(Coaches.FirstOrDefault(c => c.UserId == (Guid)args[0]!))));
             // Con club se canjea un código; sin club, nada de eso: solo la prueba de su licencia.
-            var licenses = Fake<ILicenseGate>((nameof(ILicenseGate.StartIndividualTrialAsync), args =>
+            Func<object?[], object?> startTrial = args =>
             {
                 Trials.Add(((LicenseHolder)args[0]!, (Guid)args[1]!));
                 return Task.FromResult(AccountLicense.StartForCoach(Guid.NewGuid(), Today, 30, Now));
-            }));
+            };
+            var licenses = Fake<ILicenseGate>((nameof(ILicenseGate.StartIndividualTrialAsync), startTrial));
             var appointments = Fake<ICoachAppointmentStore>();
             var squads = Fake<ISquadStore>();
             var teams = Fake<ITeamStore>();

@@ -1,6 +1,6 @@
+using Atilen.Domain.Matches;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Atilen.Domain.Matches;
 
 namespace Atilen.Infrastructure.Persistence.Configurations;
 

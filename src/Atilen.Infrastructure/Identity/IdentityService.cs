@@ -1,15 +1,15 @@
 using System.Globalization;
+using Atilen.Application.Abstractions.Identity;
+using Atilen.Application.Auth;
+using Atilen.Application.Common;
+using Atilen.Domain.Common.Errors;
+using Atilen.Infrastructure.FootballData.FutbolAsturiano;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Abstractions.Identity;
-using Atilen.Application.Auth;
-using Atilen.Application.Common;
-using Atilen.Domain.Common.Errors;
-using Atilen.Infrastructure.FootballData.FutbolAsturiano;
 
 namespace Atilen.Infrastructure.Identity;
 

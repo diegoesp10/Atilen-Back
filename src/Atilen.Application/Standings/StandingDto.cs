@@ -1,7 +1,6 @@
+using Atilen.Application.Teams;
 using Atilen.Domain.Standings;
 using Atilen.Domain.Teams;
-
-using Atilen.Application.Teams;
 
 namespace Atilen.Application.Standings;
 

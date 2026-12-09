@@ -1,25 +1,22 @@
 using System.ComponentModel;
-using FluentValidation;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Auth.Verification;
-using FluentValidation.Results;
-using Atilen.Application.Clubs;
 using Atilen.Application.Clubs.Catalog;
 using Atilen.Application.Clubs.Invitations;
-using Microsoft.Extensions.Options;
-using Atilen.Application.Coaches;
 using Atilen.Application.Coaches.Appointments;
 using Atilen.Application.Common;
-using Atilen.Application.Players;
 using Atilen.Application.Players.Invites;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
+using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Licensing;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
-using Atilen.Domain.Common.Errors;
+using FluentValidation;
+using FluentValidation.Results;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Auth.Register;
 

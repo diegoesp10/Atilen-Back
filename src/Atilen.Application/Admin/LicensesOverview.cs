@@ -1,6 +1,6 @@
 using Atilen.Application.Abstractions.Messaging;
-using Atilen.Application.Licensing;
 using Atilen.Application.Common;
+using Atilen.Application.Licensing;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Licensing;

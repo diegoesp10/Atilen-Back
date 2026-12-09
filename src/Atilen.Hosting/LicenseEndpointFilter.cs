@@ -1,8 +1,8 @@
+using Atilen.Application.Abstractions.Identity;
+using Atilen.Application.Licensing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Atilen.Application.Abstractions.Identity;
-using Atilen.Application.Licensing;
 
 namespace Atilen.Hosting;
 

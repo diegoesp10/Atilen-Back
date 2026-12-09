@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Common;
 using Atilen.Domain.Clubs;

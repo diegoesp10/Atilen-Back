@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Auth;
 using Atilen.Application.Auth.Invite;
@@ -20,6 +19,7 @@ using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Application.Tests;
 

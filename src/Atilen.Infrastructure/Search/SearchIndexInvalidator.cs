@@ -1,6 +1,4 @@
 using System.Runtime.CompilerServices;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Atilen.Application.Common;
 using Atilen.Application.Search;
 using Atilen.Domain.Clubs;
@@ -14,6 +12,8 @@ using Atilen.Domain.Sanctions;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Standings;
 using Atilen.Domain.Teams;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Atilen.Infrastructure.Search;
 

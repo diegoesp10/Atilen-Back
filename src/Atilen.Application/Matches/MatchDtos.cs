@@ -1,10 +1,9 @@
 using Atilen.Application.Performances;
 using Atilen.Application.Squads.TeamStats;
+using Atilen.Application.Teams;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
-
-using Atilen.Application.Teams;
 
 namespace Atilen.Application.Matches;
 

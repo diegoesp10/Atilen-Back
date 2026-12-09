@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
@@ -6,11 +5,11 @@ using Atilen.Application.Matches;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
-using Atilen.Domain.Competitions;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Reschedules;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
+using Microsoft.Extensions.Logging;
 
 namespace Atilen.Application.Reschedules;
 

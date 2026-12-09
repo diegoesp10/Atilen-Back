@@ -1,5 +1,4 @@
-﻿using System.Text;
-using Microsoft.Extensions.Options;
+using System.Text;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
@@ -7,6 +6,7 @@ using Atilen.Application.Videos;
 using Atilen.Domain.Highlights;
 using Atilen.Domain.Videos;
 using Atilen.Infrastructure.Videos;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

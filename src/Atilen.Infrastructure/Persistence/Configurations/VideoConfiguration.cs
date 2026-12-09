@@ -1,13 +1,13 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Atilen.Domain.Coaches;
 using Atilen.Domain.Clubs;
+using Atilen.Domain.Coaches;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Atilen.Infrastructure.Persistence.Configurations;
 

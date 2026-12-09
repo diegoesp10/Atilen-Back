@@ -7,9 +7,9 @@ using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Amazon.S3.Transfer;
+using Atilen.Application.Abstractions.Videos;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Abstractions.Videos;
 
 namespace Atilen.Infrastructure.Videos;
 

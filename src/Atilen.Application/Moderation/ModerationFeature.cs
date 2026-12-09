@@ -1,6 +1,4 @@
 using System.ComponentModel;
-using FluentValidation;
-using FluentValidation.Results;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
@@ -12,6 +10,8 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.Moderation;
 using Atilen.Domain.Referees;
 using Atilen.Domain.Teams;
+using FluentValidation;
+using FluentValidation.Results;
 
 namespace Atilen.Application.Moderation;
 

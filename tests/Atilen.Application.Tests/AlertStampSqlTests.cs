@@ -1,8 +1,8 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Domain.Alerts;
 using Atilen.Domain.Players;
 using Atilen.Infrastructure.Alerts;
 using Atilen.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Application.Tests;
 

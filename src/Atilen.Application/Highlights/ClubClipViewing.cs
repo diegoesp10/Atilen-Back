@@ -1,4 +1,3 @@
-using FluentValidation;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Videos;
@@ -7,6 +6,7 @@ using Atilen.Application.Videos;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Highlights;
+using FluentValidation;
 
 namespace Atilen.Application.Highlights;
 

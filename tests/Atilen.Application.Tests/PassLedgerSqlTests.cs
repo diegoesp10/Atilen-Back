@@ -1,11 +1,11 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Atilen.Application.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Passes;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.Persistence.Stores;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Atilen.Application.Tests;
 

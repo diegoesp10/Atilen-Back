@@ -3,12 +3,12 @@ using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Application.Matches;
 using Atilen.Domain.Clubs;
+using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Matches;
 using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Performances;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Application.Squads.Matches;
 

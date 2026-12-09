@@ -1,13 +1,10 @@
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Data.SqlClient;
 using Atilen.Application.Common;
-using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
+using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
+using Atilen.Domain.Licensing;
 using Atilen.Domain.Matches;
 using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Performances;
@@ -17,8 +14,11 @@ using Atilen.Domain.Squads;
 using Atilen.Domain.Standings;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
-using Atilen.Domain.Licensing;
 using Atilen.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Infrastructure.Persistence;
 

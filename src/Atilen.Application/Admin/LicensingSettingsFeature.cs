@@ -1,10 +1,10 @@
 using System.ComponentModel;
-using FluentValidation;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Licensing;
 using Atilen.Domain.Common;
 using Atilen.Domain.Licensing;
+using FluentValidation;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Admin;
 

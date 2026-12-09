@@ -1,6 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Jobs;
 using Atilen.Application.OfficialSheets;
@@ -8,6 +5,9 @@ using Atilen.Application.Sync;
 using Atilen.Domain.Competitions;
 using Atilen.Infrastructure.Jobs;
 using Atilen.Infrastructure.RealData;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Atilen.Infrastructure.FootballData;
 

@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using FluentValidation;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Teams;
@@ -9,6 +8,7 @@ using Atilen.Application.Common;
 using Atilen.Application.Teams;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
+using FluentValidation;
 
 namespace Atilen.Application.Clubs.Roster;
 

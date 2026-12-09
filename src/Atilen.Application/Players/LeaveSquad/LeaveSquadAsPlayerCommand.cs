@@ -3,9 +3,9 @@ using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Application.Highlights;
 using Atilen.Domain.Common;
+using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Application.Players.LeaveSquad;
 

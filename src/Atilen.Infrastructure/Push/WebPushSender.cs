@@ -1,13 +1,13 @@
 using System.Buffers.Text;
 using System.Net;
 using System.Text.Json;
+using Atilen.Application.Abstractions.Push;
+using Atilen.Application.Push;
+using Atilen.Domain.Push;
 using Lib.Net.Http.WebPush;
 using Lib.Net.Http.WebPush.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Abstractions.Push;
-using Atilen.Application.Push;
-using Atilen.Domain.Push;
 using AppPushMessage = Atilen.Application.Abstractions.Push.PushMessage;
 using LibPushMessage = Lib.Net.Http.WebPush.PushMessage;
 

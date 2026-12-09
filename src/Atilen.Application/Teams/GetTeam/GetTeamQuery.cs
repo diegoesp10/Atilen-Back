@@ -8,13 +8,13 @@ using Atilen.Application.Teams.Roster;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
+using Atilen.Domain.Common.Errors;
+using Atilen.Domain.Competitions;
 using Atilen.Domain.Matches;
 using Atilen.Domain.OfficialSheets;
-using Atilen.Domain.Competitions;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Standings;
 using Atilen.Domain.Teams;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Application.Teams.GetTeam;
 
@@ -74,7 +74,9 @@ internal sealed class GetTeamHandler(
         var club = await clubs.GetByTeamAsync(team.Id, cancellationToken);
         return shared with
         {
-            Roster = roster, Squad = squadDto, ClubVerifiedAt = club?.VerifiedAt,
+            Roster = roster,
+            Squad = squadDto,
+            ClubVerifiedAt = club?.VerifiedAt,
             ClubSocialLinks = Clubs.ClubSocialLinksDto.OrNull(club?.SocialLinks),
         };
     }

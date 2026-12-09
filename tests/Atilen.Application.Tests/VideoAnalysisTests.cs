@@ -1,8 +1,5 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
-using Atilen.Application.Common;
 using Atilen.Application.Jobs;
 using Atilen.Application.Squads.MatchSheet;
 using Atilen.Application.Squads.TeamStats;
@@ -13,6 +10,8 @@ using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
 using Atilen.Infrastructure.Videos;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

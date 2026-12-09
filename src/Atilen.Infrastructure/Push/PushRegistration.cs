@@ -1,9 +1,9 @@
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Atilen.Application.Abstractions.Push;
 using Atilen.Application.Push;
 using Atilen.Domain.Push;
 using Atilen.Infrastructure.Teams;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Atilen.Infrastructure.Push;
 

@@ -1,8 +1,8 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Application.Common;
 using Atilen.Application.Jobs;
 using Atilen.Infrastructure.Jobs;
 using Atilen.Infrastructure.RealData;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Application.Tests;
 

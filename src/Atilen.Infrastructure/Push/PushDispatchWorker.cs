@@ -1,12 +1,12 @@
 using System.Runtime.CompilerServices;
+using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Push;
+using Atilen.Domain.Alerts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Atilen.Application.Abstractions.Messaging;
-using Atilen.Application.Push;
-using Atilen.Domain.Alerts;
 
 namespace Atilen.Infrastructure.Push;
 

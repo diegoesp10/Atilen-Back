@@ -1,6 +1,6 @@
-using Atilen.Application.Teams;
 using Atilen.Application.Common;
 using Atilen.Application.Squads;
+using Atilen.Application.Teams;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Squads;

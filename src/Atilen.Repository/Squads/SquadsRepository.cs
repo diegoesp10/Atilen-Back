@@ -1,6 +1,5 @@
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Clubs.ManageTeams;
-using Atilen.Domain.Squads;
 using Atilen.Application.OfficialSheets;
 using Atilen.Application.Squads;
 using Atilen.Application.Squads.Charts;
@@ -15,6 +14,7 @@ using Atilen.Application.Squads.Settings;
 using Atilen.Application.Squads.Stats;
 using Atilen.Application.Squads.Suggestions;
 using Atilen.Application.Squads.TeamStats;
+using Atilen.Domain.Squads;
 
 namespace Atilen.Repository.Squads;
 

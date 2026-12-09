@@ -1,8 +1,7 @@
 using System.Runtime.CompilerServices;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
-
 using Atilen.Infrastructure.Videos;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 

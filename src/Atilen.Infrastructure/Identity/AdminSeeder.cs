@@ -1,8 +1,8 @@
+using Atilen.Application.Abstractions.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Abstractions.Identity;
 
 namespace Atilen.Infrastructure.Identity;
 

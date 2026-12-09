@@ -1,10 +1,10 @@
+using Atilen.Application.Abstractions.Videos;
+using Atilen.Application.Jobs;
+using Atilen.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Atilen.Application.Abstractions.Videos;
-using Atilen.Application.Jobs;
-using Atilen.Infrastructure.Persistence;
 
 namespace Atilen.Infrastructure.Jobs;
 

@@ -1,9 +1,9 @@
 using System.ComponentModel;
-using FluentValidation;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Federations;
+using FluentValidation;
 
 namespace Atilen.Application.Federations;
 

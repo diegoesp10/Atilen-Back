@@ -1,5 +1,4 @@
 using Atilen.Application.Clubs.Catalog;
-using Atilen.Domain.Teams;
 
 namespace Atilen.Application.Tests;
 

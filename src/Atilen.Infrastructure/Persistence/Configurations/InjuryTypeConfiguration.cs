@@ -1,7 +1,7 @@
+using Atilen.Domain.Squads;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Atilen.Domain.Squads;
 
 namespace Atilen.Infrastructure.Persistence.Configurations;
 

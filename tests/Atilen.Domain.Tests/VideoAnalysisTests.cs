@@ -1,7 +1,7 @@
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
-using Atilen.Domain.Squads;
 using Atilen.Domain.Performances;
+using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
 

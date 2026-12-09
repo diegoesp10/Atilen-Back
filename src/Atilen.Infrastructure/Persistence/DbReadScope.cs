@@ -1,5 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Application.Abstractions.Messaging;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Infrastructure.Persistence;
 

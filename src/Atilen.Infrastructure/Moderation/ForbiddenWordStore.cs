@@ -1,8 +1,8 @@
+using Atilen.Domain.Moderation;
+using Atilen.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.Extensions.Caching.Memory;
-using Atilen.Domain.Moderation;
-using Atilen.Infrastructure.Persistence;
 
 namespace Atilen.Infrastructure.Moderation;
 

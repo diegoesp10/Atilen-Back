@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Videos.Processing;
 using Atilen.Domain.Common;
@@ -7,6 +5,7 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
 using Atilen.Infrastructure.Videos;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Atilen.Application.Tests;
 

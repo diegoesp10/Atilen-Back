@@ -5,13 +5,13 @@ using Atilen.Application.Matches;
 using Atilen.Application.Performances;
 using Atilen.Application.Stats;
 using Atilen.Domain.Clubs;
+using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Performances;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
-using Atilen.Domain.Common.Errors;
 
 namespace Atilen.Application.Squads.Charts;
 

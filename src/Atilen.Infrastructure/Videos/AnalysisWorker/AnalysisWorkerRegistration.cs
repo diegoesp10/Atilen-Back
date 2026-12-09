@@ -1,13 +1,13 @@
 using System.Net;
 using System.Net.Http.Headers;
+using Atilen.Application.Abstractions.Videos;
+using Atilen.Application.Videos.Analysis;
+using Atilen.Domain.Videos;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using Atilen.Application.Abstractions.Videos;
-using Atilen.Application.Videos.Analysis;
-using Atilen.Domain.Videos;
 
 namespace Atilen.Infrastructure.Videos.AnalysisWorker;
 

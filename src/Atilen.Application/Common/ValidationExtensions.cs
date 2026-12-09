@@ -1,5 +1,5 @@
-using FluentValidation;
 using Atilen.Domain.Common.Errors;
+using FluentValidation;
 
 namespace Atilen.Application.Common;
 

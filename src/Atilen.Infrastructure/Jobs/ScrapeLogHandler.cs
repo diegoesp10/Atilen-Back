@@ -1,7 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.RealData;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Atilen.Infrastructure.Jobs;
 

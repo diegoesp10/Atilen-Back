@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Domain.Highlights;
 using Atilen.Domain.Referees;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Infrastructure.Persistence.Stores;
 

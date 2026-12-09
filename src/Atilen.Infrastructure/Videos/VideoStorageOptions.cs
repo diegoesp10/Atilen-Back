@@ -1,5 +1,5 @@
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Infrastructure.Videos;
 

@@ -1,6 +1,4 @@
 using System.ComponentModel;
-using FluentValidation;
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Videos;
@@ -14,6 +12,8 @@ using Atilen.Domain.Passes;
 using Atilen.Domain.Players;
 using Atilen.Domain.Squads;
 using Atilen.Domain.Videos;
+using FluentValidation;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Videos;
 

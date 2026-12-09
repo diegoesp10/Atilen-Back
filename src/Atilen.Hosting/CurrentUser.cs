@@ -1,7 +1,7 @@
 using System.Security.Claims;
+using Atilen.Application.Abstractions.Identity;
 using Microsoft.AspNetCore.Http;
 using Microsoft.IdentityModel.JsonWebTokens;
-using Atilen.Application.Abstractions.Identity;
 
 namespace Atilen.Hosting;
 

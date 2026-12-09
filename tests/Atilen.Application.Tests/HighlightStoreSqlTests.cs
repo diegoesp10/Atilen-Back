@@ -1,10 +1,10 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Highlights;
 using Atilen.Domain.Players;
 using Atilen.Domain.Videos;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.Persistence.Stores;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Application.Tests;
 

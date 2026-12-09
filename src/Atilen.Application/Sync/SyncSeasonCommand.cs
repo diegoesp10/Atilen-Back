@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.FootballData;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Teams;
@@ -8,6 +7,7 @@ using Atilen.Domain.Competitions;
 using Atilen.Domain.Matches;
 using Atilen.Domain.Standings;
 using Atilen.Domain.Teams;
+using Microsoft.Extensions.Logging;
 
 namespace Atilen.Application.Sync;
 

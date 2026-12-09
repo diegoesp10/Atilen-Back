@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Atilen.Domain.Common;
 using Atilen.Domain.Competitions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Infrastructure.Persistence.Stores;
 

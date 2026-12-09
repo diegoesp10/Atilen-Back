@@ -1,6 +1,5 @@
 using System.Reflection;
 using Atilen.Application.Abstractions.Identity;
-using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Common;
 using Atilen.Application.Licensing;
 using Atilen.Application.Moderation;

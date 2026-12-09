@@ -1,10 +1,10 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Jobs;
 using Atilen.Application.Stats.PreviewAccuracy;
 using Atilen.Infrastructure.Jobs;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Atilen.Infrastructure.Stats;
 

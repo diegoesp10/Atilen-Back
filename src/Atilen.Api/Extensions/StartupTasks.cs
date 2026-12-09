@@ -1,9 +1,9 @@
-using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Teams;
-using Atilen.Application.Teams;
 using Atilen.Application.Performances.RecalculateRatings;
+using Atilen.Application.Teams;
 using Atilen.Application.Videos;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Api.Extensions;
 

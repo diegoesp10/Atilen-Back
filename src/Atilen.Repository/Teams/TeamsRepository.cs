@@ -3,8 +3,8 @@ using Atilen.Application.Abstractions.Teams;
 using Atilen.Application.Matches;
 using Atilen.Application.Matches.ListTeamMatches;
 using Atilen.Application.Teams;
-using Atilen.Application.Teams.GetTeam;
 using Atilen.Application.Teams.GetRosterPhoto;
+using Atilen.Application.Teams.GetTeam;
 using Atilen.Application.Teams.GetTeamCrest;
 using Atilen.Application.Teams.ListTeams;
 
