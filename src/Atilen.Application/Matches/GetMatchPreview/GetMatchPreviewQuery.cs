@@ -15,103 +15,6 @@ namespace Atilen.Application.Matches.GetMatchPreview;
 
 public sealed record GetMatchPreviewQuery(Guid MatchId) : IQuery<MatchPreviewDto>;
 
-public sealed record MatchPreviewDto(
-    MatchDto Match,
-    string CompetitionName,
-    TeamPreviewDto Home,
-    TeamPreviewDto Away,
-    PredictionDto Prediction,
-    IReadOnlyList<string> DataNotes,
-    [property: System.ComponentModel.Description("Hasta cuándo cuentan los datos: el inicio del partido. Solo entra lo jugado antes (la previa de la jornada 1 no sabe nada de la 10).")]
-    DateTimeOffset? AsOf = null,
-    [property: System.ComponentModel.Description("Partidos de la liga jugados antes de este, en los que se basa la previa.")]
-    int LeagueMatchesBefore = 0,
-    [property: System.ComponentModel.Description("true si la clasificación se ha calculado con los resultados anteriores al partido (partido ya jugado o con jornadas posteriores ya disputadas); false si es la oficial de hoy.")]
-    bool TableFromResults = false,
-    [property: System.ComponentModel.Description("Enfrentamientos anteriores entre los dos equipos, de esta temporada y de las pasadas que estén guardadas.")]
-    HeadToHeadDto? HeadToHead = null);
-
-public sealed record HeadToHeadDto(
-    int Played,
-    [property: System.ComponentModel.Description("Victorias del local de este partido (jugara donde jugara aquellos).")]
-    int HomeWins,
-    int Draws,
-    int AwayWins,
-    int HomeGoals,
-    int AwayGoals,
-    [property: System.ComponentModel.Description("Temporadas distintas con algún enfrentamiento.")]
-    int Seasons,
-    [property: System.ComponentModel.Description("Del más reciente al más antiguo.")]
-    IReadOnlyList<HeadToHeadMatchDto> Matches);
-
-public sealed record HeadToHeadMatchDto(
-    Guid MatchId,
-    string SeasonLabel,
-    string CompetitionName,
-    int Matchday,
-    DateTimeOffset KickoffAt,
-    TeamRefDto HomeTeam,
-    TeamRefDto AwayTeam,
-    int HomeGoals,
-    int AwayGoals,
-    [property: System.ComponentModel.Description("Resultado para el local de este partido: W, D o L.")]
-    string Outcome,
-    [property: System.ComponentModel.Description("De la misma temporada y liga que este partido.")]
-    bool SameSeason);
-
-public sealed record TeamPreviewDto(
-    TeamRefDto Team,
-    int? Position,
-    int Played,
-    int Won,
-    int Drawn,
-    int Lost,
-    int GoalsFor,
-    int GoalsAgainst,
-    int Points,
-    double PointsPerMatch,
-    double GoalsForPerMatch,
-    double GoalsAgainstPerMatch,
-    VenueRecordDto AtVenue,
-    IReadOnlyList<FormResultDto> Form,
-    int OfficialSheets,
-    IReadOnlyList<PreviewPlayerDto> InFormPlayers,
-    SetPiecesDto SetPieces);
-
-public sealed record VenueRecordDto(string Label, int Played, int Won, int Drawn, int Lost, int GoalsFor, int GoalsAgainst);
-
-public sealed record FormResultDto(
-    Guid MatchId, int Matchday, string OpponentName, bool Home, int GoalsFor, int GoalsAgainst, string Outcome, Guid OpponentId, string? OpponentCrestUrl);
-
-public sealed record PreviewPlayerDto(
-    string Name,
-    [property: System.ComponentModel.Description("El dorsal que más ha llevado en los partidos que ha jugado, según las actas oficiales.")]
-    int? ShirtNumber,
-    int Matches,
-    int Started,
-    int Minutes,
-    int Goals,
-    int PenaltyGoals,
-    int YellowCards,
-    int RedCards,
-    int GoalsLastThree,
-    double FormScore,
-    [property: System.ComponentModel.Description("Foto de su ficha en la plantilla del equipo (mismo nombre), si la tiene.")]
-    string? PhotoUrl);
-
-public sealed record SetPiecesDto(int PenaltyGoalsFor, int PenaltyGoalsAgainst, int OwnGoalsFor, int OwnGoalsAgainst, int YellowCards, int RedCards);
-
-public sealed record PredictionDto(
-    double HomeWin,
-    double Draw,
-    double AwayWin,
-    double ExpectedHomeGoals,
-    double ExpectedAwayGoals,
-    string MostLikelyScore,
-    IReadOnlyList<string> Reasons,
-    [property: System.ComponentModel.Description("El resultado que da la previa: el más probable (a igualdad, el local antes que el visitante y este antes que el empate). Con él se cuentan sus aciertos.")]
-    PreviewPick Pick);
-
 internal sealed class GetMatchPreviewHandler(
     ICurrentUser currentUser,
     IMatchStore matches,
@@ -121,8 +24,6 @@ internal sealed class GetMatchPreviewHandler(
     IOfficialSheetStore sheets,
     ILicenseGate licenses) : IQueryHandler<GetMatchPreviewQuery, MatchPreviewDto>
 {
-    private const int FormMatches = 5;
-
     public async Task<MatchPreviewDto> Handle(GetMatchPreviewQuery query, CancellationToken cancellationToken)
     {
         if (!currentUser.IsAuthenticated)
@@ -166,7 +67,7 @@ internal sealed class GetMatchPreviewHandler(
         var home = await BuildTeamAsync(match.HomeTeamId, isHome: true, match, played, table, teamMap, cancellationToken);
         var away = await BuildTeamAsync(match.AwayTeamId, isHome: false, match, played, table, teamMap, cancellationToken);
         var headToHead = await HeadToHeadAsync(match, asOf, teamMap, cancellationToken);
-        var prediction = Predict(home, away, league, headToHead, match);
+        var prediction = PreviewPrediction.Predict(home, away, league, headToHead, match);
 
         var notes = new List<string>
         {
@@ -261,7 +162,7 @@ internal sealed class GetMatchPreviewHandler(
             venueMatches.Sum(m => m.GoalsFor(teamId) ?? 0),
             venueMatches.Sum(m => m.GoalsAgainst(teamId) ?? 0));
 
-        var form = mine.TakeLast(FormMatches)
+        var form = mine.TakeLast(PreviewPrediction.FormMatches)
             .Select(m => new FormResultDto(
                 m.Id, m.Matchday, teamMap.GetValueOrDefault(m.OpponentOf(teamId))?.Name ?? "Rival", m.IsHome(teamId),
                 m.GoalsFor(teamId) ?? 0, m.GoalsAgainst(teamId) ?? 0, Outcome(m, teamId),
@@ -343,67 +244,8 @@ internal sealed class GetMatchPreviewHandler(
         return (players, new SetPiecesDto(penFor, penAgainst, ownFor, ownAgainst, yellow, red), available.Count);
     }
 
-    private static PredictionDto Predict(TeamPreviewDto home, TeamPreviewDto away, LeagueAverages league, HeadToHeadDto headToHead, Match match)
-    {
-        var odds = PreviewModel.Predict(
-            new TeamGoals(home.Played, home.GoalsFor, home.GoalsAgainst), new TeamGoals(away.Played, away.GoalsFor, away.GoalsAgainst), league);
-        var (homeAttack, homeDefence, awayAttack, awayDefence) = (odds.HomeAttack, odds.HomeDefence, odds.AwayAttack, odds.AwayDefence);
-
-        var reasons = new List<string>();
-        var homeName = home.Team.Name;
-        var awayName = away.Team.Name;
-
-        if (home.Played > 0 && away.Played > 0)
-        {
-            reasons.Add(home.PointsPerMatch >= away.PointsPerMatch
-                ? $"{homeName} suma {home.PointsPerMatch:0.00} puntos por partido ({Ordinal(home.Position)}) frente a {away.PointsPerMatch:0.00} de {awayName} ({Ordinal(away.Position)})."
-                : $"{awayName} suma {away.PointsPerMatch:0.00} puntos por partido ({Ordinal(away.Position)}) frente a {home.PointsPerMatch:0.00} de {homeName} ({Ordinal(home.Position)}).");
-
-            reasons.Add(homeAttack >= awayAttack
-                ? $"Ataque: {homeName} marca {home.GoalsForPerMatch:0.00} goles por partido ({Pct(homeAttack)} de la media de la liga) y {awayName} {away.GoalsForPerMatch:0.00}."
-                : $"Ataque: {awayName} marca {away.GoalsForPerMatch:0.00} goles por partido ({Pct(awayAttack)} de la media de la liga) y {homeName} {home.GoalsForPerMatch:0.00}.");
-
-            reasons.Add(homeDefence <= awayDefence
-                ? $"Defensa: {homeName} encaja {home.GoalsAgainstPerMatch:0.00} por partido y {awayName} {away.GoalsAgainstPerMatch:0.00}."
-                : $"Defensa: {awayName} encaja {away.GoalsAgainstPerMatch:0.00} por partido y {homeName} {home.GoalsAgainstPerMatch:0.00}.");
-        }
-
-        if (league.HomeWinRate > 0)
-            reasons.Add($"En esta liga el local gana el {league.HomeWinRate:P0} de los partidos (media de {league.HomeGoals:0.00} goles el local y {league.AwayGoals:0.00} el visitante).");
-
-        if (home.AtVenue.Played > 0)
-            reasons.Add($"{homeName} en casa: {home.AtVenue.Won}V-{home.AtVenue.Drawn}E-{home.AtVenue.Lost}D, {home.AtVenue.GoalsFor}:{home.AtVenue.GoalsAgainst} en goles.");
-        if (away.AtVenue.Played > 0)
-            reasons.Add($"{awayName} fuera: {away.AtVenue.Won}V-{away.AtVenue.Drawn}E-{away.AtVenue.Lost}D, {away.AtVenue.GoalsFor}:{away.AtVenue.GoalsAgainst} en goles.");
-
-        if (home.Form.Count > 0 || away.Form.Count > 0)
-            reasons.Add($"Forma reciente (últimos {FormMatches}): {homeName} {FormLabel(home.Form)} · {awayName} {FormLabel(away.Form)}.");
-
-        if (headToHead.Matches.FirstOrDefault() is { } last)
-        {
-            var record = headToHead.Played == 1
-                ? "un enfrentamiento anterior"
-                : $"{headToHead.Played} enfrentamientos anteriores ({homeName} {headToHead.HomeWins} {(headToHead.HomeWins == 1 ? "victoria" : "victorias")}, {headToHead.Draws} {(headToHead.Draws == 1 ? "empate" : "empates")}, {awayName} {headToHead.AwayWins})";
-            reasons.Add($"Precedentes: {record}; el último, {(last.SameSeason ? "esta temporada" : last.SeasonLabel)} (jornada {last.Matchday}): {last.HomeTeam.Name} {last.HomeGoals}-{last.AwayGoals} {last.AwayTeam.Name}.");
-        }
-
-        var hot = away.InFormPlayers.FirstOrDefault();
-        if (hot is not null && hot.Goals > 0)
-            reasons.Add($"Peligro rival: {hot.Name} lleva {hot.Goals} goles ({hot.GoalsLastThree} en los tres últimos partidos con acta).");
-
-        return new PredictionDto(
-            odds.HomeWin, odds.Draw, odds.AwayWin, odds.ExpectedHomeGoals, odds.ExpectedAwayGoals, odds.MostLikelyScore, reasons, odds.Pick);
-    }
-
-    private static string Pct(double strength) => $"{strength:P0}";
-
-    private static string Ordinal(int? position) => position is null ? "sin clasificar" : $"{position}º";
-
     private static string Outcome(Match m, Guid teamId) =>
         m.GoalsFor(teamId) > m.GoalsAgainst(teamId) ? "W" : m.GoalsFor(teamId) == m.GoalsAgainst(teamId) ? "D" : "L";
-
-    private static string FormLabel(IReadOnlyList<FormResultDto> form) =>
-        form.Count == 0 ? "sin partidos" : string.Concat(form.Select(f => f.Outcome switch { "W" => "V", "D" => "E", _ => "D" })) + $" ({form.Sum(f => f.Outcome switch { "W" => 3, "D" => 1, _ => 0 })} pts)";
 
     private sealed class Accumulator(string name)
     {
