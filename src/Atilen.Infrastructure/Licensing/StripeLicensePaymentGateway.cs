@@ -1,7 +1,5 @@
 using System.Globalization;
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Atilen.Application.Licensing;
 using Atilen.Domain.Common;
@@ -29,14 +27,6 @@ internal sealed class StripeLicensePaymentGateway(HttpClient http, IOptions<Lice
     // Stripe exige que trial_end esté al menos 48 h en el futuro.
     private static readonly TimeSpan MinimumTrial = TimeSpan.FromHours(49);
 
-    // Marca de cada línea en los productos que crea la app (product metadata «item»).
-    private const string ClubItem = "club";
-    private const string StaffSeatItem = "staff_seat";
-    private const string IndividualPlayerItem = "individual_player";
-    private const string IndividualCoachItem = "individual_coach";
-    private const string StoragePackItem = "storage_pack";
-    private const string TeamItem = "team";
-
     public string Provider => "stripe";
 
     public bool RenewsByWebhook => true;
@@ -57,18 +47,18 @@ internal sealed class StripeLicensePaymentGateway(HttpClient http, IOptions<Lice
             new("billing_address_collection", "required"),
             new("tax_id_collection[enabled]", "true"),
             new("metadata[license_id]", request.LicenseId.ToString()),
-            new("metadata[holder]", HolderKey(request.Holder)),
+            new("metadata[holder]", StripeForm.HolderKey(request.Holder)),
             new("metadata[holder_id]", request.HolderId.ToString()),
             new("subscription_data[metadata][license_id]", request.LicenseId.ToString()),
-            new("subscription_data[metadata][holder]", HolderKey(request.Holder)),
+            new("subscription_data[metadata][holder]", StripeForm.HolderKey(request.Holder)),
             new("subscription_data[metadata][holder_id]", request.HolderId.ToString()),
-            new("subscription_data[description]", $"{Subscription(request.Item, request.AddOns)} · {request.HolderName}"),
+            new("subscription_data[description]", $"{StripeForm.Subscription(request.Item, request.AddOns)} · {request.HolderName}"),
         };
 
         var index = 0;
-        AddLineItem(form, index++, settings.For(request.Item), request.Interval, 1, request.Currency);
+        StripeForm.AddLineItem(form, index++, settings.For(request.Item), request.Interval, 1, request.Currency);
         foreach (var addOn in LicenseAddOns.Items.Where(i => request.AddOns.Quantity(i) > 0))
-            AddLineItem(form, index++, settings.For(addOn), request.Interval, request.AddOns.Quantity(addOn), request.Currency);
+            StripeForm.AddLineItem(form, index++, settings.For(addOn), request.Interval, request.AddOns.Quantity(addOn), request.Currency);
 
         if (request.DeferUntil is { } deferUntil)
         {
@@ -129,7 +119,7 @@ internal sealed class StripeLicensePaymentGateway(HttpClient http, IOptions<Lice
         var form = new List<KeyValuePair<string, string>> { new("proration_behavior", "none") };
 
         form.Add(new("items[0][id]", lines.Main.Id));
-        AddItemPrice(form, 0, settings.For(item), interval, lines.Main.ProductId, settings.Currency);
+        StripeForm.AddItemPrice(form, 0, settings.For(item), interval, lines.Main.ProductId, settings.Currency);
         if (item == LicenseItem.Club)
         {
             var index = 1;
@@ -144,19 +134,11 @@ internal sealed class StripeLicensePaymentGateway(HttpClient http, IOptions<Lice
     {
         var settings = await catalog.GetAsync(cancellationToken);
         var lines = await LinesAsync(change.SubscriptionRef, settings, cancellationToken);
-        var form = MidPeriodForm(change.ChargeNowCents, SubscriptionChanges.For(change.Item));
+        var form = StripeForm.MidPeriodForm(change.ChargeNowCents, SubscriptionChanges.For(change.Item));
         await AddQuantityLineAsync(form, 0, lines.AddOn(change.Item), change.Item, change.Quantity, settings, lines.Interval, cancellationToken);
 
         using var _ = await SendAsync(HttpMethod.Post, $"v1/subscriptions/{Uri.EscapeDataString(change.SubscriptionRef)}", form, cancellationToken);
     }
-
-    // Con un periodo pagado, lo añadido se cobra ya (always_invoice); «last_change» queda en la metadata de la suscripción
-    // y la factura la copia, para saber si es de técnicos, de equipos o de espacio.
-    private static List<KeyValuePair<string, string>> MidPeriodForm(int chargeNowCents, string change) =>
-    [
-        new("proration_behavior", chargeNowCents > 0 ? "always_invoice" : "none"),
-        new("metadata[last_change]", change),
-    ];
 
     public ReceivedWebhook ReadWebhook(string payload, string? signature)
     {
@@ -252,7 +234,7 @@ internal sealed class StripeLicensePaymentGateway(HttpClient http, IOptions<Lice
         if (priceId is not null && (priceId == configured.StripeMonthlyPriceId || priceId == configured.StripeYearlyPriceId)) return true;
         return product.ValueKind == JsonValueKind.Object
             && product.TryGetProperty("metadata", out var metadata) && metadata.ValueKind == JsonValueKind.Object
-            && Text(metadata, "item") == ItemKey(item);
+            && Text(metadata, "item") == StripeForm.ItemKey(item);
     }
 
     // Línea por cantidad (técnicos, equipos o espacio) en una actualización de la suscripción: cambia su cantidad, la quita si se
@@ -271,7 +253,7 @@ internal sealed class StripeLicensePaymentGateway(HttpClient http, IOptions<Lice
                 return true;
             }
             form.Add(new($"{key}[quantity]", quantity.ToString(CultureInfo.InvariantCulture)));
-            AddItemPrice(form, index, settings.For(item), interval, current.ProductId, settings.Currency);
+            StripeForm.AddItemPrice(form, index, settings.For(item), interval, current.ProductId, settings.Currency);
             return true;
         }
 
@@ -279,116 +261,14 @@ internal sealed class StripeLicensePaymentGateway(HttpClient http, IOptions<Lice
         var price = settings.For(item);
         var productId = price.StripePriceId(interval) is { Length: > 0 } ? string.Empty : await CreateProductAsync(item, cancellationToken);
         form.Add(new($"{key}[quantity]", quantity.ToString(CultureInfo.InvariantCulture)));
-        AddItemPrice(form, index, price, interval, productId, settings.Currency);
+        StripeForm.AddItemPrice(form, index, price, interval, productId, settings.Currency);
         return true;
     }
 
     private async Task<string> CreateProductAsync(LicenseItem item, CancellationToken cancellationToken)
     {
         using var json = await SendAsync(HttpMethod.Post, "v1/products",
-            [new("name", ProductName(item)), new("metadata[item]", ItemKey(item))], cancellationToken);
+            [new("name", StripeForm.ProductName(item)), new("metadata[item]", StripeForm.ItemKey(item))], cancellationToken);
         return json.RootElement.GetProperty("id").GetString()!;
-    }
-
-    private static void AddLineItem(
-        List<KeyValuePair<string, string>> form, int index, LicensePriceSettings price, BillingInterval interval, int quantity, string currency)
-    {
-        var unitAmountCents = price.PriceCents(interval);
-        var key = $"line_items[{index}]";
-        form.Add(new($"{key}[quantity]", quantity.ToString(CultureInfo.InvariantCulture)));
-        if (price.StripePriceId(interval) is { Length: > 0 } priceId)
-        {
-            form.Add(new($"{key}[price]", priceId));
-            return;
-        }
-        form.Add(new($"{key}[price_data][currency]", currency.ToLowerInvariant()));
-        form.Add(new($"{key}[price_data][unit_amount]", unitAmountCents.ToString(CultureInfo.InvariantCulture)));
-        form.Add(new($"{key}[price_data][recurring][interval]", Recurring(interval)));
-        form.Add(new($"{key}[price_data][product_data][name]", ProductName(price.Item)));
-        form.Add(new($"{key}[price_data][product_data][metadata][item]", ItemKey(price.Item)));
-    }
-
-    private static void AddItemPrice(List<KeyValuePair<string, string>> form, int index, LicensePriceSettings price, BillingInterval interval, string productId, string currency)
-    {
-        var key = $"items[{index}]";
-        if (price.StripePriceId(interval) is { Length: > 0 } priceId)
-        {
-            form.Add(new($"{key}[price]", priceId));
-            return;
-        }
-        form.Add(new($"{key}[price_data][product]", productId));
-        form.Add(new($"{key}[price_data][currency]", currency.ToLowerInvariant()));
-        form.Add(new($"{key}[price_data][unit_amount]", price.PriceCents(interval).ToString(CultureInfo.InvariantCulture)));
-        form.Add(new($"{key}[price_data][recurring][interval]", Recurring(interval)));
-    }
-
-    private static string Recurring(BillingInterval interval) => interval == BillingInterval.Yearly ? "year" : "month";
-
-    private static string ItemKey(LicenseItem item) => item switch
-    {
-        LicenseItem.StaffSeat => StaffSeatItem,
-        LicenseItem.StoragePack => StoragePackItem,
-        LicenseItem.Team => TeamItem,
-        LicenseItem.IndividualPlayer => IndividualPlayerItem,
-        LicenseItem.IndividualCoach => IndividualCoachItem,
-        _ => ClubItem,
-    };
-
-    private static string HolderKey(LicenseHolder holder) => holder switch
-    {
-        LicenseHolder.Player => "player",
-        LicenseHolder.Coach => "coach",
-        _ => "club",
-    };
-
-    private static string ProductName(LicenseItem item) => item switch
-    {
-        LicenseItem.StaffSeat => "Atilen · Licencia de técnico",
-        LicenseItem.StoragePack => "Atilen · Ampliación del espacio de vídeo",
-        LicenseItem.Team => "Atilen · Equipo",
-        LicenseItem.IndividualPlayer => "Atilen · Licencia individual de jugador",
-        LicenseItem.IndividualCoach => "Atilen · Licencia individual de entrenador",
-        _ => "Atilen · Licencia de club",
-    };
-
-    private static string Subscription(LicenseItem item, LicenseAddOns addOns) => item switch
-    {
-        LicenseItem.IndividualPlayer => "Licencia individual de jugador",
-        LicenseItem.IndividualCoach => "Licencia individual de entrenador",
-        _ => "Licencia de club"
-            + (addOns.Teams > 0 ? addOns.Teams == 1 ? " + 1 equipo más" : $" + {addOns.Teams} equipos más" : "")
-            + (addOns.StaffSeats > 0 ? addOns.StaffSeats == 1 ? " + 1 técnico" : $" + {addOns.StaffSeats} técnicos" : "")
-            + (addOns.StoragePacks > 0 ? addOns.StoragePacks == 1 ? " + 1 ampliación de espacio" : $" + {addOns.StoragePacks} ampliaciones de espacio" : ""),
-    };
-}
-
-// Firma de los webhooks de Stripe: cabecera «t=<unix>,v1=<hmac>[,v1=...]» con HMAC-SHA256 de «t.payload» usando el
-// secreto del endpoint, y el sello de tiempo dentro de la tolerancia para no aceptar avisos repetidos.
-internal static class StripeSignature
-{
-    public static bool IsValid(string payload, string? header, string secret, DateTimeOffset now, TimeSpan tolerance)
-    {
-        if (string.IsNullOrEmpty(header) || string.IsNullOrEmpty(secret)) return false;
-
-        long? timestamp = null;
-        var signatures = new List<string>();
-        foreach (var part in header.Split(','))
-        {
-            var pair = part.Split('=', 2);
-            if (pair.Length != 2) continue;
-            if (pair[0] == "t" && long.TryParse(pair[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var t)) timestamp = t;
-            else if (pair[0] == "v1") signatures.Add(pair[1]);
-        }
-        if (timestamp is null || signatures.Count == 0) return false;
-        if ((now - DateTimeOffset.FromUnixTimeSeconds(timestamp.Value)).Duration() > tolerance) return false;
-
-        var expected = Compute(payload, timestamp.Value, secret);
-        return signatures.Any(s => CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(s), Encoding.ASCII.GetBytes(expected)));
-    }
-
-    public static string Compute(string payload, long timestamp, string secret)
-    {
-        var hash = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes($"{timestamp.ToString(CultureInfo.InvariantCulture)}.{payload}"));
-        return Convert.ToHexStringLower(hash);
     }
 }
