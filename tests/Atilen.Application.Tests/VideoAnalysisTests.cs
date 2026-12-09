@@ -1355,6 +1355,15 @@ internal sealed class FakeAnalysisStore : IMatchVideoAnalysisStore
     public Task<bool> DiscardChangesAsync(MatchVideoAnalysis analysis, CancellationToken cancellationToken = default) => Task.FromResult(Items.Contains(analysis));
     public Task<byte[]?> GetCropAsync(Guid analysisId, int tracklet, CancellationToken cancellationToken = default) =>
         Task.FromResult(Crops.GetValueOrDefault(analysisId)?.FirstOrDefault(c => c.Tracklet == tracklet)?.Content);
+    public readonly Dictionary<Guid, VideoAnalysisDiagnostics> Diagnostics = [];
+    public Task SetDiagnosticsAsync(Guid analysisId, int attempt, string text, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        if (Diagnostics.TryGetValue(analysisId, out var existing)) existing.Replace(attempt, text, now);
+        else Diagnostics[analysisId] = new VideoAnalysisDiagnostics(analysisId, attempt, text, now);
+        return Task.CompletedTask;
+    }
+    public Task<VideoAnalysisDiagnostics?> GetDiagnosticsAsync(Guid analysisId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Diagnostics.GetValueOrDefault(analysisId));
     public Task<IReadOnlySet<int>> GetCropTrackletsAsync(Guid analysisId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlySet<int>>((Crops.GetValueOrDefault(analysisId) ?? []).Select(c => c.Tracklet).ToHashSet());
     public Task<IReadOnlyList<VideoAnalysisStampRow>> GetStampRowsAsync(Guid squadId, Guid matchId, CancellationToken cancellationToken = default) =>
@@ -1371,6 +1380,9 @@ internal sealed class FakeAnalyzer : IVideoAnalyzer
     public VideoAnalysisUpdate[] Updates = [];
     public Func<VideoAnalysisControl, CancellationToken, Task>? WhileRunning;
     public VideoAnalysisRequest? Request;
+    public VideoAnalyzerIdentity? Identity = new("Ojeador", "2.4.0");
+
+    public VideoAnalyzerIdentity? Identify() => Identity;
 
     public async Task<VideoAnalysisRun> AnalyzeAsync(VideoAnalysisRequest request, Func<VideoAnalysisUpdate, CancellationToken, Task> report,
         VideoAnalysisControl control, CancellationToken cancellationToken)

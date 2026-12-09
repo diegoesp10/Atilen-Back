@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Videos.Analysis;
+using Atilen.Domain.Videos;
 
 namespace Atilen.Infrastructure.Videos.AnalysisWorker;
 
@@ -69,19 +70,20 @@ internal sealed class AnalysisJobRunner(
                     return;
                 }
                 logger.LogWarning("Vídeo {Video} ({Label}): {Reason}", job.VideoId, job.Label, ex.Message);
-                await FailAsync(job, "No se pudo bajar el vídeo del servidor (el enlace caducó o el archivo no está disponible).", definitive: false, stoppingToken);
+                await FailAsync(job, "No se pudo bajar el vídeo del servidor (el enlace caducó o el archivo no está disponible).", definitive: false,
+                    VideoAnalysisFailureCause.Download, null, stoppingToken);
                 return;
             }
             catch (Exception ex)
             {
                 // Un VideoAnalysisException es un fallo del propio análisis (sin GPU, vídeo ilegible, analizador colgado) y no
                 // se reintenta; lo demás (la red, el disco) es pasajero y vuelve a la cola mientras queden intentos.
-                var definitive = ex is VideoAnalysisException;
-                if (definitive) logger.LogWarning("Vídeo {Video} ({Label}): no se pudo analizar: {Reason}", job.VideoId, job.Label, ex.Message);
+                var failure = ex as VideoAnalysisException;
+                if (failure is not null) logger.LogWarning("Vídeo {Video} ({Label}): no se pudo analizar ({Cause}): {Reason}", job.VideoId, job.Label, failure.Cause, ex.Message);
                 else logger.LogError(ex, "Vídeo {Video} ({Label}): no se pudo analizar", job.VideoId, job.Label);
 
                 await FlushAsync(reporter);
-                await FailAsync(job, ex.Message, definitive, stoppingToken);
+                await FailAsync(job, ex.Message, definitive: failure is not null, failure?.Cause ?? VideoAnalysisFailureCause.Transient, failure?.Diagnostics, stoppingToken);
                 return;
             }
         }
@@ -123,7 +125,7 @@ internal sealed class AnalysisJobRunner(
         {
             // No cabe o no se puede leer: repetir la entrega no va a servir.
             logger.LogError("Vídeo {Video}: el servidor no acepta el resultado: {Reason}", job.VideoId, ex.Message);
-            await FailAsync(job, $"El servidor no aceptó el resultado del análisis: {ex.Message}", definitive: true, stoppingToken);
+            await FailAsync(job, $"El servidor no aceptó el resultado del análisis: {ex.Message}", definitive: true, VideoAnalysisFailureCause.ResultRejected, null, stoppingToken);
         }
         catch (Exception ex) when (ex is AnalyzerServerException or AnalyzerKeyRejectedException or OperationCanceledException)
         {
@@ -132,13 +134,18 @@ internal sealed class AnalysisJobRunner(
         }
     }
 
-    private async Task FailAsync(AnalyzerJob job, string message, bool definitive, CancellationToken stoppingToken)
+    // Con el fallo van su causa, la salida de error del analizador (si llegó a arrancar) y qué analizador hay instalado: un
+    // análisis fallido no deja analisis.json, que es de donde sale en los que terminan.
+    private async Task FailAsync(AnalyzerJob job, string message, bool definitive, VideoAnalysisFailureCause cause, string? diagnostics, CancellationToken stoppingToken)
     {
         var text = string.IsNullOrWhiteSpace(message) ? "El analizador falló sin dar el motivo." : message.Trim();
         if (text.Length > AnalyzerProtocol.MaxFailureLength) text = text[..AnalyzerProtocol.MaxFailureLength];
+        var details = VideoAnalysisDiagnostics.Clip(diagnostics);
+        var identity = analyzer.Identify();
+        var failure = new AnalyzerFailure(job.JobRunId, text, definitive, cause, details.Length > 0 ? details : null, identity?.Name, identity?.Version);
         try
         {
-            await PersistAsync(ct => api.FailAsync(job.AnalysisId, new AnalyzerFailure(job.JobRunId, text, definitive), ct), timings.FailurePatience, stoppingToken);
+            await PersistAsync(ct => api.FailAsync(job.AnalysisId, failure, ct), timings.FailurePatience, stoppingToken);
         }
         catch (Exception ex) when (ex is AnalyzerServerException or AnalyzerKeyRejectedException or OperationCanceledException)
         {

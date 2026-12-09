@@ -99,6 +99,8 @@ internal sealed class MatchVideoAnalysisConfiguration : IEntityTypeConfiguration
         builder.Property(a => a.Stage).HasMaxLength(MatchVideoAnalysis.MaxStageLength);
         builder.Property(a => a.LiveJson).HasMaxLength(MatchVideoAnalysis.MaxLiveLength);
         builder.Ignore(a => a.Log);
+        builder.Property(a => a.FailureCause).HasConversion<string>().HasMaxLength(20);
+        builder.Property(a => a.TimingsJson).HasMaxLength(MatchVideoAnalysis.MaxTimingsLength);
         // El analizador (servicio de vídeo) y las peticiones de la API (volver a analizar, volcar) pueden tocar la misma
         // fila: quien llega tarde se entera.
         builder.Property<byte[]>("Version").IsRowVersion();
@@ -119,6 +121,18 @@ internal sealed class VideoAnalysisCropConfiguration : IEntityTypeConfiguration<
         builder.Property(c => c.Content).IsRequired();
 
         builder.HasOne<MatchVideoAnalysis>().WithMany().HasForeignKey(c => c.AnalysisId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class VideoAnalysisDiagnosticsConfiguration : IEntityTypeConfiguration<VideoAnalysisDiagnostics>
+{
+    public void Configure(EntityTypeBuilder<VideoAnalysisDiagnostics> builder)
+    {
+        builder.ToTable("MatchVideoAnalysisDiagnostics");
+        builder.HasKey(d => d.AnalysisId);
+        builder.Property(d => d.Text).IsRequired().HasMaxLength(VideoAnalysisDiagnostics.MaxTextLength);
+
+        builder.HasOne<MatchVideoAnalysis>().WithOne().HasForeignKey<VideoAnalysisDiagnostics>(d => d.AnalysisId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

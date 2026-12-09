@@ -476,6 +476,11 @@ uv run --frozen tt-analisis analizar <vídeo> --salida <carpeta de salida>/<id d
   con 120 × 70 y la app lo avisa. Los nombres de `--equipos` son solo para los informes: el analizador no sabe cuál de
   las dos equipaciones es la del club, lo dice el cuerpo técnico en la app.
 - Con `--exigir-gpu`, sin CUDA sale con el código 3 y la app deja el análisis como fallido con el motivo.
+- Cuando falla (desde el 09-12-2026), el trabajador le dice a la app la causa (sin GPU, colgado, código de salida
+  distinto de 0, vídeo dañado, propuesta ilegible…), qué analizador lo intentó y el principio y el final de
+  `stderr.txt` sin las rutas del equipo; el administrador lo ve en la página «Vídeos», con lo que tardó cada etapa. El
+  nombre y la versión los lee de `NOMBRE` y `__version__` en `tt_analisis/__init__.py`: si cambia cómo se escriben, lo
+  avisa el test `The_real_package_of_the_analyzer_says_its_name_and_version` del backend.
 - Configuración del trabajador en `AnalysisWorker:*` (`src/Atilen.AnalysisWorker/appsettings.{Entorno}.json`):
   `Server` y `Key` (la dirección de la app y su clave), `UvPath`, `Directory` (esta carpeta), `WorkDirectory` (su
   carpeta: `descargas\` y `analisis\`), `Segment` para probar con un tramo, `Camera`, `RequireGpu`, `TimeoutMinutes` (480, sin contar las pausas), `InactivityMinutes` (15 sin ninguna

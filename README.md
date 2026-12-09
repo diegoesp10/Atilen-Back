@@ -1247,6 +1247,20 @@ equipo, que dirían el usuario de Windows) y devuelve el resultado
   además, los procesos hijos (`uv`, `python`) van en un Job Object y mueren con el trabajador aunque se cierre la
   ventana. Un resultado que no se puede entregar (el servidor no contesta) se reintenta hasta una hora; uno que el
   servidor rechaza (no cabe o no lo puede leer) da el análisis por fallido.
+- **Por qué falla** (09-12-2026, para depurar el Ojeador): cada fallo lleva su causa (`FailureCause`:
+  `NoGpu`, `Setup`, `Download`, `Crashed`, `Hung`, `TimedOut`, `DamagedVideo`, `BadOutput`, `ResultRejected`,
+  `Transient`, `WorkerLost`, `VideoDeleted` o `Unknown`; los fallos de antes de la migración `AnalysisFailureDiagnostics`
+  quedan en `Unknown`) y el analizador que lo intentó (`AnalyzerName`/`AnalyzerVersion`, que el trabajador lee de
+  `tt_analisis/__init__.py`), también los que vuelven a la cola para reintentarse. La salida de error del intento va en
+  `AnalyzerFailure.Diagnostics` y se guarda en `MatchVideoAnalysisDiagnostics` (una fila por análisis, la del último
+  intento, borrada en cascada con él): en la base y no en R2 porque es pequeña, vive y muere con el análisis y así no
+  aparece como sobrante en la revisión del almacén. El trabajador lee de `stderr.txt` el principio (16 KB) y el final
+  (224 KB) y cambia sus rutas por `<salida>`, `<analizador>` y `~`; el servicio guarda como mucho 256 K caracteres
+  (principio y final, sin partir ningún carácter). El mensaje que lee el cuerpo técnico sigue siendo una línea.
+- **Tiempo de cada etapa**: `TimingsJson` guarda lo que tardó cada etapa del intento en curso (como mucho 20, en orden),
+  sin las pausas; la primera, `download`, va desde que el trabajador lo toma hasta que el analizador dice su primera
+  etapa (bajar el vídeo y arrancar el analizador). Un fallo cierra la etapa en la que estaba (con el trabajador perdido,
+  en su último latido), y un intento nuevo o volver a pedirlo empieza de cero.
 - **Arrendamiento**: el análisis en marcha guarda quién lo lleva (`WorkerId`, «nombre@equipo:PID»: el nombre de su
   clave y su proceso) y un latido (`HeartbeatAt`), que renueva cada aviso del trabajador (pregunta cada 3 s si sigue;
   el servidor lo apunta como mucho cada 15 s si no trae nada nuevo). Lo que pasa `Analysis:LeaseMinutes` (10) sin
@@ -1365,7 +1379,8 @@ y sus claves solo los tiene él), con la política del administrador:
 
 | Método | Ruta | Para qué |
 |---|---|---|
-| GET | `/media/admin/videos` | Todos los vídeos publicados con club, equipo, quién lo subió, estado, lo que ocupa y ocupaba, personas que lo han visto, estado del análisis y clave del archivo; totales, subidas sin cerrar, espacio libre (null en R2) y dónde se guardan |
+| GET | `/media/admin/videos` | Todos los vídeos publicados con club, equipo, quién lo subió, estado, lo que ocupa y ocupaba, personas que lo han visto, estado del análisis (con la causa de su último fallo y el analizador) y clave del archivo; totales, subidas sin cerrar, espacio libre (null en R2) y dónde se guardan |
+| GET | `/media/admin/videos/{id}/analysis` | El análisis del vídeo por dentro: estado, intentos, analizador, causa y motivo del fallo, trabajador, tiempo de cada etapa (la que está en curso, marcada) y la salida de error del último intento fallido (solo si es de la petición vigente). 404 si el vídeo no tiene análisis |
 | POST | `/media/admin/videos/{id}/ticket` | Ticket de reproducción para el administrador (sin pase ni descarga; no cuenta como visualización). Va aquí porque con su token las rutas de las cuentas solo admiten lecturas |
 | GET | `/media/admin/videos/storage` | Revisión del almacén: recorre la carpeta o el bucket (sin `uploads/`, `processing/` ni `analysis/`) y lo cruza con la base: archivos sobrantes (sin vídeo ni subida que los use; `canDelete` si llevan más de 24 h) y vídeos cuyo archivo falta |
 | POST | `/media/admin/videos/storage/orphans/delete` | Borrar hasta 500 sobrantes; cada clave se vuelve a comprobar en el momento y lo que ya no cumple vuelve en `skipped` |

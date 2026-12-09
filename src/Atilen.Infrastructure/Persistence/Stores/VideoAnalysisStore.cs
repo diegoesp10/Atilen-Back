@@ -82,12 +82,25 @@ internal sealed class MatchVideoAnalysisStore(AppDbContext db) : IMatchVideoAnal
     {
         foreach (var pending in db.ChangeTracker.Entries<VideoAnalysisCrop>().Where(e => e.Entity.AnalysisId == analysis.Id && e.State == EntityState.Added).ToList())
             pending.State = EntityState.Detached;
+        // La salida de error va con el fallo: si el fallo no se guardó, tampoco ella (se vuelve a poner al reintentarlo).
+        foreach (var pending in db.ChangeTracker.Entries<VideoAnalysisDiagnostics>().Where(e => e.Entity.AnalysisId == analysis.Id && e.State is EntityState.Added or EntityState.Modified).ToList())
+            pending.State = EntityState.Detached;
 
         var entry = db.Entry(analysis);
         if (entry.State == EntityState.Detached) return false;
         await entry.ReloadAsync(cancellationToken);
         return entry.State != EntityState.Detached;
     }
+
+    public async Task SetDiagnosticsAsync(Guid analysisId, int attempt, string text, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var existing = await db.VideoAnalysisDiagnostics.FirstOrDefaultAsync(d => d.AnalysisId == analysisId, cancellationToken);
+        if (existing is null) db.VideoAnalysisDiagnostics.Add(new VideoAnalysisDiagnostics(analysisId, attempt, text, now));
+        else existing.Replace(attempt, text, now);
+    }
+
+    public Task<VideoAnalysisDiagnostics?> GetDiagnosticsAsync(Guid analysisId, CancellationToken cancellationToken = default) =>
+        db.VideoAnalysisDiagnostics.AsNoTracking().FirstOrDefaultAsync(d => d.AnalysisId == analysisId, cancellationToken);
 
     public Task<byte[]?> GetCropAsync(Guid analysisId, int tracklet, CancellationToken cancellationToken = default) =>
         db.VideoAnalysisCrops.AsNoTracking()

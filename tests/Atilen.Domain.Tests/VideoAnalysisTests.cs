@@ -88,7 +88,7 @@ public class VideoAnalysisTests
         var analysis = MatchVideoAnalysis.Queue(video, TestData.Now);
         analysis.Start(TestData.Now);
 
-        analysis.Fail(new string('x', 2000), TestData.Now);
+        analysis.Fail(new VideoAnalysisFailure(new string('x', 2000), VideoAnalysisFailureCause.Crashed), TestData.Now);
 
         Assert.Equal(VideoAnalysisStatus.Failed, analysis.Status);
         Assert.Equal(MatchVideoAnalysis.MaxErrorLength, analysis.Error!.Length);
@@ -247,13 +247,93 @@ public class VideoAnalysisTests
         Assert.Equal((VideoAnalysisStatus.Pending, 1, null, null), (analysis.Status, analysis.Attempts, analysis.WorkerId, analysis.HeartbeatAt));
 
         analysis.Start(TestData.Now, "B:2");
-        analysis.RetryLater("Se cortó la base");
-        Assert.Equal((VideoAnalysisStatus.Pending, 2, "Se cortó la base"), (analysis.Status, analysis.Attempts, analysis.Error));
+        analysis.RetryLater(new VideoAnalysisFailure("Se cortó la base", VideoAnalysisFailureCause.Transient), TestData.Now);
+        Assert.Equal((VideoAnalysisStatus.Pending, 2, "Se cortó la base", VideoAnalysisFailureCause.Transient),
+            (analysis.Status, analysis.Attempts, analysis.Error, analysis.FailureCause));
 
         analysis.Start(TestData.Now, "B:2");
         analysis.Recover(maxAttempts: 2, TestData.Now);
-        Assert.Equal(VideoAnalysisStatus.Failed, analysis.Status);
+        Assert.Equal((VideoAnalysisStatus.Failed, VideoAnalysisFailureCause.WorkerLost), (analysis.Status, analysis.FailureCause));
         Assert.Contains("ya no quedan reintentos", analysis.Error);
+    }
+
+    [Fact]
+    public void Each_stage_keeps_what_it_took_without_the_pauses_and_a_failure_ends_in_the_stage_where_it_happened()
+    {
+        var t = TestData.Now;
+        var analysis = MatchVideoAnalysis.Queue(ReadyVideo(), t);
+        analysis.Start(t, "A:1");
+
+        analysis.ReportLive(1, "models", null, t.AddSeconds(90));
+        analysis.ReportLive(2, "models", null, t.AddSeconds(100));
+        analysis.ReportLive(8, "tracking", null, t.AddSeconds(130));
+        analysis.Pause(t.AddSeconds(200));
+        // En pausa no corre el tiempo de la etapa.
+        Assert.Equal([("download", 90, false), ("models", 40, false), ("tracking", 70, true)],
+            analysis.StageTimes(t.AddSeconds(260)).Select(s => (s.Stage, s.Seconds, s.Current)));
+
+        analysis.Resume(t.AddSeconds(260));
+        analysis.Fail(new VideoAnalysisFailure("El analizador devolvió 1", VideoAnalysisFailureCause.Crashed, "Ojeador", "2.4.0"), t.AddSeconds(500));
+
+        Assert.Equal([("download", 90, false), ("models", 40, false), ("tracking", 310, false)],
+            analysis.StageTimes(t.AddSeconds(900)).Select(s => (s.Stage, s.Seconds, s.Current)));
+        Assert.Equal((VideoAnalysisStatus.Failed, VideoAnalysisFailureCause.Crashed, "Ojeador 2.4.0"), (analysis.Status, analysis.FailureCause, analysis.Analyzer));
+    }
+
+    [Fact]
+    public void A_new_attempt_or_asking_again_starts_the_times_and_the_cause_from_scratch()
+    {
+        var t = TestData.Now;
+        var video = ReadyVideo();
+        var analysis = MatchVideoAnalysis.Queue(video, t);
+        analysis.Start(t, "A:1");
+        analysis.ReportLive(5, "models", null, t.AddSeconds(30));
+
+        analysis.RetryLater(new VideoAnalysisFailure("Se cortó la red", VideoAnalysisFailureCause.Transient), t.AddSeconds(60));
+        Assert.Equal((VideoAnalysisStatus.Pending, VideoAnalysisFailureCause.Transient), (analysis.Status, analysis.FailureCause));
+        Assert.Equal([("download", 30), ("models", 30)], analysis.StageTimes(t.AddMinutes(1)).Select(s => (s.Stage, s.Seconds)));
+
+        analysis.Start(t.AddMinutes(5), "A:1");
+        Assert.Null(analysis.FailureCause);
+        Assert.Equal([("download", 10, true)], analysis.StageTimes(t.AddMinutes(5).AddSeconds(10)).Select(s => (s.Stage, s.Seconds, s.Current)));
+
+        analysis.Fail(new VideoAnalysisFailure("Colgado", VideoAnalysisFailureCause.Hung, "Ojeador", "2.4.0"), t.AddMinutes(6));
+        analysis.Restart(video, t.AddMinutes(10));
+        Assert.Equal((null, null), (analysis.FailureCause, analysis.Analyzer));
+        Assert.Empty(analysis.StageTimes(t.AddMinutes(11)));
+    }
+
+    [Fact]
+    public void A_lost_worker_closes_its_stage_at_its_last_heartbeat()
+    {
+        var t = TestData.Now;
+        var analysis = MatchVideoAnalysis.Queue(ReadyVideo(), t);
+        analysis.Start(t, "A:1");
+        analysis.ReportLive(10, "tracking", null, t.AddMinutes(2));
+        analysis.Beat(t.AddMinutes(12));
+
+        analysis.Recover(maxAttempts: 1, t.AddMinutes(30));
+
+        Assert.Equal((VideoAnalysisStatus.Failed, VideoAnalysisFailureCause.WorkerLost), (analysis.Status, analysis.FailureCause));
+        Assert.Equal([("download", 120), ("tracking", 600)], analysis.StageTimes(t.AddMinutes(30)).Select(s => (s.Stage, s.Seconds)));
+    }
+
+    [Fact]
+    public void A_long_error_output_keeps_its_beginning_and_its_end_and_never_splits_a_character()
+    {
+        // Un emoji justo en cada corte: no se parte (si no, el JSON de la respuesta no se podría escribir).
+        var text = "Cargando" + new string('a', 16_375) + "😀" + new string('b', 300_000) + "😀" + new string('c', 245_663) + "RuntimeError: CUDA out of memory\n\n";
+
+        var clipped = VideoAnalysisDiagnostics.Clip(text);
+
+        Assert.True(clipped.Length <= VideoAnalysisDiagnostics.MaxTextLength);
+        Assert.StartsWith("Cargando", clipped);
+        Assert.EndsWith("RuntimeError: CUDA out of memory", clipped);
+        Assert.Contains("caracteres sin guardar", clipped);
+        _ = new System.Text.UTF8Encoding(false, throwOnInvalidBytes: true).GetBytes(clipped);
+        Assert.Equal("corto", VideoAnalysisDiagnostics.Clip("corto\n\n"));
+        Assert.Equal("", VideoAnalysisDiagnostics.Clip(null));
+        Assert.Throws<DomainException>(() => new VideoAnalysisDiagnostics(Guid.NewGuid(), 1, "   ", TestData.Now));
     }
 
     [Fact]

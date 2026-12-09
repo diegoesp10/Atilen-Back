@@ -56,6 +56,12 @@ internal static class MediaEndpoints
             .WithDescription("Ticket para GET /media/videos/{videoId}/stream?ticket=... de cualquier vídeo publicado, sin pase y sin descarga; lo que ve el administrador no cuenta en las visualizaciones del vídeo. Solo administradores.")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapGet("/{videoId:guid}/analysis", (Guid videoId, IVideoAdminRepository admin, CancellationToken ct) => admin.GetAnalysisAsync(videoId, ct))
+            .WithName("GetAdminVideoAnalysis")
+            .WithSummary("El análisis de un vídeo por dentro")
+            .WithDescription("Para ver por qué falla el Ojeador: el estado, los intentos, qué analizador lo analizó o lo intentó, la causa y el motivo del último fallo, cuándo se pidió, empezó y terminó, lo que estuvo en pausa, el proceso del trabajador, lo que tardó cada etapa del último intento (sin las pausas; la que está en marcha, con lo que lleva) y la salida de error del analizador en el último intento fallido (sin las rutas de su equipo, hasta 256 K caracteres). 404 si el vídeo no tiene análisis. Solo administradores.")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group.MapGet("/storage", (IVideoAdminRepository admin, CancellationToken ct) => admin.CheckStorageAsync(ct))
             .WithName("CheckVideoStorage")
             .WithSummary("Revisar el almacén de vídeos")

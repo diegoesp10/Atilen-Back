@@ -120,7 +120,14 @@ public sealed record AnalyzerFailure(
     Guid? JobRunId,
     string Message,
     [property: Description("Un fallo del propio análisis (sin GPU, vídeo ilegible, analizador colgado): no se reintenta. Si no, vuelve a la cola mientras queden intentos.")]
-    bool Definitive);
+    bool Definitive,
+    [property: Description("Por qué falló, para contar qué falla más; sin ella (un trabajador anterior), Unknown.")]
+    VideoAnalysisFailureCause? Cause = null,
+    [property: Description("La salida de error del analizador en este intento, sin las rutas del equipo del trabajador. De una muy larga se guarda el principio y el final (hasta 256 K caracteres).")]
+    string? Diagnostics = null,
+    [property: Description("El analizador que lo intentó (nombre y versión), si el trabajador lo sabe.")]
+    string? AnalyzerName = null,
+    string? AnalyzerVersion = null);
 
 public sealed record AnalyzerRelease(Guid? JobRunId);
 

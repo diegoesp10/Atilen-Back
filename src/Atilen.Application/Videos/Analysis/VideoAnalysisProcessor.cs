@@ -116,7 +116,7 @@ public sealed class VideoAnalysisProcessor(
         var video = await videos.GetByIdAsync(analysis.VideoId, cancellationToken);
         if (video is null || video.IsDeleted)
         {
-            analysis.Fail("El vídeo se ha eliminado.", now);
+            analysis.Fail(new VideoAnalysisFailure("El vídeo se ha eliminado.", VideoAnalysisFailureCause.VideoDeleted), now);
             await TrySaveAsync();
             return null;
         }
@@ -218,11 +218,15 @@ public sealed class VideoAnalysisProcessor(
     }
 
     // No se pudo analizar. Un fallo del propio análisis (sin GPU, vídeo ilegible, analizador colgado) no se reintenta; uno
-    // pasajero (la red, el disco) vuelve a la cola mientras queden intentos.
+    // pasajero (la red, el disco) vuelve a la cola mientras queden intentos. El motivo queda en una línea (es lo que lee el
+    // cuerpo técnico); la salida de error entera, con su causa, va aparte para el administrador.
     public async Task<AnalyzerAck> FailAsync(AnalyzerCaller caller, Guid analysisId, AnalyzerFailure failure, CancellationToken cancellationToken)
     {
         var message = Truncate(string.Join(' ', (failure.Message ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), AnalyzerProtocol.MaxFailureLength);
         if (message.Length == 0) message = "El analizador falló sin dar el motivo.";
+        var cause = failure.Cause is { } known && Enum.IsDefined(known) ? known : VideoAnalysisFailureCause.Unknown;
+        var reported = new VideoAnalysisFailure(message, cause, failure.AnalyzerName, failure.AnalyzerVersion);
+        var diagnostics = VideoAnalysisDiagnostics.Clip(failure.Diagnostics);
 
         var analysis = await analyses.GetByIdAsync(analysisId, cancellationToken);
         var label = await LabelAsync(analysis, cancellationToken);
@@ -235,9 +239,11 @@ public sealed class VideoAnalysisProcessor(
                 return new AnalyzerAck(false);
             }
 
+            var now = clock.GetUtcNow();
             retry = !failure.Definitive && analysis.Attempts < MaxAttempts;
-            if (retry) analysis.RetryLater(message);
-            else analysis.Fail(message, clock.GetUtcNow());
+            if (retry) analysis.RetryLater(reported, now);
+            else analysis.Fail(reported, now);
+            if (diagnostics.Length > 0) await analyses.SetDiagnosticsAsync(analysis.Id, analysis.Attempts, diagnostics, now, cancellationToken);
             try
             {
                 await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -249,8 +255,8 @@ public sealed class VideoAnalysisProcessor(
             }
         }
 
-        logger.LogWarning("Vídeo {Video} ({Label}): {Worker} no pudo analizarlo{Retry}: {Reason}", analysis.VideoId, label, caller.WorkerId,
-            retry ? " (vuelve a la cola)" : "", message);
+        logger.LogWarning("Vídeo {Video} ({Label}): {Worker} no pudo analizarlo{Retry} ({Cause}): {Reason}", analysis.VideoId, label, caller.WorkerId,
+            retry ? " (vuelve a la cola)" : "", cause, message);
         await jobs.FinishedAsync(failure.JobRunId, false, retry ? $"{label}: falló (se vuelve a intentar)." : $"{label}: no se pudo analizar.", message, CancellationToken.None);
         return new AnalyzerAck(true);
     }

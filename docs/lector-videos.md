@@ -231,6 +231,13 @@ queda entera en `stderr.txt`, `uv run --frozen` no reinstala nada a mitad, la pr
 rechaza la que no entiende, el JSON se escribe sin NaN, y si el analizador no pudo leer todos los fotogramas del
 archivo lo dice (`pct_leido`): por debajo de 95 % la propuesta va con aviso y por debajo de 50 % el análisis falla.
 
+**Hecho el 09-12-2026** (para depurar el Ojeador antes que meter OpenTelemetry): cada fallo guarda su causa
+(sin GPU, colgado, error del analizador, vídeo dañado, propuesta ilegible, trabajador perdido…), la versión del
+analizador que lo intentó, la salida de error de ese intento (sin las rutas del equipo, en la base) y lo que tardó cada
+etapa sin las pausas. El administrador lo ve en «Vídeos»: los fallos contados por causa y por versión, y cada vídeo por
+dentro desde su insignia del Ojeador. OpenTelemetry (trazas con Aspire Dashboard o Jaeger, nunca Grafana/Loki/Tempo por
+su AGPL) queda para cuando haya servidor, antes del piloto.
+
 ## 7. Riesgos y límites, sin maquillar
 
 - **La cámara manda.** Sin encuadre fijo lateral, la posesión es basura. Hay que probar con un vídeo real del

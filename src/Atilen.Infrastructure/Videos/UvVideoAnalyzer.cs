@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
@@ -50,6 +51,10 @@ internal sealed class UvVideoAnalyzer(
 
     private const int StderrTail = 4000;
     private const int MaxLoggedStderrChars = 1024 * 1024;
+    private const int DiagnosticsHeadBytes = 16 * 1024;
+    private const int DiagnosticsTailBytes = 224 * 1024;
+
+    private static readonly string UserProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     private const int MaxCropBytes = 512 * 1024;
 
     public async Task<VideoAnalysisRun> AnalyzeAsync(VideoAnalysisRequest request, Func<VideoAnalysisUpdate, CancellationToken, Task> report, VideoAnalysisControl control, CancellationToken cancellationToken)
@@ -58,7 +63,7 @@ internal sealed class UvVideoAnalyzer(
         var directory = AnalyzerDirectory(settings);
         var video = request.VideoPath;
         if (!File.Exists(video))
-            throw new VideoAnalysisException("El archivo del vídeo no está en el equipo del analizador.");
+            throw new VideoAnalysisException(VideoAnalysisFailureCause.Setup, "El archivo del vídeo no está en el equipo del analizador.");
 
         var output = Path.GetFullPath(request.OutputFolder);
         ResetFolder(output);
@@ -73,22 +78,110 @@ internal sealed class UvVideoAnalyzer(
             report(update.Log is { } text ? update with { Log = WithoutLocalPath(text, output) } : update, ct);
 
         var stderrPath = Path.Combine(output, StderrFile);
-        var result = await RunAsync(
-            UvPath(settings), arguments, directory, stderrPath,
-            TimeSpan.FromMinutes(Math.Max(1, settings.TimeoutMinutes)),
-            settings.InactivityMinutes > 0 ? TimeSpan.FromMinutes(settings.InactivityMinutes) : null,
-            Report, cancellationToken,
-            line => logger.LogDebug("Analizador: {Line}", line),
-            control);
+        try
+        {
+            var result = await RunAsync(
+                UvPath(settings), arguments, directory, stderrPath,
+                TimeSpan.FromMinutes(Math.Max(1, settings.TimeoutMinutes)),
+                settings.InactivityMinutes > 0 ? TimeSpan.FromMinutes(settings.InactivityMinutes) : null,
+                Report, cancellationToken,
+                line => logger.LogDebug("Analizador: {Line}", line),
+                control);
 
-        if (result.ExitCode != 0)
-            LogStderr(request.VideoId, result.ExitCode, stderrPath);
-        if (result.ExitCode == NoGpuExitCode)
-            throw new VideoAnalysisException("Este equipo no tiene una GPU que el analizador pueda usar (torch no ve CUDA): el vídeo no se analiza.");
-        if (result.ExitCode != 0)
-            throw new VideoAnalysisException($"El analizador devolvió {result.ExitCode}: {Trim(result.StderrTail)}");
+            if (result.ExitCode != 0)
+                LogStderr(request.VideoId, result.ExitCode, stderrPath);
+            if (result.ExitCode == NoGpuExitCode)
+                throw new VideoAnalysisException(VideoAnalysisFailureCause.NoGpu, "Este equipo no tiene una GPU que el analizador pueda usar (torch no ve CUDA): el vídeo no se analiza.");
+            if (result.ExitCode != 0)
+                throw new VideoAnalysisException(VideoAnalysisFailureCause.Crashed, $"El analizador devolvió {result.ExitCode}: {Trim(WithoutLocalPaths(result.StderrTail, directory, output, UserProfile))}");
 
-        return ReadRun(output, OutputKey(request.VideoId));
+            return ReadRun(output, OutputKey(request.VideoId));
+        }
+        catch (VideoAnalysisException ex)
+        {
+            // Lo que escribió el proceso suele explicar el fallo (la traza de Python, un aviso de CUDA…): va con él.
+            var explained = ex.WithDiagnostics(Diagnostics(stderrPath, directory, output));
+            if (ReferenceEquals(explained, ex)) throw;
+            throw explained;
+        }
+    }
+
+    public VideoAnalyzerIdentity? Identify()
+    {
+        try
+        {
+            return IdentityFrom(File.ReadAllText(Path.Combine(AnalyzerDirectory(options.Value), "tt_analisis", "__init__.py"), Encoding.UTF8));
+        }
+        catch (Exception ex) when (ex is VideoAnalysisException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    // El nombre y la versión que el analizador escribe en analisis.json salen de NOMBRE y __version__ de su paquete
+    // (tt_analisis/__init__.py). Sin versión no se sabe cuál es.
+    internal static VideoAnalyzerIdentity? IdentityFrom(string source)
+    {
+        var version = Assignment(source, "__version__");
+        if (version is null) return null;
+        var name = Assignment(source, "NOMBRE") ?? UnnamedAnalyzer;
+        return new VideoAnalyzerIdentity(name.Length > 40 ? name[..40] : name, version.Length > 40 ? version[..40] : version);
+
+        static string? Assignment(string source, string variable) =>
+            Regex.Match(source, $"""^{Regex.Escape(variable)}\s*=\s*["']([^"'\r\n]+)["']""", RegexOptions.Multiline) is { Success: true } match
+                ? match.Groups[1].Value.Trim()
+                : null;
+    }
+
+    // La salida de error del proceso para el servidor: sin las rutas de este equipo (dirían el usuario de Windows y dónde
+    // guarda el trabajador sus archivos) y, si es muy larga, su principio y su final. null si no escribió nada.
+    internal static string? Diagnostics(string stderrPath, string analyzerDirectory, string outputFolder)
+    {
+        string text;
+        try
+        {
+            if (!File.Exists(stderrPath)) return null;
+            text = ReadEnds(stderrPath, DiagnosticsHeadBytes, DiagnosticsTailBytes);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        var clean = VideoAnalysisDiagnostics.Clip(WithoutLocalPaths(text, analyzerDirectory, outputFolder, UserProfile));
+        return clean.Length == 0 ? null : clean;
+    }
+
+    // La carpeta de salida, la del analizador y la del usuario, por nombres que no dicen de quién es el equipo.
+    internal static string WithoutLocalPaths(string text, string analyzerDirectory, string outputFolder, string userProfile)
+    {
+        var result = text;
+        foreach (var (path, alias) in new[] { (outputFolder, "<salida>"), (analyzerDirectory, "<analizador>"), (userProfile, "~") })
+        {
+            var trimmed = path.TrimEnd('\\', '/');
+            // Una ruta demasiado corta (C:\) cambiaría cualquier cosa.
+            if (trimmed.Length > 3) result = result.Replace(trimmed, alias, StringComparison.OrdinalIgnoreCase);
+        }
+        return result;
+    }
+
+    // Sin cargar en memoria una salida enorme (un aviso repetido en cada fotograma): el principio y el final del fichero.
+    private static string ReadEnds(string path, int headBytes, int tailBytes)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (file.Length <= headBytes + tailBytes)
+        {
+            using var reader = new StreamReader(file, Encoding.UTF8);
+            return reader.ReadToEnd();
+        }
+
+        var head = new byte[headBytes];
+        file.ReadExactly(head);
+        var tail = new byte[tailBytes];
+        file.Seek(-tailBytes, SeekOrigin.End);
+        file.ReadExactly(tail);
+        var skipped = file.Length - headBytes - tailBytes;
+        return string.Concat(Encoding.UTF8.GetString(head), $"\n\n[… {skipped.ToString(CultureInfo.InvariantCulture)} bytes sin leer …]\n\n", Encoding.UTF8.GetString(tail));
     }
 
     // Como queda apuntada la carpeta de salida en el análisis: relativa a la del trabajador (o a la de los vídeos, si
@@ -212,10 +305,10 @@ internal sealed class UvVideoAnalyzer(
         {
             Kill(process);
             if (!cancellationToken.IsCancellationRequested && idle.IsCancellationRequested)
-                throw new VideoAnalysisException(
+                throw new VideoAnalysisException(VideoAnalysisFailureCause.Hung,
                     $"El analizador lleva {Describe(inactivity!.Value)} sin dar señales (ni avance ni mensajes): se ha dado por colgado y se ha parado. {Trim(stderr.Tail)}".TrimEnd());
             if (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
-                throw new VideoAnalysisException($"El analizador superó el tiempo máximo de {Describe(timeout)}.");
+                throw new VideoAnalysisException(VideoAnalysisFailureCause.TimedOut, $"El analizador superó el tiempo máximo de {Describe(timeout)}.");
             throw;
         }
         finally
@@ -317,7 +410,7 @@ internal sealed class UvVideoAnalyzer(
         var proposalFile = Path.Combine(folder, "acta-propuesta.json");
         var analysisFile = Path.Combine(folder, "analisis.json");
         if (!File.Exists(proposalFile) || !File.Exists(analysisFile))
-            throw new VideoAnalysisException("El analizador terminó sin dejar la propuesta (acta-propuesta.json y analisis.json).");
+            throw new VideoAnalysisException(VideoAnalysisFailureCause.BadOutput, "El analizador terminó sin dejar la propuesta (acta-propuesta.json y analisis.json).");
 
         string proposalJson;
         using (var proposalDocument = ParseJson(proposalFile))
@@ -358,7 +451,7 @@ internal sealed class UvVideoAnalyzer(
             ? Percent(readValue.GetDouble())
             : null;
         if (read < MinReadFramesPct)
-            throw new VideoAnalysisException(string.Create(CultureInfo.GetCultureInfo("es-ES"),
+            throw new VideoAnalysisException(VideoAnalysisFailureCause.DamagedVideo, string.Create(CultureInfo.GetCultureInfo("es-ES"),
                 $"El analizador solo pudo leer el {read:0.#} % de los fotogramas del vídeo: el archivo parece dañado o cortado. Vuelve a subirlo."));
 
         var crops = new Dictionary<int, byte[]>();
@@ -397,7 +490,7 @@ internal sealed class UvVideoAnalyzer(
         }
         catch (JsonException ex)
         {
-            throw new VideoAnalysisException($"El analizador dejó {Path.GetFileName(file)} en un formato que no se puede leer: {ex.Message}");
+            throw new VideoAnalysisException(VideoAnalysisFailureCause.BadOutput, $"El analizador dejó {Path.GetFileName(file)} en un formato que no se puede leer: {ex.Message}");
         }
     }
 
@@ -405,7 +498,7 @@ internal sealed class UvVideoAnalyzer(
     {
         var version = proposal.TryGetProperty("version", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var number) ? number : (int?)null;
         if (version is { } known && AnalyzerProtocol.ProposalVersions.Contains(known)) return;
-        throw new VideoAnalysisException(
+        throw new VideoAnalysisException(VideoAnalysisFailureCause.BadOutput,
             $"El analizador dejó una propuesta de la versión {version?.ToString(CultureInfo.InvariantCulture) ?? "desconocida"} y esta app solo entiende la "
             + $"{string.Join(", ", AnalyzerProtocol.ProposalVersions.Order())}: actualiza la app o el analizador para que vayan a la par.");
     }
@@ -413,11 +506,11 @@ internal sealed class UvVideoAnalyzer(
     private static string AnalyzerDirectory(AnalysisWorkerOptions settings)
     {
         if (string.IsNullOrWhiteSpace(settings.Directory))
-            throw new VideoAnalysisException("No está configurada la carpeta del analizador de vídeo (AnalysisWorker:Directory).");
+            throw new VideoAnalysisException(VideoAnalysisFailureCause.Setup, "No está configurada la carpeta del analizador de vídeo (AnalysisWorker:Directory).");
 
         var directory = Path.GetFullPath(Environment.ExpandEnvironmentVariables(settings.Directory));
         if (!File.Exists(Path.Combine(directory, "pyproject.toml")))
-            throw new VideoAnalysisException($"No se encuentra el analizador de vídeo en {directory} (AnalysisWorker:Directory).");
+            throw new VideoAnalysisException(VideoAnalysisFailureCause.Setup, $"No se encuentra el analizador de vídeo en {directory} (AnalysisWorker:Directory).");
         return directory;
     }
 
@@ -444,11 +537,11 @@ internal sealed class UvVideoAnalyzer(
 
         try
         {
-            return Process.Start(info) ?? throw new VideoAnalysisException($"No se pudo arrancar {fileName}.");
+            return Process.Start(info) ?? throw new VideoAnalysisException(VideoAnalysisFailureCause.Setup, $"No se pudo arrancar {fileName}.");
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            throw new VideoAnalysisException($"No se encuentra uv ({fileName}): instálalo o indica su ruta en AnalysisWorker:UvPath. {ex.Message}");
+            throw new VideoAnalysisException(VideoAnalysisFailureCause.Setup, $"No se encuentra uv ({fileName}): instálalo o indica su ruta en AnalysisWorker:UvPath. {ex.Message}");
         }
     }
 

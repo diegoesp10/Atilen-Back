@@ -46,7 +46,7 @@ internal static class MediaDocs
         [
             ("Subidas", "Subida del vídeo de un partido, de una vez (archivos pequeños) o por trozos reanudables (partidos enteros)."),
             ("Vídeos", "Reproducción y descarga con ticket, y borrado. Solo la plantilla y quien tenga un pase del partido."),
-            ("Administración", "La página «Vídeos» del panel del administrador: todos los vídeos y la revisión del almacén (sobrantes y archivos que faltan)."),
+            ("Administración", "La página «Vídeos» del panel del administrador: todos los vídeos, el análisis de cada uno por dentro (causa del fallo, tiempo de cada etapa y salida de error del analizador) y la revisión del almacén (sobrantes y archivos que faltan)."),
             ("Analizador", "La cola de análisis para el trabajador del equipo con la GPU: latido, pedir trabajo, bajar el vídeo, avisos y resultado. Solo con la clave del trabajador."),
         ]);
 }

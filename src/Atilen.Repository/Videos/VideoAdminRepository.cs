@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Videos;
+using Atilen.Application.Videos.Analysis;
 
 namespace Atilen.Repository.Videos;
 
@@ -12,17 +13,22 @@ public sealed record DeleteOrphanVideoFilesRequest(
 public interface IVideoAdminRepository
 {
     Task<AdminVideosDto> ListAsync(CancellationToken cancellationToken = default);
+    Task<AdminVideoAnalysisDto> GetAnalysisAsync(Guid videoId, CancellationToken cancellationToken = default);
     Task<VideoStorageCheckDto> CheckStorageAsync(CancellationToken cancellationToken = default);
     Task<DeleteOrphanVideoFilesResultDto> DeleteOrphansAsync(DeleteOrphanVideoFilesRequest request, CancellationToken cancellationToken = default);
 }
 
 internal sealed class VideoAdminRepository(
     IQueryHandler<ListAdminVideosQuery, AdminVideosDto> list,
+    IQueryHandler<GetAdminVideoAnalysisQuery, AdminVideoAnalysisDto> analysis,
     IQueryHandler<CheckVideoStorageQuery, VideoStorageCheckDto> check,
     ICommandHandler<DeleteOrphanVideoFilesCommand, DeleteOrphanVideoFilesResultDto> deleteOrphans) : IVideoAdminRepository
 {
     public Task<AdminVideosDto> ListAsync(CancellationToken cancellationToken = default) =>
         list.Handle(new ListAdminVideosQuery(), cancellationToken);
+
+    public Task<AdminVideoAnalysisDto> GetAnalysisAsync(Guid videoId, CancellationToken cancellationToken = default) =>
+        analysis.Handle(new GetAdminVideoAnalysisQuery(videoId), cancellationToken);
 
     public Task<VideoStorageCheckDto> CheckStorageAsync(CancellationToken cancellationToken = default) =>
         check.Handle(new CheckVideoStorageQuery(), cancellationToken);

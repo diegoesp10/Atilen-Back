@@ -10007,6 +10007,10 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("FailureCause")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -10070,6 +10074,12 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int>("StagePausedBefore")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("StageStartedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -10077,6 +10087,10 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TimingsJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<byte[]>("Version")
                         .IsConcurrencyToken()
@@ -10168,6 +10182,27 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.HasKey("AnalysisId", "Tracklet");
 
                     b.ToTable("MatchVideoAnalysisCrops", (string)null);
+                });
+
+            modelBuilder.Entity("Atilen.Domain.Videos.VideoAnalysisDiagnostics", b =>
+                {
+                    b.Property<Guid>("AnalysisId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CapturedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(262144)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("AnalysisId");
+
+                    b.ToTable("MatchVideoAnalysisDiagnostics", (string)null);
                 });
 
             modelBuilder.Entity("Atilen.Domain.Videos.VideoAnalyzerHeartbeat", b =>
@@ -12531,6 +12566,15 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.HasOne("Atilen.Domain.Videos.MatchVideoAnalysis", null)
                         .WithMany()
                         .HasForeignKey("AnalysisId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Atilen.Domain.Videos.VideoAnalysisDiagnostics", b =>
+                {
+                    b.HasOne("Atilen.Domain.Videos.MatchVideoAnalysis", null)
+                        .WithOne()
+                        .HasForeignKey("Atilen.Domain.Videos.VideoAnalysisDiagnostics", "AnalysisId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -224,9 +224,26 @@ public interface IVideoAnalyzer
     // (pausa y reanudación) sin perder lo hecho. Lanza VideoAnalysisException con un mensaje para el cuerpo técnico si no
     // se puede analizar (sin uv, sin GPU, sin la carpeta del analizador...).
     Task<VideoAnalysisRun> AnalyzeAsync(VideoAnalysisRequest request, Func<VideoAnalysisUpdate, CancellationToken, Task> report, VideoAnalysisControl control, CancellationToken cancellationToken);
+
+    // Qué analizador hay instalado (nombre y versión), para apuntarlo también en los análisis que fallan; null si no se sabe.
+    VideoAnalyzerIdentity? Identify();
 }
 
-public sealed class VideoAnalysisException(string message) : Exception(message);
+public sealed record VideoAnalyzerIdentity(string Name, string Version);
+
+// No se puede analizar el vídeo. El mensaje es para el cuerpo técnico; la causa, para contar qué falla más; y la salida de
+// error del analizador, si llegó a arrancar, para ver por qué (sin las rutas del equipo del trabajador).
+public sealed class VideoAnalysisException(VideoAnalysisFailureCause cause, string message, string? diagnostics = null, Exception? inner = null)
+    : Exception(message, inner)
+{
+    public VideoAnalysisFailureCause Cause { get; } = cause;
+
+    public string? Diagnostics { get; } = diagnostics;
+
+    // El mismo fallo con la salida de error del proceso (si no la llevaba ya).
+    public VideoAnalysisException WithDiagnostics(string? text) =>
+        Diagnostics is not null || string.IsNullOrWhiteSpace(text) ? this : new VideoAnalysisException(Cause, Message, text, this);
+}
 
 // Enlace firmado con el que el trabajador baja el archivo de un vídeo: vale para ese vídeo y hasta que caduca, y el
 // servicio de vídeo además comprueba que quien lo usa tiene su análisis.

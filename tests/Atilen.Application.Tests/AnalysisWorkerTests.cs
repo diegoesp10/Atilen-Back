@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Atilen.Application.Abstractions.Videos;
 using Atilen.Application.Videos.Analysis;
+using Atilen.Domain.Videos;
 using Atilen.Hosting;
 using Atilen.Infrastructure.Videos;
 using Atilen.Infrastructure.Videos.AnalysisWorker;
@@ -306,7 +307,8 @@ public class AnalysisWorkerTests
         using var disk = new TempFolder();
         var world = new WorkerWorld(disk);
         var job = WorkerWorld.Job();
-        world.Analyzer.Failure = new VideoAnalysisException("Este equipo no tiene una GPU que el analizador pueda usar (torch no ve CUDA): el vídeo no se analiza.");
+        world.Analyzer.Failure = new VideoAnalysisException(VideoAnalysisFailureCause.NoGpu,
+            "Este equipo no tiene una GPU que el analizador pueda usar (torch no ve CUDA): el vídeo no se analiza.", "RuntimeError: no CUDA GPUs are available");
 
         await world.Runner.RunAsync(job, default);
         world.Analyzer.Failure = new IOException("El disco se llenó");
@@ -316,6 +318,11 @@ public class AnalysisWorkerTests
         Assert.StartsWith("Este equipo no tiene una GPU", world.Api.Failures[0].Message);
         Assert.Equal("El disco se llenó", world.Api.Failures[1].Message);
         Assert.Empty(world.Api.Results);
+
+        // Con su causa, la salida de error del analizador si la hay y qué analizador está instalado.
+        Assert.Equal([(VideoAnalysisFailureCause.NoGpu, "RuntimeError: no CUDA GPUs are available"), (VideoAnalysisFailureCause.Transient, null)],
+            world.Api.Failures.Select(f => (f.Cause, f.Diagnostics)));
+        Assert.All(world.Api.Failures, f => Assert.Equal(("Ojeador", "2.4.0"), (f.AnalyzerName, f.AnalyzerVersion)));
     }
 
     [Fact]
@@ -356,7 +363,7 @@ public class AnalysisWorkerTests
         await world.Runner.RunAsync(job, default);
 
         var failure = Assert.Single(world.Api.Failures);
-        Assert.True(failure.Definitive);
+        Assert.Equal((true, VideoAnalysisFailureCause.ResultRejected), (failure.Definitive, failure.Cause));
         Assert.StartsWith("El servidor no aceptó el resultado del análisis", failure.Message);
     }
 
@@ -387,7 +394,7 @@ public class AnalysisWorkerTests
         await world.Runner.RunAsync(job, default);
 
         var failure = Assert.Single(world.Api.Failures);
-        Assert.False(failure.Definitive);
+        Assert.Equal((false, VideoAnalysisFailureCause.Download), (failure.Definitive, failure.Cause));
         Assert.StartsWith("No se pudo bajar el vídeo del servidor", failure.Message);
 
         world.Api.Answer = _ => AnalyzerCommand.Stop;

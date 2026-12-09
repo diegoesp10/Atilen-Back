@@ -39,7 +39,9 @@ public sealed record AdminVideoDto(
     [property: Description("Personas distintas que lo han visto.")] int Views,
     [property: Description("Estado del análisis del Ojeador (Pending, Running, Ready, Failed, Cancelled, Paused); null si nunca se pidió.")] VideoAnalysisStatus? Analysis,
     [property: Description("Clave del archivo en el bucket de R2, con la carpeta del entorno delante.")] string StorageKey,
-    string? ProcessingError);
+    string? ProcessingError,
+    [property: Description("Por qué falló el análisis (el último intento, también si vuelve a la cola); null si no ha fallado. El detalle, en GET /media/admin/videos/{videoId}/analysis.")] VideoAnalysisFailureCause? AnalysisFailure = null,
+    [property: Description("«Ojeador 2.4.0»: el analizador que lo analizó o, si falló, el que lo intentó (si el trabajador lo dijo).")] string? Analyzer = null);
 
 public sealed record AdminVideosDto(
     VideoStorageInfoDto Storage,
@@ -85,19 +87,22 @@ internal sealed class ListAdminVideosHandler(
         var counts = await views.CountByVideosAsync(ids, cancellationToken);
         var analysisMap = (await analyses.GetByVideosAsync(ids, cancellationToken))
             .GroupBy(a => a.VideoId)
-            .ToDictionary(g => g.Key, g => g.First().Status);
+            .ToDictionary(g => g.Key, g => g.First());
 
         var rows = list
             .OrderByDescending(v => v.UploadedAt)
-            .Select(v => new AdminVideoDto(
-                v.Id, v.MatchId, v.SquadId, v.Title,
-                teamClubs.FirstOrDefault(c => c.Manages(v.TeamId))?.Name,
-                teamMap.GetValueOrDefault(v.TeamId, "Equipo"),
-                v.UploadedByCoachId is { } coach ? coachMap.GetValueOrDefault(coach, "Cuerpo técnico")
-                    : v.UploadedByClubId is { } club ? uploaderClubs.GetValueOrDefault(club, "Club") : "Equipo",
-                v.Part, v.ContentType, v.Status, v.ProcessingProgress, v.SizeBytes, v.OriginalSizeBytes, v.DurationSeconds, v.Height, v.UploadedAt,
-                counts.GetValueOrDefault(v.Id), analysisMap.TryGetValue(v.Id, out var status) ? status : null,
-                v.StorageKey, v.ProcessingError))
+            .Select(v =>
+            {
+                var analysis = analysisMap.GetValueOrDefault(v.Id);
+                return new AdminVideoDto(
+                    v.Id, v.MatchId, v.SquadId, v.Title,
+                    teamClubs.FirstOrDefault(c => c.Manages(v.TeamId))?.Name,
+                    teamMap.GetValueOrDefault(v.TeamId, "Equipo"),
+                    v.UploadedByCoachId is { } coach ? coachMap.GetValueOrDefault(coach, "Cuerpo técnico")
+                        : v.UploadedByClubId is { } club ? uploaderClubs.GetValueOrDefault(club, "Club") : "Equipo",
+                    v.Part, v.ContentType, v.Status, v.ProcessingProgress, v.SizeBytes, v.OriginalSizeBytes, v.DurationSeconds, v.Height, v.UploadedAt,
+                    counts.GetValueOrDefault(v.Id), analysis?.Status, v.StorageKey, v.ProcessingError, analysis?.FailureCause, analysis?.Analyzer);
+            })
             .ToList();
 
         var saved = list.Where(v => v.OriginalSizeBytes is not null).Sum(v => Math.Max(0, v.OriginalSizeBytes!.Value - v.SizeBytes));
