@@ -5,6 +5,8 @@ using Atilen.Domain.Reschedules;
 
 namespace Atilen.Application.Reschedules;
 
+public sealed record SendRescheduleCommand(Guid MatchId, Guid RescheduleId) : ICommand<MatchRescheduleViewDto>;
+
 internal sealed class SendRescheduleHandler(RescheduleWork work) : ICommandHandler<SendRescheduleCommand, MatchRescheduleViewDto>
 {
     public async Task<MatchRescheduleViewDto> Handle(SendRescheduleCommand command, CancellationToken cancellationToken)

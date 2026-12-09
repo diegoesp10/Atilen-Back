@@ -10,6 +10,8 @@ using Atilen.Domain.Teams;
 
 namespace Atilen.Application.Reschedules;
 
+public sealed record ListMyReschedulesQuery : IQuery<MyReschedulesDto>;
+
 // Las de los equipos de quien mira: los del club, o los de las plantillas de las que es técnico vigente (solo los partidos de
 // esa temporada). Solo con la licencia del club de cada equipo.
 internal sealed class ListMyReschedulesHandler(

@@ -1,11 +1,25 @@
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
+using Atilen.Application.Moderation;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Reschedules;
 using Atilen.Domain.Teams;
+using FluentValidation;
 
 namespace Atilen.Application.Reschedules;
+
+public sealed record OpenRescheduleCommand(Guid MatchId, DateTimeOffset KickoffAt, string? Message) : ICommand<MatchRescheduleViewDto>;
+
+internal sealed class OpenRescheduleValidator : AbstractValidator<OpenRescheduleCommand>
+{
+    public OpenRescheduleValidator(CommentModeration moderation)
+    {
+        RuleFor(x => x.MatchId).NotEmpty();
+        RuleFor(x => x.KickoffAt).NotEmpty();
+        RescheduleText.Rules(this, x => x.Message, "message", moderation);
+    }
+}
 
 internal sealed class OpenRescheduleHandler(RescheduleWork work, IMatchRescheduleStore reschedules, IUnitOfWork unitOfWork, ITeamStore teams)
     : ICommandHandler<OpenRescheduleCommand, MatchRescheduleViewDto>

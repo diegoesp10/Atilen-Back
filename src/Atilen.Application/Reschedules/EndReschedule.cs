@@ -1,6 +1,19 @@
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Moderation;
+using FluentValidation;
 
 namespace Atilen.Application.Reschedules;
+
+public sealed record EndRescheduleCommand(Guid MatchId, Guid RescheduleId, string? Message) : ICommand<MatchRescheduleViewDto>;
+
+internal sealed class EndRescheduleValidator : AbstractValidator<EndRescheduleCommand>
+{
+    public EndRescheduleValidator(CommentModeration moderation)
+    {
+        RuleFor(x => x.RescheduleId).NotEmpty();
+        RescheduleText.Rules(this, x => x.Message, "message", moderation);
+    }
+}
 
 internal sealed class EndRescheduleHandler(RescheduleWork work) : ICommandHandler<EndRescheduleCommand, MatchRescheduleViewDto>
 {

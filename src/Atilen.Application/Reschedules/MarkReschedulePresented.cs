@@ -2,6 +2,8 @@ using Atilen.Application.Abstractions.Messaging;
 
 namespace Atilen.Application.Reschedules;
 
+public sealed record MarkReschedulePresentedCommand(Guid MatchId, Guid RescheduleId) : ICommand<MatchRescheduleViewDto>;
+
 internal sealed class MarkReschedulePresentedHandler(RescheduleWork work) : ICommandHandler<MarkReschedulePresentedCommand, MatchRescheduleViewDto>
 {
     public async Task<MatchRescheduleViewDto> Handle(MarkReschedulePresentedCommand command, CancellationToken cancellationToken)

@@ -2,8 +2,21 @@ using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Reschedules;
+using FluentValidation;
 
 namespace Atilen.Application.Reschedules;
+
+public sealed record AcceptRescheduleCommand(Guid MatchId, Guid RescheduleId, Guid ProposalId, bool Confirmed) : ICommand<MatchRescheduleViewDto>;
+
+internal sealed class AcceptRescheduleValidator : AbstractValidator<AcceptRescheduleCommand>
+{
+    public AcceptRescheduleValidator()
+    {
+        RuleFor(x => x.RescheduleId).NotEmpty();
+        RuleFor(x => x.ProposalId).NotEmpty();
+        RuleFor(x => x.Confirmed).Equal(true).WithCatalogMessage(ErrorCode.RescheduleNotConfirmed);
+    }
+}
 
 internal sealed class AcceptRescheduleHandler(RescheduleWork work) : ICommandHandler<AcceptRescheduleCommand, MatchRescheduleViewDto>
 {

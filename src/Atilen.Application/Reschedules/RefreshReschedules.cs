@@ -5,6 +5,10 @@ using Atilen.Domain.Reschedules;
 
 namespace Atilen.Application.Reschedules;
 
+public sealed record RefreshReschedulesCommand : ICommand<ReschedulesRefreshed>;
+
+public sealed record ReschedulesRefreshed(int Checked, int Applied, int Expired);
+
 // El trabajo «match-reschedules»: pone al día con el calendario las solicitudes abiertas (aplicadas cuando la liga publica la
 // hora acordada; caducadas si el partido empieza, se juega o se cancela) y avisa a los dos equipos.
 internal sealed class RefreshReschedulesHandler(

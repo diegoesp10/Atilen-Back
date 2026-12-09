@@ -6,6 +6,8 @@ using Atilen.Domain.Reschedules;
 
 namespace Atilen.Application.Reschedules;
 
+public sealed record GetMatchRescheduleStampQuery(Guid MatchId) : IQuery<RescheduleStampDto>;
+
 internal sealed class GetMatchRescheduleStampHandler(IMatchStore matches, IMatchRescheduleStore reschedules, RescheduleAccess access, TimeProvider clock)
     : IQueryHandler<GetMatchRescheduleStampQuery, RescheduleStampDto>
 {

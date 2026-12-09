@@ -1,13 +1,8 @@
 using System.ComponentModel;
-using Atilen.Application.Abstractions.Messaging;
-using Atilen.Application.Common;
 using Atilen.Application.Federations;
 using Atilen.Application.Matches;
-using Atilen.Application.Moderation;
-using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Reschedules;
 using Atilen.Domain.Squads;
-using FluentValidation;
 
 namespace Atilen.Application.Reschedules;
 
@@ -119,102 +114,3 @@ public sealed record MyReschedulesDto(
     IReadOnlyList<RescheduleSummaryDto> Items,
     [property: Description("Cuántas esperan respuesta del equipo de quien mira.")]
     int AwaitingMe);
-
-public sealed record GetMatchRescheduleQuery(Guid MatchId) : IQuery<MatchRescheduleViewDto>;
-
-public sealed record GetMatchRescheduleStampQuery(Guid MatchId) : IQuery<RescheduleStampDto>;
-
-public sealed record ListMyReschedulesQuery : IQuery<MyReschedulesDto>;
-
-public sealed record OpenRescheduleCommand(Guid MatchId, DateTimeOffset KickoffAt, string? Message) : ICommand<MatchRescheduleViewDto>;
-
-public sealed record ProposeRescheduleCommand(Guid MatchId, Guid RescheduleId, DateTimeOffset KickoffAt, string? Message) : ICommand<MatchRescheduleViewDto>;
-
-public sealed record AcceptRescheduleCommand(Guid MatchId, Guid RescheduleId, Guid ProposalId, bool Confirmed) : ICommand<MatchRescheduleViewDto>;
-
-public sealed record EndRescheduleCommand(Guid MatchId, Guid RescheduleId, string? Message) : ICommand<MatchRescheduleViewDto>;
-
-public sealed record CancelRescheduleCommand(Guid MatchId, Guid RescheduleId, string? Message, bool Confirmed) : ICommand<MatchRescheduleViewDto>;
-
-public sealed record SayRescheduleCommand(Guid MatchId, Guid RescheduleId, string Text) : ICommand<MatchRescheduleViewDto>;
-
-public sealed record SendRescheduleCommand(Guid MatchId, Guid RescheduleId) : ICommand<MatchRescheduleViewDto>;
-
-public sealed record MarkReschedulePresentedCommand(Guid MatchId, Guid RescheduleId) : ICommand<MatchRescheduleViewDto>;
-
-public sealed record RefreshReschedulesCommand : ICommand<ReschedulesRefreshed>;
-
-public sealed record ReschedulesRefreshed(int Checked, int Applied, int Expired);
-
-// Lo que se escribe al otro equipo: con límite y sin palabrotas ni insultos (tabla PalabrasProhibidas).
-internal static class RescheduleText
-{
-    public static void Rules<T>(AbstractValidator<T> validator, System.Linq.Expressions.Expression<Func<T, string?>> text, string field, CommentModeration moderation)
-    {
-        validator.RuleFor(text).MaximumLength(MatchReschedule.MaxTextLength).WithName(field);
-        validator.RuleFor(text).CustomAsync(async (value, context, cancellationToken) =>
-        {
-            var found = await moderation.FindAsync(value, cancellationToken);
-            if (found.Count > 0) context.AddFailure(CommentModeration.Failure(field, found, ErrorCode.RescheduleTextNotAllowed));
-        });
-    }
-}
-
-internal sealed class OpenRescheduleValidator : AbstractValidator<OpenRescheduleCommand>
-{
-    public OpenRescheduleValidator(CommentModeration moderation)
-    {
-        RuleFor(x => x.MatchId).NotEmpty();
-        RuleFor(x => x.KickoffAt).NotEmpty();
-        RescheduleText.Rules(this, x => x.Message, "message", moderation);
-    }
-}
-
-internal sealed class ProposeRescheduleValidator : AbstractValidator<ProposeRescheduleCommand>
-{
-    public ProposeRescheduleValidator(CommentModeration moderation)
-    {
-        RuleFor(x => x.RescheduleId).NotEmpty();
-        RuleFor(x => x.KickoffAt).NotEmpty();
-        RescheduleText.Rules(this, x => x.Message, "message", moderation);
-    }
-}
-
-internal sealed class AcceptRescheduleValidator : AbstractValidator<AcceptRescheduleCommand>
-{
-    public AcceptRescheduleValidator()
-    {
-        RuleFor(x => x.RescheduleId).NotEmpty();
-        RuleFor(x => x.ProposalId).NotEmpty();
-        RuleFor(x => x.Confirmed).Equal(true).WithCatalogMessage(ErrorCode.RescheduleNotConfirmed);
-    }
-}
-
-internal sealed class EndRescheduleValidator : AbstractValidator<EndRescheduleCommand>
-{
-    public EndRescheduleValidator(CommentModeration moderation)
-    {
-        RuleFor(x => x.RescheduleId).NotEmpty();
-        RescheduleText.Rules(this, x => x.Message, "message", moderation);
-    }
-}
-
-internal sealed class CancelRescheduleValidator : AbstractValidator<CancelRescheduleCommand>
-{
-    public CancelRescheduleValidator(CommentModeration moderation)
-    {
-        RuleFor(x => x.RescheduleId).NotEmpty();
-        RuleFor(x => x.Confirmed).Equal(true).WithCatalogMessage(ErrorCode.RescheduleNotConfirmed);
-        RescheduleText.Rules(this, x => x.Message, "message", moderation);
-    }
-}
-
-internal sealed class SayRescheduleValidator : AbstractValidator<SayRescheduleCommand>
-{
-    public SayRescheduleValidator(CommentModeration moderation)
-    {
-        RuleFor(x => x.RescheduleId).NotEmpty();
-        RuleFor(x => x.Text).NotEmpty().WithName("text");
-        RescheduleText.Rules(this, x => x.Text, "text", moderation);
-    }
-}
