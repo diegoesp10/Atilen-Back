@@ -75,6 +75,30 @@ internal sealed class HighlightClipStore(AppDbContext db) : IHighlightClipStore
         return await Counted().CountAsync(c => list.Contains(c.TeamId), cancellationToken);
     }
 
+    // Tres consultas, no una por recorte: los recortes, las jugadas que los tienen cubiertas y las notas que los llevan.
+    public async Task<IReadOnlyList<CountedClip>> GetCountedByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default)
+    {
+        var list = teamIds.Distinct().ToList();
+        if (list.Count == 0) return [];
+        var found = await Counted().Where(c => list.Contains(c.TeamId)).ToListAsync(cancellationToken);
+        if (found.Count == 0) return [];
+
+        var ids = found.Select(c => c.Id).ToList();
+        var holders = (await db.Highlights.AsNoTracking()
+                .Where(h => ids.Contains(h.ClipId) && h.CoveredByClubId != null)
+                .Select(h => new { h.ClipId, h.Title, h.Kind, OfStaff = h.OwnerCoachId != null, h.CreatedAt })
+                .ToListAsync(cancellationToken))
+            .ToLookup(h => h.ClipId, h => new CountedClipHolder(h.Title, h.Kind, h.OfStaff, h.CreatedAt));
+        var notes = (await RatingClips.Where(r => ids.Contains(r.ClipId)).Select(r => r.ClipId).ToListAsync(cancellationToken))
+            .CountBy(id => id)
+            .ToDictionary();
+
+        return found
+            .Select(c => new CountedClip(
+                c, holders[c.Id].OrderByDescending(h => h.OfStaff).ThenBy(h => h.CreatedAt).ToList(), notes.GetValueOrDefault(c.Id)))
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<string>> GetStorageKeysAsync(CancellationToken cancellationToken = default) =>
         await db.HighlightClips.AsNoTracking().Where(c => c.StorageKey != null).Select(c => c.StorageKey!).ToListAsync(cancellationToken);
 

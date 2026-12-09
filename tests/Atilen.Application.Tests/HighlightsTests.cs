@@ -438,6 +438,79 @@ public class HighlightsTests
         Assert.Equal(("Pelayo Fernández", false, 0, 1), (former.Name, former.InClub, former.Covered, former.Highlights.Count));
     }
 
+    // --- El espacio de vídeo del club: cada recorte que ocupa, de quién es y verlo ---
+
+    [Fact]
+    public async Task The_club_storage_lists_each_clip_that_takes_space_with_who_keeps_it()
+    {
+        var f = new Fixture { Stored = StorageUnits.Gb(10) };
+        var play = await f.Create(f.CoachUser);
+        await f.Send(f.CoachUser).Handle(new(play.Id, [f.Pelayo.Id, f.Iyan.Id]), default);
+        f.Render(f.Clips.Items.Single(), "clubs/cd-vallobin/jugadas/golazo.mp4", sizeBytes: StorageUnits.Gb(1));
+        await f.RateWithClips(f.ClubUser, f.Clip(100, 112));
+        f.Render(f.Clips.Items.Single(c => c.StartSeconds == 100), "clubs/cd-vallobin/jugadas/penalti.mp4");
+        // Lo que aún se está recortando no ocupa todavía.
+        await f.Create(f.PelayoUser, start: 200, end: 210);
+
+        var report = await f.StorageReport().Handle(new(), default);
+
+        var team = Assert.Single(report.Teams);
+        Assert.Equal((2, StorageUnits.Gb(1) + 4_000_000), (report.Highlights, report.HighlightBytes));
+        Assert.Equal((2, StorageUnits.Gb(1) + 4_000_000), (team.Highlights, team.HighlightBytes));
+        Assert.Equal(StorageUnits.Gb(1) + 4_000_000 + Fixture.VideoBytes, report.Summary.UsedBytes);
+        Assert.Collection(report.Clips,
+            golazo =>
+            {
+                Assert.Equal(("Golazo de Pelayo", HighlightKind.Goal, "CD Vallobín vs Real Titánico"), (golazo.Title, golazo.Kind, golazo.MatchTitle));
+                Assert.Equal((1, 2, 0, StorageUnits.Gb(1), false), (golazo.StaffCopies, golazo.PlayerCopies, golazo.RefereeNotes, golazo.SizeBytes, golazo.VideoDeleted));
+                Assert.Equal(f.Played.KickoffAt, golazo.KickoffAt);
+            },
+            penalti =>
+            {
+                Assert.Null(penalti.Title);
+                Assert.Null(penalti.Kind);
+                Assert.Equal((0, 0, 1, 12m), (penalti.StaffCopies, penalti.PlayerCopies, penalti.RefereeNotes, penalti.DurationSeconds));
+            });
+
+        // Borrado el vídeo del partido, las jugadas siguen y siguen ocupando.
+        f.Video.Delete(f.Clock.GetUtcNow());
+        var after = await f.StorageReport().Handle(new(), default);
+        Assert.Empty(after.Videos);
+        Assert.All(after.Clips, c => Assert.True(c.VideoDeleted));
+        Assert.Equal(StorageUnits.Gb(1) + 4_000_000, after.Summary.UsedBytes);
+    }
+
+    [Fact]
+    public async Task The_club_watches_any_clip_of_its_teams_and_nobody_else_does()
+    {
+        var f = new Fixture();
+        await f.Create(f.CoachUser);
+        var clip = f.Clips.Items.Single();
+
+        var notYet = await Assert.ThrowsAsync<ConflictException>(() => f.IssueClubClipTicket(f.ClubUser).Handle(new(clip.Id), default));
+        Assert.Equal(ErrorCode.HighlightNotReady, notYet.Code);
+
+        // Las del cuerpo técnico también: ocupan su espacio.
+        f.Render(clip, "clubs/cd-vallobin/jugadas/golazo.mp4");
+        f.Clips.AddPoster(HighlightPoster.For(clip.Id, [0xFF, 0xD8, 0xFF, 0xD9]));
+        var ticket = await f.IssueClubClipTicket(f.ClubUser).Handle(new(clip.Id), default);
+        var stream = await f.OpenClubClip().Handle(new(clip.Id, ticket.Ticket), default);
+        Assert.Equal(new Uri("https://r2.example/clubs/cd-vallobin/jugadas/golazo.mp4"), stream.Redirect);
+        Assert.NotEmpty((await f.ClubClipPoster(f.ClubUser).Handle(new(clip.Id), default)).Content);
+
+        // Solo la cuenta de su club, y el ticket solo vale para ese recorte y para verlo.
+        await Assert.ThrowsAsync<ForbiddenException>(() => f.IssueClubClipTicket(f.CoachUser).Handle(new(clip.Id), default));
+        var rival = Club.Register(Guid.NewGuid(), "Real Titánico", f.Clock.GetUtcNow());
+        rival.AddTeam(f.Rival.Id, f.Clock.GetUtcNow());
+        f.OtherClubs.Add(rival);
+        var rivalUser = new User(rival.UserId, ClubId: rival.Id);
+        await Assert.ThrowsAsync<NotFoundException>(() => f.IssueClubClipTicket(rivalUser).Handle(new(clip.Id), default));
+        await Assert.ThrowsAsync<NotFoundException>(() => f.ClubClipPoster(rivalUser).Handle(new(clip.Id), default));
+        await Assert.ThrowsAsync<ForbiddenException>(() => f.OpenClubClip().Handle(new(Guid.NewGuid(), ticket.Ticket), default));
+        var download = f.Tickets.Issue(clip.Id, f.Club.UserId, download: true).Ticket;
+        await Assert.ThrowsAsync<ForbiddenException>(() => f.OpenClubClip().Handle(new(clip.Id, download), default));
+    }
+
     // --- Jugadas adjuntas a las notas a los árbitros: el mismo recorte que las jugadas destacadas ---
 
     [Fact]
@@ -545,6 +618,8 @@ public class HighlightsTests
 
     private sealed class Fixture
     {
+        public const long VideoBytes = 2_700_000_000;
+
         public Clock Clock { get; } = new(new DateTimeOffset(2026, 12, 6, 18, 0, 0, TimeSpan.Zero));
         public Club Club { get; }
         public AccountLicense License { get; }
@@ -615,7 +690,7 @@ public class HighlightsTests
 
             // 90 minutos en 2,7 GB: unos 500 KB por segundo.
             Video = MatchVideo.Upload(Squad.Id, Team.Id, Played.Id, season.Id, Uploader.Id, VideoPart.Full, "CD Vallobín vs Real Titánico 04-12-2026",
-                "partido.mp4", "video/mp4", 2_700_000_000, "clubs/cd-vallobin/partido.mp4", now);
+                "partido.mp4", "video/mp4", VideoBytes, "clubs/cd-vallobin/partido.mp4", now);
             Video.StartProcessing(now);
             Video.KeepOriginal(5400, 1080, now);
 
@@ -649,6 +724,15 @@ public class HighlightsTests
         public IssueHighlightTicketHandler IssueTicket(User user) => new(user, Highlights, Clips, ClubStore, Tickets);
 
         public OpenHighlightStreamHandler OpenStream() => new(Tickets, Highlights, Clips, Storage);
+
+        public GetClubStorageHandler StorageReport() =>
+            new(ClubUser, ClubStore, Gate, TeamStore, MatchStore, CoachStore, VideoStore, UploadStore, Clips, Catalog, Clock);
+
+        public IssueClubClipTicketHandler IssueClubClipTicket(User user) => new(user, ClubStore, Clips, Tickets);
+
+        public OpenClubClipStreamHandler OpenClubClip() => new(Tickets, Clips, Storage);
+
+        public GetClubClipPosterHandler ClubClipPoster(User user) => new(user, ClubStore, Clips);
 
         public ListMyHighlightsHandler List(User user) => new(user, Highlights, Cards(user));
 
@@ -716,6 +800,8 @@ public class HighlightsTests
         {
             nameof(IMatchVideoStore.GetByIdAsync) => Task.FromResult((Guid)args![0]! == Video.Id ? Video : null),
             nameof(IMatchVideoStore.SizeByTeamAsync) => Task.FromResult<IReadOnlyDictionary<Guid, long>>(new Dictionary<Guid, long> { [Team.Id] = Stored }),
+            nameof(IMatchVideoStore.GetByTeamsAsync) => Task.FromResult<IReadOnlyList<MatchVideo>>(
+                !Video.IsDeleted && ((IReadOnlyCollection<Guid>)args![0]!).Contains(Video.TeamId) ? [Video] : []),
             _ => throw new NotSupportedException(method),
         });
 
@@ -744,13 +830,15 @@ public class HighlightsTests
             nameof(IClubStore.GetByTeamAsync) => Task.FromResult(AllClubs.FirstOrDefault(c => c.Manages((Guid)args![0]!))),
             nameof(IClubStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Club>>([Club]),
             nameof(IClubStore.GetByIdAsync) => Task.FromResult(AllClubs.FirstOrDefault(c => c.Id == (Guid)args![0]!)),
-            nameof(IClubStore.GetByUserIdAsync) => Task.FromResult((Guid)args![0]! == Club.UserId ? Club : null),
+            nameof(IClubStore.GetByUserIdAsync) => Task.FromResult(AllClubs.FirstOrDefault(c => c.UserId == (Guid)args![0]!)),
             _ => throw new NotSupportedException(method),
         });
 
         private ICoachStore CoachStore => Stub<ICoachStore>((method, args) => method switch
         {
             nameof(ICoachStore.GetByUserIdAsync) => Task.FromResult(new[] { Uploader, Assistant }.FirstOrDefault(c => c.UserId == (Guid)args![0]!)),
+            nameof(ICoachStore.GetByIdsAsync) => Task.FromResult<IReadOnlyList<Coach>>(
+                new[] { Uploader, Assistant }.Where(c => ((IEnumerable<Guid>)args![0]!).Contains(c.Id)).ToList()),
             _ => throw new NotSupportedException(method),
         });
 
@@ -899,6 +987,19 @@ public class HighlightsTests
 
         public Task<int> CountByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default) =>
             Task.FromResult(Counted.Count(c => teamIds.Contains(c.TeamId)));
+
+        public Task<IReadOnlyList<CountedClip>> GetCountedByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<CountedClip>>(Counted
+                .Where(c => teamIds.Contains(c.TeamId))
+                .Select(c => new CountedClip(
+                    c,
+                    Holders.Items
+                        .Where(h => h.ClipId == c.Id && h.CoveredByClubId is not null)
+                        .OrderByDescending(h => h.OwnerCoachId is not null).ThenBy(h => h.CreatedAt)
+                        .Select(h => new CountedClipHolder(h.Title, h.Kind, h.OwnerCoachId is not null, h.CreatedAt))
+                        .ToList(),
+                    Ratings?.Ratings.Count(r => r.Clips.Any(x => x.ClipId == c.Id)) ?? 0))
+                .ToList());
 
         public Task<bool> IsInUseAsync(Guid clipId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Holders.Items.Any(h => h.ClipId == clipId) || Attached(clipId));

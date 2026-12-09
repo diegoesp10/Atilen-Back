@@ -55,6 +55,9 @@ public interface IHighlightsRepository
     Task<HighlightTicketDto> IssueTicketAsync(Guid highlightId, CancellationToken cancellationToken = default);
     Task<VideoStreamDto> OpenStreamAsync(Guid highlightId, string ticket, CancellationToken cancellationToken = default);
     Task<HighlightPosterDto> GetPosterAsync(Guid highlightId, CancellationToken cancellationToken = default);
+    Task<ClubClipTicketDto> IssueClubClipTicketAsync(Guid clipId, CancellationToken cancellationToken = default);
+    Task<VideoStreamDto> OpenClubClipStreamAsync(Guid clipId, string ticket, CancellationToken cancellationToken = default);
+    Task<HighlightPosterDto> GetClubClipPosterAsync(Guid clipId, CancellationToken cancellationToken = default);
 }
 
 internal sealed class HighlightsRepository(
@@ -69,7 +72,10 @@ internal sealed class HighlightsRepository(
     ICommandHandler<SendHighlightCommand, HighlightSendResultDto> send,
     ICommandHandler<IssueHighlightTicketCommand, HighlightTicketDto> issueTicket,
     IQueryHandler<OpenHighlightStreamQuery, VideoStreamDto> openStream,
-    IQueryHandler<GetHighlightPosterQuery, HighlightPosterDto> poster) : IHighlightsRepository
+    IQueryHandler<GetHighlightPosterQuery, HighlightPosterDto> poster,
+    ICommandHandler<IssueClubClipTicketCommand, ClubClipTicketDto> issueClubClipTicket,
+    IQueryHandler<OpenClubClipStreamQuery, VideoStreamDto> openClubClipStream,
+    IQueryHandler<GetClubClipPosterQuery, HighlightPosterDto> clubClipPoster) : IHighlightsRepository
 {
     public Task<HighlightEditorDto> GetEditorAsync(Guid videoId, CancellationToken cancellationToken = default) =>
         editor.Handle(new GetHighlightEditorQuery(videoId), cancellationToken);
@@ -106,4 +112,13 @@ internal sealed class HighlightsRepository(
 
     public Task<HighlightPosterDto> GetPosterAsync(Guid highlightId, CancellationToken cancellationToken = default) =>
         poster.Handle(new GetHighlightPosterQuery(highlightId), cancellationToken);
+
+    public Task<ClubClipTicketDto> IssueClubClipTicketAsync(Guid clipId, CancellationToken cancellationToken = default) =>
+        issueClubClipTicket.Handle(new IssueClubClipTicketCommand(clipId), cancellationToken);
+
+    public Task<VideoStreamDto> OpenClubClipStreamAsync(Guid clipId, string ticket, CancellationToken cancellationToken = default) =>
+        openClubClipStream.Handle(new OpenClubClipStreamQuery(clipId, ticket), cancellationToken);
+
+    public Task<HighlightPosterDto> GetClubClipPosterAsync(Guid clipId, CancellationToken cancellationToken = default) =>
+        clubClipPoster.Handle(new GetClubClipPosterQuery(clipId), cancellationToken);
 }

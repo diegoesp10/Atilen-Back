@@ -184,6 +184,14 @@ public sealed class HighlightPoster
     }
 }
 
+// Una jugada de la biblioteca de una cuenta que hace contar el recorte en el espacio del club: su nombre, su tipo y si es
+// del cuerpo técnico o de un jugador.
+public sealed record CountedClipHolder(string Title, HighlightKind Kind, bool OfStaff, DateTimeOffset CreatedAt);
+
+// Un recorte que cuenta en el espacio de su equipo y por qué: las jugadas que lo tienen y que cubre el club, y las notas a
+// los árbitros que lo llevan adjunto.
+public sealed record CountedClip(HighlightClip Clip, IReadOnlyList<CountedClipHolder> Holders, int RefereeNotes);
+
 public interface IHighlightClipStore
 {
     Task<HighlightClip?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
@@ -211,6 +219,9 @@ public interface IHighlightClipStore
     // tienen jugadores con su licencia o que ya dejaron el club, no.
     Task<IReadOnlyDictionary<Guid, long>> SizeByTeamAsync(IReadOnlyCollection<Guid>? teamIds, CancellationToken cancellationToken = default);
     Task<int> CountByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default);
+
+    // Esos mismos recortes de cada equipo, uno a uno y con quién los tiene: para que el club vea qué ocupa su espacio.
+    Task<IReadOnlyList<CountedClip>> GetCountedByTeamsAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken = default);
 
     // Las claves de todos los archivos de recortes: la revisión del almacén no los da por sobrantes.
     Task<IReadOnlyList<string>> GetStorageKeysAsync(CancellationToken cancellationToken = default);

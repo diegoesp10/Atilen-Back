@@ -63,7 +63,9 @@ public sealed record ClubStorageTeamDto(
     [property: Description("Lo que tienen reservado sus subidas en curso, en bytes.")]
     long UploadingBytes,
     [property: Description("Lo que ocupan las jugadas destacadas recortadas de sus vídeos que cubre el club, en bytes.")]
-    long HighlightBytes = 0);
+    long HighlightBytes = 0,
+    [property: Description("Cuántos recortes de jugadas cuentan en su espacio (cada uno una vez, aunque lo tengan varias cuentas).")]
+    int Highlights = 0);
 
 public sealed record ClubStorageVideoDto(
     Guid VideoId,
@@ -82,6 +84,37 @@ public sealed record ClubStorageVideoDto(
     DateTimeOffset? KickoffAt,
     DateTimeOffset UploadedAt,
     string UploadedBy);
+
+public sealed record ClubStorageClipDto(
+    Guid ClipId,
+    Guid TeamId,
+    string TeamName,
+    Guid VideoId,
+    Guid MatchId,
+    Guid SquadId,
+    [property: Description("El nombre que le puso quien la guardó: el del cuerpo técnico si la tiene, si no el del primer jugador. null si solo va adjunta a notas a árbitros.")]
+    string? Title,
+    [property: Description("Su tipo, con el mismo criterio que Title; null si solo va adjunta a notas a árbitros.")]
+    HighlightKind? Kind,
+    [property: Description("«Local vs Visitante» del partido del que sale.")]
+    string MatchTitle,
+    DateTimeOffset? KickoffAt,
+    [property: Description("Segundo del vídeo del partido en el que empieza, a la décima.")]
+    decimal StartSeconds,
+    decimal EndSeconds,
+    decimal DurationSeconds,
+    [property: Description("Lo que ocupa su archivo (un MP4 aparte del partido), en bytes: cuenta una vez aunque la tengan varias cuentas.")]
+    long SizeBytes,
+    [property: Description("Cuántas cuentas del cuerpo técnico la tienen en su biblioteca.")]
+    int StaffCopies,
+    [property: Description("Cuántos jugadores la tienen dentro de las que les cubre el club.")]
+    int PlayerCopies,
+    [property: Description("En cuántas notas a árbitros va adjunta.")]
+    int RefereeNotes,
+    [property: Description("true si ya se borró el vídeo del partido del que sale: la jugada sigue y sigue ocupando.")]
+    bool VideoDeleted,
+    [property: Description("Cuándo se guardó por primera vez.")]
+    DateTimeOffset CreatedAt);
 
 public sealed record ClubStorageUploadDto(
     Guid UploadId,
@@ -103,6 +136,8 @@ public sealed record ClubStorageReportDto(
     IReadOnlyList<ClubStorageVideoDto> Videos,
     [property: Description("Subidas sin terminar: su tamaño ya está reservado.")]
     IReadOnlyList<ClubStorageUploadDto> Uploads,
+    [property: Description("Cada recorte de jugada que cuenta en el espacio de su equipo, del que más ocupa al que menos. Se ven con POST /media/clubs/me/storage/clips/{clipId}/ticket.")]
+    IReadOnlyList<ClubStorageClipDto> Clips,
     [property: Description("Recortes de jugadas destacadas de los vídeos del club que cubre el club (los tiene alguien de su cuerpo técnico o un jugador dentro de las que le cubre): cuántos hay. Los que solo cubre la licencia de un jugador, o de quien ya dejó el club, no cuentan.")]
     int Highlights = 0,
     [property: Description("Lo que ocupan esos recortes, en bytes: cuentan en el espacio del equipo aunque se borre el vídeo del que salen.")]
@@ -288,7 +323,8 @@ internal sealed class GetSquadVideoSpaceHandler(
     }
 }
 
-// El espacio de los equipos del club con el detalle: cada equipo, cada vídeo y las subidas en curso. Solo la cuenta del club.
+// El espacio de los equipos del club con el detalle: cada equipo, cada vídeo, cada recorte de jugada que cuenta y las subidas
+// en curso. Solo la cuenta del club.
 public sealed record GetClubStorageQuery : IQuery<ClubStorageReportDto>;
 
 internal sealed class GetClubStorageHandler(
@@ -312,25 +348,52 @@ internal sealed class GetClubStorageHandler(
 
         var list = await videos.GetByTeamsAsync(teamIds, cancellationToken);
         var open = await uploads.GetOpenByTeamsAsync(teamIds, clock.GetUtcNow(), cancellationToken);
-        var highlightBytes = await clips.SizeByTeamAsync(teamIds, cancellationToken);
-        var highlightCount = await clips.CountByTeamsAsync(teamIds, cancellationToken);
+        var counted = await clips.GetCountedByTeamsAsync(teamIds, cancellationToken);
+        var highlightBytes = counted.GroupBy(c => c.Clip.TeamId).ToDictionary(g => g.Key, g => g.Sum(c => c.Clip.SizeBytes));
         var teamMap = (await teams.GetByIdsAsync(teamIds, cancellationToken)).ToDictionary(t => t.Id);
-        var kickoffs = list.Count == 0
-            ? new Dictionary<Guid, DateTimeOffset>()
-            : (await matches.GetByIdsAsync(list.Select(v => v.MatchId).Distinct(), cancellationToken)).ToDictionary(m => m.Id, m => m.KickoffAt);
+        var matchIds = list.Select(v => v.MatchId).Concat(counted.Select(c => c.Clip.MatchId)).Distinct().ToList();
+        var matchMap = matchIds.Count == 0
+            ? new Dictionary<Guid, Match>()
+            : (await matches.GetByIdsAsync(matchIds, cancellationToken)).ToDictionary(m => m.Id);
+        // Los rivales de los partidos de las jugadas, para su «Local vs Visitante».
+        var rivalIds = counted
+            .Select(c => matchMap.GetValueOrDefault(c.Clip.MatchId))
+            .OfType<Match>()
+            .SelectMany(m => new[] { m.HomeTeamId, m.AwayTeamId })
+            .Where(id => !teamMap.ContainsKey(id))
+            .Distinct()
+            .ToList();
+        var rivalNames = rivalIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : (await teams.GetByIdsAsync(rivalIds, cancellationToken)).ToDictionary(t => t.Id, t => t.Name);
         var coachIds = list.Select(v => v.UploadedByCoachId).Concat(open.Select(u => u.Session.CoachId)).OfType<Guid>().Distinct().ToList();
         var coachNames = coachIds.Count == 0
             ? new Dictionary<Guid, string>()
             : (await coaches.GetByIdsAsync(coachIds, cancellationToken)).ToDictionary(c => c.Id, c => c.DisplayName);
 
-        string TeamName(Guid id) => teamMap.TryGetValue(id, out var team) ? team.Name : "Equipo";
+        string TeamName(Guid id) => teamMap.TryGetValue(id, out var team) ? team.Name : rivalNames.GetValueOrDefault(id) ?? "Equipo";
         string Uploader(Guid? coachId) => coachId is { } id && coachNames.TryGetValue(id, out var name) ? name : club.Name;
+        DateTimeOffset? Kickoff(Guid matchId) => matchMap.TryGetValue(matchId, out var match) ? match.KickoffAt : null;
 
         var videoRows = list
             .OrderByDescending(v => v.SizeBytes).ThenByDescending(v => v.UploadedAt)
             .Select(v => new ClubStorageVideoDto(
                 v.Id, v.MatchId, v.SquadId, v.TeamId, TeamName(v.TeamId), v.Title, v.Part, v.Status, v.SizeBytes, v.OriginalSizeBytes,
-                kickoffs.TryGetValue(v.MatchId, out var kickoff) ? kickoff : null, v.UploadedAt, Uploader(v.UploadedByCoachId)))
+                Kickoff(v.MatchId), v.UploadedAt, Uploader(v.UploadedByCoachId)))
+            .ToList();
+        var liveVideos = list.Select(v => v.Id).ToHashSet();
+        var clipRows = counted
+            .OrderByDescending(c => c.Clip.SizeBytes).ThenByDescending(c => c.Clip.CreatedAt)
+            .Select(c =>
+            {
+                var (clip, named) = (c.Clip, c.Holders.FirstOrDefault());
+                var match = matchMap.GetValueOrDefault(clip.MatchId);
+                return new ClubStorageClipDto(
+                    clip.Id, clip.TeamId, TeamName(clip.TeamId), clip.VideoId, clip.MatchId, clip.SquadId, named?.Title, named?.Kind,
+                    match is null ? "Partido" : $"{TeamName(match.HomeTeamId)} vs {TeamName(match.AwayTeamId)}", match?.KickoffAt,
+                    clip.StartSeconds, clip.EndSeconds, clip.DurationSeconds, clip.SizeBytes,
+                    c.Holders.Count(h => h.OfStaff), c.Holders.Count(h => !h.OfStaff), c.RefereeNotes, !liveVideos.Contains(clip.VideoId), clip.CreatedAt);
+            })
             .ToList();
         var uploadRows = open
             .OrderBy(u => u.Session.CreatedAt)
@@ -342,16 +405,15 @@ internal sealed class GetClubStorageHandler(
             .Select(id => new ClubStorageTeamDto(
                 id, TeamName(id), teamMap.TryGetValue(id, out var team) ? team.CrestLink() : null,
                 list.Count(v => v.TeamId == id), list.Where(v => v.TeamId == id).Sum(v => v.SizeBytes),
-                open.Where(u => u.TeamId == id).Sum(u => u.Session.SizeBytes), highlightBytes.GetValueOrDefault(id)))
+                open.Where(u => u.TeamId == id).Sum(u => u.Session.SizeBytes), highlightBytes.GetValueOrDefault(id), counted.Count(c => c.Clip.TeamId == id)))
             .OrderByDescending(t => t.SizeBytes + t.UploadingBytes + t.HighlightBytes).ThenBy(t => t.TeamName, StringComparer.CurrentCulture)
             .ToList();
 
-        var clipBytes = highlightBytes.Values.Sum();
         var usedByTeam = teamIds.ToDictionary(
             id => id,
             id => list.Where(v => v.TeamId == id).Sum(v => v.SizeBytes) + highlightBytes.GetValueOrDefault(id) + open.Where(u => u.TeamId == id).Sum(u => u.Session.SizeBytes));
         var summary = ClubVideoSpace.Summary(license, await catalog.GetAsync(cancellationToken), club.Teams, teamMap, usedByTeam);
-        return new ClubStorageReportDto(summary, teamRows, videoRows, uploadRows, highlightCount, clipBytes);
+        return new ClubStorageReportDto(summary, teamRows, videoRows, uploadRows, clipRows, clipRows.Count, highlightBytes.Values.Sum());
     }
 }
 
