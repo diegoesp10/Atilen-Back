@@ -111,9 +111,10 @@ internal sealed class GetPreviewAccuracyHandler(
     ISeasonContext seasons,
     PublicDataCache cache) : IQueryHandler<GetPreviewAccuracyQuery, PreviewAccuracyDto>
 {
-    // Tramos de la probabilidad que la previa daba a su resultado, en %: cuanto más clara la veía, más debería acertar, y
-    // una previa bien medida acierta en cada tramo más o menos lo que decía (del 50 al 60 %, la mitad y algo más).
-    private static readonly int[] ConfidenceSteps = [40, 50, 60, 70];
+    // Tramos de la probabilidad que la previa daba a su resultado, en %, de cada límite al siguiente (el último, hasta el
+    // 100): cuanto más clara la veía, más debería acertar, y una previa bien medida acierta en cada tramo más o menos lo
+    // que decía (del 50 al 60 %, la mitad y algo más).
+    private static readonly int[] ConfidenceBounds = [0, 40, 50, 60, 70];
 
     // Los equipos de un club caben de sobra; más que esto no es «tus equipos».
     public const int MaxTeams = 40;
@@ -138,7 +139,7 @@ internal sealed class GetPreviewAccuracyHandler(
     }
 
     // Lo de cada equipo pedido (los tuyos: «Tu club» y «Tu equipo»), una entrada por liga en la que jugó, en el orden pedido.
-    private static IReadOnlyList<PreviewTeamAccuracyDto> Teams(Snapshot snapshot, IReadOnlyList<Guid>? wanted)
+    private static List<PreviewTeamAccuracyDto> Teams(Snapshot snapshot, IReadOnlyList<Guid>? wanted)
     {
         if (wanted is not { Count: > 0 }) return [];
         return wanted.Distinct().Take(MaxTeams)
@@ -158,15 +159,14 @@ internal sealed class GetPreviewAccuracyHandler(
         new(c.MatchId, c.Matchday, c.KickoffAt, teamRefs[c.HomeTeamId], teamRefs[c.AwayTeamId],
             c.HomeGoals, c.AwayGoals, c.Pick, c.PickProbability, c.MostLikelyScore, c.Hit, c.ExactScore);
 
-    private static IReadOnlyList<PreviewMatchdayTallyDto> ByMatchday(IEnumerable<MatchPreviewCheck> checks) =>
+    private static List<PreviewMatchdayTallyDto> ByMatchday(IEnumerable<MatchPreviewCheck> checks) =>
         checks.GroupBy(c => c.Matchday).OrderBy(g => g.Key).Select(g => new PreviewMatchdayTallyDto(g.Key, PreviewTallyDto.Of(g.ToList()))).ToList();
 
-    private static IReadOnlyList<PreviewConfidenceDto> Confidence(IReadOnlyCollection<MatchPreviewCheck> checks)
+    private static List<PreviewConfidenceDto> Confidence(IReadOnlyCollection<MatchPreviewCheck> checks)
     {
-        var bounds = new[] { 0 }.Concat(ConfidenceSteps).ToList();
-        return bounds.Select((from, i) =>
+        return ConfidenceBounds.Select((from, i) =>
         {
-            int? to = i + 1 < bounds.Count ? bounds[i + 1] : null;
+            int? to = i + 1 < ConfidenceBounds.Length ? ConfidenceBounds[i + 1] : null;
             // En milésimas, como llega redondeada: 0,45 × 100 no da justo 45 en coma flotante.
             var inside = checks.Where(c => PerMille(c) >= from * 10 && (to is null || PerMille(c) < to * 10)).ToList();
             var average = inside.Count == 0 ? 0 : Math.Round(inside.Average(c => c.PickProbability), 3);

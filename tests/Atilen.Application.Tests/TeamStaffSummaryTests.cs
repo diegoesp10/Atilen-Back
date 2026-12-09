@@ -36,7 +36,7 @@ public sealed class TeamStaffSummaryTests
     {
         var rows = Coach("GARCIA DE LA FUENTE, JOSE", 1, 2, 3, 4, 5)
             .Concat(Coach("MENENDEZ CUETO, XURDE", 6, 7, 8, 9))
-            .Concat(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }.Select(d => Row(d, OfficialStaffRole.TeamDelegate, "DEL. Equipo", "SUAREZ, ANA")))
+            .Concat(Enumerable.Range(1, 9).Select(d => Row(d, OfficialStaffRole.TeamDelegate, "DEL. Equipo", "SUAREZ, ANA")))
             .Concat([Row(9, OfficialStaffRole.AssistantCoach, "2ºEntrenador", "LOPEZ, IKER")])
             .ToList();
 

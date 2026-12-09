@@ -15,6 +15,8 @@ namespace Atilen.Application.Tests.Trainings;
 // el aviso de convocatoria corta.
 public class CallUpTests
 {
+    private static readonly string[] ExtraPlayers = ["Iyán García", "Telmo Álvarez", "Xurde López", "Roi Martínez", "Bruno Díaz"];
+
     [Fact]
     public async Task Publishing_the_call_up_tells_each_player_with_an_account_whether_he_goes()
     {
@@ -201,7 +203,7 @@ public class CallUpTests
     public async Task A_call_up_sent_short_warns_the_staff_and_the_club_until_it_is_complete()
     {
         var f = new TrainingFixture();
-        var extra = new[] { "Iyán García", "Telmo Álvarez", "Xurde López", "Roi Martínez", "Bruno Díaz" }
+        var extra = ExtraPlayers
             .Select(n => f.Squad.AddPlayer(n, Position.Midfielder, null, null, Now).Id).ToList();
         List<Guid> five = [f.Pelayo.Id, f.Nel.Id, f.Xuan.Id, extra[0], extra[1]];
 

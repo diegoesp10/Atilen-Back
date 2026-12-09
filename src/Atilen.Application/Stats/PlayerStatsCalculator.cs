@@ -161,7 +161,7 @@ internal static class PlayerStatsCalculator
 
     private static double? Per90(int value, int minutes) => minutes > 0 ? Round(value * 90.0 / minutes) : null;
 
-    private static double? Average(IReadOnlyCollection<Match> matches, Func<Match, int> selector) =>
+    private static double? Average(List<Match> matches, Func<Match, int> selector) =>
         matches.Count > 0 ? Round(matches.Average(selector)) : null;
 
     private static double Round(double value) => Math.Round(value, 2);

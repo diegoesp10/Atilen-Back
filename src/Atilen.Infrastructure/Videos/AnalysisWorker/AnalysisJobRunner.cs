@@ -208,7 +208,7 @@ internal sealed class AnalysisJobRunner(
     }
 
     // Los recortes de cada jugador, sin pasar de lo que cabe en una petición: si no caben todos, los primeros.
-    private IReadOnlyList<AnalyzerCrop> Crops(AnalyzerJob job, IReadOnlyDictionary<int, byte[]> crops)
+    private List<AnalyzerCrop> Crops(AnalyzerJob job, IReadOnlyDictionary<int, byte[]> crops)
     {
         var list = new List<AnalyzerCrop>();
         long total = 0;

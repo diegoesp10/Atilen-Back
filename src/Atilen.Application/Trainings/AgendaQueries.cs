@@ -99,7 +99,7 @@ internal sealed class GetSquadAgendaHandler(
     }
 
     // Primero los sancionados y luego los lesionados; quien está las dos cosas sale como sancionado.
-    private static IReadOnlyList<UnavailablePlayerDto> Unavailable(Squad squad, Match match, SuspensionCalendar suspensions, InjuryView injuries)
+    private static List<UnavailablePlayerDto> Unavailable(Squad squad, Match match, SuspensionCalendar suspensions, InjuryView injuries)
     {
         var day = CallUps.DayOf(match.KickoffAt);
         var list = new List<UnavailablePlayerDto>();

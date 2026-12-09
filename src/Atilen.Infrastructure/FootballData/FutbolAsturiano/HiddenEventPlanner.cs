@@ -73,7 +73,7 @@ internal static class HiddenEventPlanner
         return unknown.Where(Next).Concat(unknown.Where(id => !Next(id))).ToList();
     }
 
-    private static int? DominantParity(IReadOnlyList<int> ids)
+    private static int? DominantParity(List<int> ids)
     {
         if (ids.Count < InterleavedMinSample) return null;
 

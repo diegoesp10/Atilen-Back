@@ -78,7 +78,7 @@ public sealed class MatchReschedule : AggregateRoot
             CreatedAt = now,
             UpdatedAt = now,
         };
-        reschedule.EnsureProposable(match, kickoffAt, now);
+        EnsureProposable(match, kickoffAt, now);
         reschedule.Add(RescheduleEntryKind.Proposal, actor, kickoffAt, message, now);
         return reschedule;
     }
@@ -195,7 +195,7 @@ public sealed class MatchReschedule : AggregateRoot
         return null;
     }
 
-    private void EnsureProposable(Match match, DateTimeOffset kickoffAt, DateTimeOffset now)
+    private static void EnsureProposable(Match match, DateTimeOffset kickoffAt, DateTimeOffset now)
     {
         if (kickoffAt <= now) throw new DomainException(ErrorCode.RescheduleTimeInPast);
         if (kickoffAt > now.AddDays(MaxDaysAhead)) throw new DomainException(ErrorCode.RescheduleTimeTooFar, MaxDaysAhead);

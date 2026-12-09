@@ -383,7 +383,7 @@ public class PreviewAccuracyTests
         private readonly List<MatchPreviewCheck> _added = [];
         private readonly List<MatchPreviewCheck> _removed = [];
 
-        public IReadOnlyList<MatchPreviewCheck> Rows => _saved;
+        public List<MatchPreviewCheck> Rows => _saved;
         public int Saves { get; private set; }
 
         public Task<IReadOnlyList<MatchPreviewCheck>> GetAllAsync(CancellationToken cancellationToken = default) =>

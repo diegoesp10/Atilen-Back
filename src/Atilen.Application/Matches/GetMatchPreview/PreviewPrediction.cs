@@ -43,7 +43,7 @@ internal static class PreviewPrediction
         if (home.Form.Count > 0 || away.Form.Count > 0)
             reasons.Add($"Forma reciente (últimos {FormMatches}): {homeName} {FormLabel(home.Form)} · {awayName} {FormLabel(away.Form)}.");
 
-        if (headToHead.Matches.FirstOrDefault() is { } last)
+        if (headToHead.Matches is [{ } last, ..])
         {
             var record = headToHead.Played == 1
                 ? "un enfrentamiento anterior"
@@ -51,8 +51,7 @@ internal static class PreviewPrediction
             reasons.Add($"Precedentes: {record}; el último, {(last.SameSeason ? "esta temporada" : last.SeasonLabel)} (jornada {last.Matchday}): {last.HomeTeam.Name} {last.HomeGoals}-{last.AwayGoals} {last.AwayTeam.Name}.");
         }
 
-        var hot = away.InFormPlayers.FirstOrDefault();
-        if (hot is not null && hot.Goals > 0)
+        if (away.InFormPlayers is [{ Goals: > 0 } hot, ..])
             reasons.Add($"Peligro rival: {hot.Name} lleva {hot.Goals} goles ({hot.GoalsLastThree} en los tres últimos partidos con acta).");
 
         return new PredictionDto(

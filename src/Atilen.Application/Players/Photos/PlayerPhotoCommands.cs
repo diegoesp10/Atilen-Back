@@ -99,8 +99,7 @@ internal sealed class OpenPlayerPhotoHandler(
 {
     public async Task<CrestFile?> Handle(OpenPlayerPhotoQuery query, CancellationToken cancellationToken)
     {
-        var player = (await players.GetByIdsAsync([query.PlayerId], cancellationToken)).FirstOrDefault();
-        if (player?.PhotoKey is not { } key) return null;
+        if (await players.GetByIdsAsync([query.PlayerId], cancellationToken) is not [{ PhotoKey: { } key } player, ..]) return null;
         if (!await PhotoAccess.CanSeePlayerPhotoAsync(player, currentUser, squads, clubs, clock, cancellationToken)) return null;
         return await photos.OpenReadAsync(key, cancellationToken);
     }

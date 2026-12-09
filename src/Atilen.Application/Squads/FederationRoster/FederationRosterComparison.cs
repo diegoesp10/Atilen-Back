@@ -128,7 +128,7 @@ internal static class FederationRosterComparison
     }
 
     // Un nombre de pila suelto (la federación no publica más de un menor) vale contra el nombre de pila de la ficha.
-    private static bool Same(FederationPerson person, SquadPlayer player, IReadOnlyDictionary<Guid, RosterEntry> cards)
+    private static bool Same(FederationPerson person, SquadPlayer player, Dictionary<Guid, RosterEntry> cards)
     {
         if (person.GivenNameOnly)
             return PersonName.Words(player.NormalizedName).FirstOrDefault() == person.NormalizedName;

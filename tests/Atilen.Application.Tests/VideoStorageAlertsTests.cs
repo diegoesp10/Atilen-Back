@@ -185,7 +185,7 @@ public class VideoStorageAlertsTests
             Stub<ILicenseStore>((method, _) => throw new NotSupportedException(method)),
             Clock);
 
-        public Task SyncAsync() => Alerts_().SyncAsync(Club, License, default);
+        public Task<VideoStorageAlertsSynced> SyncAsync() => Alerts_().SyncAsync(Club, License, default);
 
         // Una ampliación para el equipo, que paga la licencia.
         public void AddPack()

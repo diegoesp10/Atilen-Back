@@ -43,7 +43,7 @@ internal sealed class RefereeFixture
         Store.Officials.Add(MatchOfficial.Assign(Match.Id, sara.Id, OfficialRole.Referee, "asturfutbol", Now));
     }
 
-    private ILicenseGate Licenses => Stub<ILicenseGate>((_, _) => Task.FromResult(true));
+    private static ILicenseGate Licenses => Stub<ILicenseGate>((_, _) => Task.FromResult(true));
     private IMatchStore Matches => Stub<IMatchStore>((_, args) => Task.FromResult<Match?>((Guid)args![0]! == Match.Id ? Match : null));
     private ITeamStore Teams => Stub<ITeamStore>((method, args) => method == nameof(ITeamStore.GetByIdsAsync)
         ? Task.FromResult<IReadOnlyList<Team>>(new[] { Home, Away }.Where(t => ((IEnumerable<Guid>)args![0]!).Contains(t.Id)).ToList())
@@ -52,8 +52,8 @@ internal sealed class RefereeFixture
     private ISquadStore SquadStore => Stub<ISquadStore>((_, args) =>
         Task.FromResult(Squads.FirstOrDefault(s => s.TeamId == (Guid)args![0]! && s.SeasonId == (Guid)args[1]!)));
     private ICoachStore CoachStore => Stub<ICoachStore>((_, args) => Task.FromResult(Coaches.FirstOrDefault(c => c.Id == (Guid)args![0]!)));
-    private ICompetitionStore Competitions => Stub<ICompetitionStore>((_, _) => Task.FromResult<Competition?>(null));
-    private IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
+    private static ICompetitionStore Competitions => Stub<ICompetitionStore>((_, _) => Task.FromResult<Competition?>(null));
+    private static IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
     private static FakeTimeProvider Clock => new(Now);
 
     // Los recortes de las jugadas adjuntas; el resto de lo suyo (el vídeo, el espacio del equipo) lo prueban las pruebas de

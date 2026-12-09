@@ -123,7 +123,7 @@ public class PlayerInvitationTests
         var code = f.Target.InviteCode!;
         var command = JsonSerializer.Deserialize<JoinSquadAsPlayerCommand>(
             JsonSerializer.Serialize(new { inviteCode = code, squadPlayerId = f.Other.Id }),
-            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+            JsonSerializerOptions.Web)!;
         var result = await f.Join().Handle(command, default);
         Assert.Equal(f.Target.Id, result.Squad!.SquadPlayerId);
         Assert.Equal(f.Player.Id, f.Target.PlayerId);
@@ -276,7 +276,7 @@ public class PlayerInvitationTests
             _ => Task.FromResult<Team?>(Team),
         });
         private ICompetitionStore Competitions => Stub<ICompetitionStore>((_, _) => Task.FromResult<Competition?>(Competition));
-        private IInjuryStore Injuries => Stub<IInjuryStore>((_, _) => Task.FromResult<IReadOnlyList<PlayerInjury>>([]));
+        private static IInjuryStore Injuries => Stub<IInjuryStore>((_, _) => Task.FromResult<IReadOnlyList<PlayerInjury>>([]));
         private IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(++Saves));
         public GetSquadInviteHandler Preview(ICurrentUser? user = null) => new(user ?? PlayerUser, Players, Squads, Teams, Competitions);
         public GetInviteHandler AnonymousInvite() => new(Squads, Teams, Competitions);

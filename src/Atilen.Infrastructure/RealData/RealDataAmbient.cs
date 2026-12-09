@@ -30,7 +30,7 @@ internal static class RealDataAmbient
         }
     }
 
-    private static IDisposable Set(bool realData)
+    private static Restore Set(bool realData)
     {
         var previous = Current.Value;
         Current.Value = realData;

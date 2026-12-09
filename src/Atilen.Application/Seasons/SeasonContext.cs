@@ -36,7 +36,7 @@ internal sealed class SeasonContext(ISeasonYearStore store, ISeasonRequest reque
     public async Task<SeasonYear?> CurrentAsync(CancellationToken cancellationToken = default)
     {
         var all = await AllAsync(cancellationToken);
-        return all.FirstOrDefault(s => s.IsCurrent) ?? all.FirstOrDefault();
+        return all.FirstOrDefault(s => s.IsCurrent) ?? (all.Count > 0 ? all[0] : null);
     }
 
     // Una temporada pedida que ya no existe (p. ej. guardada en el navegador) cae en la actual en lugar de fallar.

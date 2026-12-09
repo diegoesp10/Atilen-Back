@@ -19,6 +19,8 @@ internal sealed class LicensingSettingsStore(AppDbContext db) : ILicensingSettin
 
 internal sealed class LicensingSettingsConfiguration : IEntityTypeConfiguration<LicensingSettings>
 {
+    private static readonly int[] SeedExpiryAlertDays = [15, 5];
+
     public void Configure(EntityTypeBuilder<LicensingSettings> builder)
     {
         builder.ToTable("LicensingSettings");
@@ -41,7 +43,7 @@ internal sealed class LicensingSettingsConfiguration : IEntityTypeConfiguration<
             TrialDays = 30,
             TrialStaffSeats = 2,
             MaxStaffSeats = 30,
-            ExpiryAlertDays = new[] { 15, 5 },
+            ExpiryAlertDays = SeedExpiryAlertDays,
             // Espacio de vídeo (02-12-2026).
             IncludedStorageGb = LicensingSettings.DefaultIncludedStorageGb,
             StoragePackGb = LicensingSettings.DefaultStoragePackGb,

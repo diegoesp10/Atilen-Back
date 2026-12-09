@@ -363,7 +363,7 @@ public class BoxOfficeTests
         Assert.Equal(ErrorCode.AttendanceDoorLinkInvalid, error.Code);
     }
 
-    private static BoxOfficeKey Club(AttendanceFixture f) => new BoxOfficeKey.OfClub(f.Today.Id);
+    private static BoxOfficeKey.OfClub Club(AttendanceFixture f) => new(f.Today.Id);
 
     private static Task<BoxOfficeDto> Open(AttendanceFixture f) =>
         f.Open(f.ClubUser).Handle(new(Club(f), [new(null, "General", 500), new(null, "Socios", 300)], Device), default);

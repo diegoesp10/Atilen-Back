@@ -12,7 +12,7 @@ internal sealed class GetVideoAnalysisCropHandler(VideoAnalysisReader reader, IM
     public async Task<VideoAnalysisCropDto> Handle(GetVideoAnalysisCropQuery query, CancellationToken cancellationToken)
     {
         var scope = await reader.ScopeAsync(query.SquadId, query.MatchId, managersOnly: false, cancellationToken);
-        var video = query.VideoId is { } videoId ? scope.Videos.FirstOrDefault(v => v.Id == videoId) : scope.Videos.FirstOrDefault();
+        var video = query.VideoId is { } videoId ? scope.Videos.FirstOrDefault(v => v.Id == videoId) : scope.Videos.Count > 0 ? scope.Videos[0] : null;
         if (video is null || !scope.Analyses.TryGetValue(video.Id, out var analysis) || analysis.Status != VideoAnalysisStatus.Ready)
             throw new NotFoundException(ErrorCode.VideoAnalysisCropNotFound, query.Tracklet);
 

@@ -51,7 +51,7 @@ internal sealed class ClubVideoSpace(
     {
         var clubTeam = club.Team(teamId);
         var used = (await UsedBytesByTeamAsync([teamId], cancellationToken)).GetValueOrDefault(teamId);
-        var team = (await teams.GetByIdsAsync([teamId], cancellationToken)).FirstOrDefault();
+        var team = await teams.GetByIdsAsync([teamId], cancellationToken) is [var found, ..] ? found : null;
         return ForTeam(license, await catalog.GetAsync(cancellationToken), clubTeam, team, used);
     }
 

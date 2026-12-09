@@ -13,6 +13,9 @@ namespace Atilen.Application.Tests.PasswordReset;
 // reintentos.
 public class EmailDeliveryTests
 {
+    private static readonly string[] ListedRecipients = ["@atilen.com", "pelayo@example.com"];
+    private static readonly string[] RecipientsFromEnv = ["@atilen.com", "persona@gmail.example", "otra@example.com"];
+
     [Fact]
     public void Email_settings_say_why_no_email_can_be_sent()
     {
@@ -43,7 +46,7 @@ public class EmailDeliveryTests
     public void In_tests_only_the_listed_addresses_reach_the_server()
     {
         var tests = new EmailOptions { From = "no-responder@atilen.com", WebUrl = "http://localhost:5173", OnlyTo = [" @atilen.com ", "", "pelayo@example.com"], Smtp = { Host = "smtppro.zoho.eu" } };
-        Assert.Equal(new[] { "@atilen.com", "pelayo@example.com" }, tests.TestRecipients);
+        Assert.Equal(ListedRecipients, tests.TestRecipients);
         Assert.Equal("folder", tests.Mode);
         var (route, why) = tests.RouteFor("soporte@atilen.com");
         Assert.Equal(EmailRoute.Folder, route);
@@ -63,7 +66,7 @@ public class EmailDeliveryTests
 
         // Desde el .env llegan varias en un solo elemento, separadas por comas; vacío no cuenta.
         var extra = new EmailOptions { OnlyTo = ["@atilen.com", " persona@gmail.example; otra@example.com ,@ATILEN.com", ""] };
-        Assert.Equal(new[] { "@atilen.com", "persona@gmail.example", "otra@example.com" }, extra.TestRecipients);
+        Assert.Equal(RecipientsFromEnv, extra.TestRecipients);
         Assert.True(extra.Allows("persona@gmail.example"));
         Assert.False(new EmailOptions { OnlyTo = ["", " "] }.IsTestMode);
 
@@ -90,7 +93,7 @@ public class EmailDeliveryTests
             var setup = delivery.Setup();
             Assert.Equal(("folder", "smtppro.zoho.eu:465 (SslOnConnect)", "no-responder@atilen.com", "soporte@atilen.com", false, (string?)null),
                 (setup.Mode, setup.Server, setup.Sender, setup.ReplyTo, setup.HasCredentials, setup.Problem));
-            Assert.Equal(new[] { "@atilen.com" }, setup.OnlyTo);
+            Assert.Equal("@atilen.com", Assert.Single(setup.OnlyTo));
 
             var handler = new SendTestEmailsHandler(delivery, new FakeOutbox(), new FakeTimeProvider(Now));
             var result = await handler.Handle(new SendTestEmailsCommand(" soporte@atilen.com "), default);

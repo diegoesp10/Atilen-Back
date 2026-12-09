@@ -166,7 +166,7 @@ internal sealed class GetCoachProfileHandler(
             coach.VerifiedAt);
     }
 
-    private static CoachTeamRecordDto Record(Guid teamId, IReadOnlyCollection<Match> played) => new(
+    private static CoachTeamRecordDto Record(Guid teamId, List<Match> played) => new(
         played.Count,
         played.Count(m => m.OutcomeFor(teamId) == MatchOutcome.Win),
         played.Count(m => m.OutcomeFor(teamId) == MatchOutcome.Draw),
@@ -175,7 +175,8 @@ internal sealed class GetCoachProfileHandler(
         played.Sum(m => m.GoalsAgainst(teamId) ?? 0),
         played.Sum(m => m.PointsFor(teamId) ?? 0));
 
-    private static CoachSummaryDto Summary(IReadOnlyCollection<(Guid Team, Match Match)> played, IReadOnlyCollection<int> positions)
+    private static CoachSummaryDto Summary(
+        Dictionary<Guid, (Guid Team, Match Match)>.ValueCollection played, Dictionary<(Guid Season, Guid Team), int>.ValueCollection positions)
     {
         var won = played.Count(p => p.Match.OutcomeFor(p.Team) == MatchOutcome.Win);
         var drawn = played.Count(p => p.Match.OutcomeFor(p.Team) == MatchOutcome.Draw);
@@ -198,7 +199,7 @@ internal sealed class GetCoachProfileHandler(
     // El cuerpo técnico del equipo en las actas oficiales de esos partidos: en cuántas figura con su nombre y con qué
     // función (la que más se repite).
     private async Task<(int Sheets, int Appearances, string? Role)> OfficialAsync(
-        string coachName, Guid teamId, IReadOnlyList<Match> played, CancellationToken cancellationToken)
+        string coachName, Guid teamId, List<Match> played, CancellationToken cancellationToken)
     {
         if (played.Count == 0) return (0, 0, null);
 

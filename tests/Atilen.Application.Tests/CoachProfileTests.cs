@@ -19,6 +19,7 @@ public class CoachProfileTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
     private static readonly DateOnly Today = DateOnly.FromDateTime(Now.UtcDateTime);
+    private static readonly string[] HeadCoachSheetRoles = ["Entrenador", "2ºEntrenador"];
 
     private readonly Club _club = Club.Register(Guid.NewGuid(), "Hispano", Now);
     private readonly Coach _coach = Coach.Register(Guid.NewGuid(), "Xurde Menéndez Cueto", Now);
@@ -129,7 +130,7 @@ public class CoachProfileTests
 
         var head = profile.Teams.Single(t => t.Role == StaffRole.HeadCoach);
         Assert.Equal((2, 2), (head.OfficialSheets, head.OfficialAppearances));
-        Assert.Contains(head.OfficialRole, new[] { "Entrenador", "2ºEntrenador" });
+        Assert.Contains(head.OfficialRole, HeadCoachSheetRoles);
     }
 
     [Fact]

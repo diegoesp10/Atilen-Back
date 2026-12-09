@@ -161,7 +161,7 @@ internal static class LeagueForecaster
     // lo esperado contra sus rivales; defensa, cuánto encaja (menos de 1 es mejor). Se ajustan juntas unas cuantas vueltas
     // porque dependen del rival, y se encogen hacia 1 cuando hay pocos partidos.
     private static (double MuHome, double MuAway, double[] Attack, double[] Defense) Ratings(
-        int n, IReadOnlyList<(int H, int A, int HG, int AG)> played)
+        int n, List<(int H, int A, int HG, int AG)> played)
     {
         var muHome = (played.Sum(m => m.HG) + LeaguePriorMatches * HomeGoalsPrior) / (played.Count + LeaguePriorMatches);
         var muAway = (played.Sum(m => m.AG) + LeaguePriorMatches * AwayGoalsPrior) / (played.Count + LeaguePriorMatches);

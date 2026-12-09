@@ -60,10 +60,10 @@ internal sealed class GetLeagueTableHandler(
             return (competition, Resolvers.SeasonFor(competition, await seasons.SelectedAsync(cancellationToken)));
         }
 
-        var seasonId = currentUser.PlayerId is { } playerId
+        Guid? seasonId = currentUser.PlayerId is { } playerId
             ? (await squads.GetByPlayerAsync(playerId, cancellationToken))?.SeasonId
-            : currentUser.CoachId is { } coachId
-                ? (await squads.GetRefsByCoachAsync(coachId, SquadAccess.Today(clock), cancellationToken)).FirstOrDefault()?.SeasonId
+            : currentUser.CoachId is { } coachId && await squads.GetRefsByCoachAsync(coachId, SquadAccess.Today(clock), cancellationToken) is [var first, ..]
+                ? first.SeasonId
                 : null;
 
         if (seasonId is null)

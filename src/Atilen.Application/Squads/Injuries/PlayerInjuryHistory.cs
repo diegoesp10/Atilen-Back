@@ -145,7 +145,7 @@ internal sealed class GetPlayerInjuryHistoryHandler(
             .Select(i =>
             {
                 var earlier = InjuryHistory.Earlier(i, byId);
-                var first = earlier.LastOrDefault();
+                var first = earlier.Count > 0 ? earlier[^1] : null;
                 var (owner, entry) = bySquad[i.SquadId];
                 var summary = summaries[i.SquadId];
                 var dto = InjuryMapper.ToDto(i, entry, today, earlier.Prepend(i).SelectMany(x => documentsOf[x.Id]));

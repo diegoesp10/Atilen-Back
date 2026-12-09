@@ -75,7 +75,7 @@ internal sealed class GetClubStorageHandler(
             .OrderByDescending(c => c.Clip.SizeBytes).ThenByDescending(c => c.Clip.CreatedAt)
             .Select(c =>
             {
-                var (clip, named) = (c.Clip, c.Holders.FirstOrDefault());
+                var (clip, named) = (c.Clip, c.Holders.Count > 0 ? c.Holders[0] : null);
                 var match = matchMap.GetValueOrDefault(clip.MatchId);
                 return new ClubStorageClipDto(
                     clip.Id, clip.TeamId, TeamName(clip.TeamId), clip.VideoId, clip.MatchId, clip.SquadId, named?.Title, named?.Kind,

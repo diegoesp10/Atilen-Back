@@ -24,7 +24,7 @@ public class ClubVideoSpaceTests
         world.Stored[world.First.Id] = StorageUnits.Gb(29);
         world.Highlights[world.First.Id] = StorageUnits.Gb(1);
         world.Stored[world.Filial.Id] = StorageUnits.Gb(15);
-        world.Open.Add(world.Upload(world.Filial.Id, StorageUnits.Gb(3)));
+        world.Upload(world.Filial.Id, StorageUnits.Gb(3));
 
         var summary = await world.Space().DescribeAsync(world.Club, world.License, default);
 
@@ -39,7 +39,7 @@ public class ClubVideoSpaceTests
     {
         var world = new World();
         world.Stored[world.First.Id] = StorageUnits.Gb(45);
-        world.Open.Add(world.Upload(world.First.Id, StorageUnits.Gb(3)));
+        world.Upload(world.First.Id, StorageUnits.Gb(3));
 
         var first = await world.Space().DescribeTeamAsync(world.Club, world.License, world.First.Id, default);
         var filial = await world.Space().DescribeTeamAsync(world.Club, world.License, world.Filial.Id, default);
@@ -59,7 +59,7 @@ public class ClubVideoSpaceTests
         world.Club.SetTeamStoragePacks(world.First.Id, 2);
         world.License.ChangeStoragePacks(world.Club.StoragePacks, Today, Now);
         world.Stored[world.First.Id] = StorageUnits.Gb(120);
-        world.Open.Add(world.Upload(world.First.Id, StorageUnits.Gb(6), expired: true));
+        world.Upload(world.First.Id, StorageUnits.Gb(6), expired: true);
 
         var summary = await world.Space().DescribeAsync(world.Club, world.License, default);
 
@@ -102,13 +102,13 @@ public class ClubVideoSpaceTests
             License = AccountLicense.StartForClub(Club.Id, Today, 30, Now);
         }
 
-        public OpenVideoUpload Upload(Guid teamId, long sizeBytes, bool expired = false)
+        public void Upload(Guid teamId, long sizeBytes, bool expired = false)
         {
             var started = expired ? Now.AddDays(-3) : Now;
             var session = VideoUploadSession.Begin(
                 Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), VideoPart.Full, "partido.mp4", "video/mp4", sizeBytes,
                 8 * 1024 * 1024, "fakedatos/clubs/cd-vallobin/x.mp4|up", started, TimeSpan.FromHours(24));
-            return new OpenVideoUpload(session, teamId);
+            Open.Add(new OpenVideoUpload(session, teamId));
         }
 
         public ClubVideoSpace Space() => new(

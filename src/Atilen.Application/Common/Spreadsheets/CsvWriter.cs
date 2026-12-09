@@ -32,7 +32,8 @@ public static class CsvWriter
         return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv)];
     }
 
-    private static object SumAs(decimal sum, CellKind kind) => kind == CellKind.Money ? sum : (long)sum;
+    // Lo que no es dinero, sin decimales.
+    private static decimal SumAs(decimal sum, CellKind kind) => kind == CellKind.Money ? sum : (long)sum;
 
     private static string Text(object? value, CellKind kind)
     {

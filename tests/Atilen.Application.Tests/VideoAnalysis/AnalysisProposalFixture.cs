@@ -135,7 +135,7 @@ internal sealed class AnalysisProposalFixture
         nameof(IPerformanceStore.Add) => Run(() => Performances.Add((PlayerMatchPerformance)args![0]!)),
         _ => throw new NotSupportedException(method),
     });
-    private IPlayerStore Players => Stub<IPlayerStore>((_, _) => Task.FromResult<IReadOnlyList<Player>>([]));
+    private static IPlayerStore Players => Stub<IPlayerStore>((_, _) => Task.FromResult<IReadOnlyList<Player>>([]));
     private ITeamMatchStatsStore TeamStatsStore => Stub<ITeamMatchStatsStore>((method, args) => method switch
     {
         nameof(ITeamMatchStatsStore.GetAsync) => Task.FromResult(TeamStats.FirstOrDefault(s => s.SquadId == (Guid)args![0]! && s.MatchId == (Guid)args[1]!)),

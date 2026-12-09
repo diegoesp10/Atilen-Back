@@ -150,7 +150,7 @@ internal sealed partial class FfmpegTranscoder(IOptions<VideoProcessingOptions> 
             throw new VideoTranscodeException($"ffmpeg devolvió {process.ExitCode}: {Trim(stderr.ToString())}");
     }
 
-    private async Task<(int ExitCode, string Stdout, string Stderr)> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan limit, CancellationToken cancellationToken)
+    private static async Task<(int ExitCode, string Stdout, string Stderr)> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan limit, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(limit);

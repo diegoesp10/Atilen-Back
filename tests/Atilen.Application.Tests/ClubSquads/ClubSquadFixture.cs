@@ -121,8 +121,8 @@ internal sealed class ClubSquadFixture
         nameof(IPerformanceStore.Add) => Run(() => Performances.Add((PlayerMatchPerformance)args![0]!)),
         _ => throw new NotSupportedException(method),
     });
-    private IPlayerStore Players => Stub<IPlayerStore>((_, _) => Task.FromResult<IReadOnlyList<Player>>([]));
-    private ITeamMatchStatsStore TeamStats => Stub<ITeamMatchStatsStore>((_, _) => Task.FromResult<TeamMatchStats?>(null));
+    private static IPlayerStore Players => Stub<IPlayerStore>((_, _) => Task.FromResult<IReadOnlyList<Player>>([]));
+    private static ITeamMatchStatsStore TeamStats => Stub<ITeamMatchStatsStore>((_, _) => Task.FromResult<TeamMatchStats?>(null));
     private IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(++Saves));
     private ICallUpStore CallUpStore => Stub<ICallUpStore>((method, args) => method switch
     {

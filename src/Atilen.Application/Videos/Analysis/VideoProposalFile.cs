@@ -123,7 +123,7 @@ internal static class VideoProposalFile
         };
 
     // Segundos del archivo de vídeo, en orden y a la décima; lo que no es un segundo (vacío o negativo) se descarta.
-    private static IReadOnlyList<decimal> Seconds(List<decimal?>? values) => values is null
+    private static List<decimal> Seconds(List<decimal?>? values) => values is null
         ? []
         : values.OfType<decimal>().Where(v => v >= 0).Select(v => Math.Round(v, 1)).Order().Take(MaxMoments).ToList();
 

@@ -152,6 +152,6 @@ internal sealed class DeleteBodySiteHandler(IBodySiteStore sites, IInjuryTypeSto
         return await new ListAdminBodySitesHandler(sites, types).Handle(new ListAdminBodySitesQuery(), cancellationToken);
     }
 
-    private static string Join(IReadOnlyList<string> parts) =>
+    private static string Join(List<string> parts) =>
         parts.Count == 1 ? parts[0] : $"{string.Join(", ", parts.Take(parts.Count - 1))} y {parts[^1]}";
 }

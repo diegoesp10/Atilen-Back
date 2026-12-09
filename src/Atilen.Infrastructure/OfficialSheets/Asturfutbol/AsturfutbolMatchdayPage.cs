@@ -63,7 +63,7 @@ internal static partial class AsturfutbolPages
 
     // Bajo cada partido de la jornada: «<strong>Árbitro: </strong>&nbsp;Apellidos, Nombre» (antes del partido, el
     // designado). Si algún día publica también los asistentes con su etiqueta, se leen igual.
-    private static IReadOnlyList<MatchOfficialData> FixtureOfficials(IElement table)
+    private static List<MatchOfficialData> FixtureOfficials(IElement table)
     {
         var officials = new List<MatchOfficialData>();
         foreach (var label in table.QuerySelectorAll("strong").Where(s => s.Closest("table") == table))

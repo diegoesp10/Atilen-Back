@@ -305,7 +305,7 @@ internal sealed class HighlightFixture
         _ => throw new NotSupportedException(method),
     });
 
-    private IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
+    private static IUnitOfWork Unit => Stub<IUnitOfWork>((_, _) => Task.FromResult(1));
 
     private Task DeleteFile(string key)
     {

@@ -83,15 +83,15 @@ internal static class RosterSummary
     }
 
     // Cada ficha con el dorsal que más ha llevado en las actas ya cruzadas: es la pista de dorsal del cruce.
-    private static List<SheetMatcher.Candidate> Candidates(IReadOnlyList<RosterEntry> roster, IReadOnlyDictionary<Guid, List<RosterAppearance>> appearances) =>
+    private static List<SheetMatcher.Candidate> Candidates(IReadOnlyList<RosterEntry> roster, Dictionary<Guid, List<RosterAppearance>> appearances) =>
         roster
             .Select(r => new SheetMatcher.Candidate(
-                r.Id, r.NormalizedName, appearances.TryGetValue(r.Id, out var mine) ? ShirtNumbers(mine).FirstOrDefault()?.Number : null))
+                r.Id, r.NormalizedName, appearances.TryGetValue(r.Id, out var mine) && ShirtNumbers(mine) is [var top, ..] ? top.Number : null))
             .ToList();
 
     public static List<SheetMatcher.Candidate> Candidates(IEnumerable<RosterPersonSeason> people) =>
         people
-            .Select(p => new SheetMatcher.Candidate(p.Person.Main.Id, p.Person.Main.NormalizedName, ShirtNumbers(p.Appearances).FirstOrDefault()?.Number))
+            .Select(p => new SheetMatcher.Candidate(p.Person.Main.Id, p.Person.Main.NormalizedName, ShirtNumbers(p.Appearances) is [var top, ..] ? top.Number : null))
             .ToList();
 
     // Las personas de la plantilla, cada una con las actas de todas sus fichas (la web publica a algunos jugadores dos

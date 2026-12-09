@@ -152,7 +152,7 @@ internal static class EventPageParser
         return string.IsNullOrEmpty(clean) ? null : clean;
     }
 
-    private static IReadOnlyList<string> SplitList(string? value) =>
+    private static string[] SplitList(string? value) =>
         string.IsNullOrWhiteSpace(value)
             ? []
             : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

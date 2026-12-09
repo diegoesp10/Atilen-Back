@@ -62,8 +62,7 @@ internal sealed class ListMatchInjuriesHandler(
         MatchSide? side = match is null ? null : match.HomeTeamId == squad.TeamId ? MatchSide.Home : match.AwayTeamId == squad.TeamId ? MatchSide.Away : null;
         if (side is null) return new Dictionary<Guid, OfficialSheetLine>();
 
-        var sheet = (await sheets.GetAvailableLinesByMatchIdsAsync([matchId], cancellationToken)).FirstOrDefault();
-        if (sheet is null) return new Dictionary<Guid, OfficialSheetLine>();
+        if (await sheets.GetAvailableLinesByMatchIdsAsync([matchId], cancellationToken) is not [{ } sheet, ..]) return new Dictionary<Guid, OfficialSheetLine>();
         return SheetMatcher.Match(squad.Players, sheet.LinesOf(side.Value));
     }
 }

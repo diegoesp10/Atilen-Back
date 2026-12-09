@@ -108,7 +108,7 @@ internal static class InjuryOccasions
         }
     }
 
-    private static async Task<IReadOnlyDictionary<Guid, string>> NamesAsync(ITeamStore teams, IReadOnlyCollection<Match> list, CancellationToken cancellationToken) =>
+    private static async Task<IReadOnlyDictionary<Guid, string>> NamesAsync(ITeamStore teams, List<Match> list, CancellationToken cancellationToken) =>
         list.Count == 0
             ? new Dictionary<Guid, string>()
             : (await teams.GetByIdsAsync(list.SelectMany(m => new[] { m.HomeTeamId, m.AwayTeamId }).Distinct(), cancellationToken)).ToDictionary(t => t.Id, t => t.Name);

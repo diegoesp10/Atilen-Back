@@ -81,7 +81,7 @@ internal sealed class SuspensionReader(
     // aún no lo está). Los nombres del comité son los de la federación, como los de las actas: primero se busca la misma
     // persona en el acta oficial del partido (ya cruzada con la plantilla) y, si no está, en la plantilla por nombre.
     private async Task<IReadOnlyDictionary<Guid, CommitteeDecision>> CommitteeDecisionsAsync(
-        Squad squad, IReadOnlyList<Match> past, IReadOnlyDictionary<Guid, OfficialMatchSheet> official, IReadOnlyDictionary<Guid, Guid> playerByLine,
+        Squad squad, IReadOnlyList<Match> past, Dictionary<Guid, OfficialMatchSheet> official, Dictionary<Guid, Guid> playerByLine,
         CancellationToken cancellationToken)
     {
         var resolutions = await committee.GetBySeasonAsync(squad.SeasonId, cancellationToken);
@@ -143,7 +143,7 @@ internal sealed class SuspensionReader(
     // Cómo llama la federación al equipo: el nombre de sus actas oficiales y, sin ninguna todavía, el nombre más parecido
     // de los que salen en las sanciones (si es claro).
     private async Task<IReadOnlySet<string>> TeamNamesAsync(
-        Squad squad, IReadOnlyList<Match> past, IReadOnlyDictionary<Guid, OfficialMatchSheet> official, IReadOnlyList<CommitteeResolution> resolutions,
+        Squad squad, IReadOnlyList<Match> past, Dictionary<Guid, OfficialMatchSheet> official, IReadOnlyList<CommitteeResolution> resolutions,
         CancellationToken cancellationToken)
     {
         var names = past

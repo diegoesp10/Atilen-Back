@@ -91,7 +91,7 @@ internal sealed class PaymentEventInbox(AppDbContext db, TimeProvider clock) : I
     }
 
     // Nombre del dueño de cada licencia: el club, o la persona con su tipo de cuenta.
-    private async Task<Dictionary<Guid, string>> HolderNamesAsync(IReadOnlyCollection<Guid> licenseIds, CancellationToken cancellationToken)
+    private async Task<Dictionary<Guid, string>> HolderNamesAsync(List<Guid> licenseIds, CancellationToken cancellationToken)
     {
         if (licenseIds.Count == 0) return [];
         var owners = await db.AccountLicenses.AsNoTracking()

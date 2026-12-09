@@ -41,7 +41,7 @@ internal static class InjuryLocationSuggester
         return (site, side);
     }
 
-    private static BodySite? Named(IReadOnlyList<string> tokens, IReadOnlyList<BodySite> pool)
+    private static BodySite? Named(List<string> tokens, List<BodySite> pool)
     {
         if (tokens.Count == 0 || pool.Count == 0) return null;
         var scored = pool.Select(site => (Site: site, Score: Score(site.Label, tokens))).ToList();
@@ -61,7 +61,7 @@ internal static class InjuryLocationSuggester
     }
 
     // Uno solo, ese; varios del mismo grupo, el que lo precisa si es uno (y el grupo encaja también) o el grupo; si no, nada.
-    private static BodySite? Pick(IReadOnlyList<BodySite> tied, IReadOnlyList<BodySite> pool)
+    private static BodySite? Pick(List<BodySite> tied, List<BodySite> pool)
     {
         if (tied.Count == 1) return tied[0];
         var inner = tied.Where(s => s.ParentCode is not null).ToList();

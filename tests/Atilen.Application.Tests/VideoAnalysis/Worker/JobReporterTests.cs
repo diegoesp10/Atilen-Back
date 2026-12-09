@@ -55,6 +55,6 @@ public class JobReporterTests
         await reporter.FlushAsync(default);
 
         Assert.Equal([20, 20, 5], api.ReportsCopy.Select(r => r.Log!.Count));
-        Assert.Equal("Línea 45", api.LogLines.Last());
+        Assert.Equal("Línea 45", api.LogLines[^1]);
     }
 }

@@ -7,7 +7,7 @@ namespace Atilen.Application.Tests;
 // deportivo cuyo nombre lleve el que se busca.
 public class NominatimGroundLocatorTests
 {
-    private static IReadOnlyList<JsonElement> Results(string json) => JsonDocument.Parse(json).RootElement.EnumerateArray().Select(e => e.Clone()).ToList();
+    private static List<JsonElement> Results(string json) => JsonDocument.Parse(json).RootElement.EnumerateArray().Select(e => e.Clone()).ToList();
 
     [Fact]
     public void Takes_the_sports_pitch_and_builds_its_address()

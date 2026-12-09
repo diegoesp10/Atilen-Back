@@ -233,7 +233,7 @@ internal sealed class GetMatchPreviewHandler(
 
         var players = totals.Values
             .Select(a => new PreviewPlayerDto(
-                a.Name, Teams.Roster.ShirtNumberUsage.From(a.Worn).FirstOrDefault()?.Number, a.Matches, a.Started, a.Minutes, a.Goals, a.PenaltyGoals, a.Yellow, a.Red, a.GoalsLastThree,
+                a.Name, Teams.Roster.ShirtNumberUsage.From(a.Worn) is [var top, ..] ? top.Number : null, a.Matches, a.Started, a.Minutes, a.Goals, a.PenaltyGoals, a.Yellow, a.Red, a.GoalsLastThree,
                 Math.Round(a.Goals * 3 + a.GoalsLastThree * 2 + a.Minutes / 90.0 * 0.5 + a.Started * 0.3, 1),
                 photos.GetValueOrDefault(NameNormalizer.Normalize(a.Name))))
             .OrderByDescending(p => p.FormScore)

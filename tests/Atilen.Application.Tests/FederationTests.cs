@@ -106,10 +106,10 @@ public class FederationTests
         world.Contacts.Add(FederationContact.Create(Community.Asturias, "competicion@rffpa.test", null, Now));
         world.Contacts.Add(FederationContact.Create(Community.Cantabria, "competicion@rfcf.test", null, Now));
 
-        var national = world.Match(home, away, world.NationalLeague(region: "Asturias"));
-        var asturian = world.Match(home, away, world.RegionalLeague("Asturias"));
-        var cantabrian = world.Match(home, away, world.RegionalLeague("Cantabria"));
-        var unknown = world.Match(home, away, world.RegionalLeague("Lugar Raro", region: "Lugar Raro"));
+        var national = Match(home, away, world.NationalLeague(region: "Asturias"));
+        var asturian = Match(home, away, world.RegionalLeague("Asturias"));
+        var cantabrian = Match(home, away, world.RegionalLeague("Cantabria"));
+        var unknown = Match(home, away, world.RegionalLeague("Lugar Raro", region: "Lugar Raro"));
 
         var directory = world.Directory();
         Assert.Equal("competiciones@rfef.test", (await directory.ForMatchAsync(national, default)).Contact?.Email);
@@ -129,7 +129,7 @@ public class FederationTests
         var away = world.AddTeam("UD Llanera", province: "Asturias");
         world.Contacts.Add(FederationContact.Create(null, "competiciones@rfef.test", null, Now));
 
-        var federation = await world.Directory().ForMatchAsync(world.Match(home, away, world.RegionalLeague("Asturias")), default);
+        var federation = await world.Directory().ForMatchAsync(Match(home, away, world.RegionalLeague("Asturias")), default);
 
         Assert.False(federation.Configured);
         Assert.Equal(("Asturias", (string?)null), (federation.Target?.Name, federation.Target?.Email));
@@ -189,6 +189,12 @@ public class FederationTests
         Assert.Equal(19, seen.Communities.Count);
     }
 
+    private static Match Match(Team home, Team away, Competition competition)
+    {
+        var season = competition.AddSeason("2026/2027", new DateOnly(2026, 9, 1), new DateOnly(2027, 6, 30), null);
+        return Domain.Matches.Match.Schedule(season.Id, 10, home.Id, away.Id, Now.AddDays(7), null, null);
+    }
+
     private sealed class World
     {
         private readonly List<Team> _teams = [];
@@ -232,12 +238,6 @@ public class FederationTests
         }
 
         public void Play(Team team, Competition competition) => _leagueOfTeam[team.Id] = competition;
-
-        public Match Match(Team home, Team away, Competition competition)
-        {
-            var season = competition.AddSeason("2026/2027", new DateOnly(2026, 9, 1), new DateOnly(2027, 6, 30), null);
-            return Domain.Matches.Match.Schedule(season.Id, 10, home.Id, away.Id, Now.AddDays(7), null, null);
-        }
 
         private Competition Add(Competition competition)
         {

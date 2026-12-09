@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Text.Json;
 using Atilen.Application.Abstractions.Videos;
@@ -6,6 +7,8 @@ namespace Atilen.Infrastructure.Videos;
 
 internal sealed partial class UvVideoAnalyzer
 {
+    private static readonly SearchValues<char> HexDigits = SearchValues.Create("0123456789abcdefABCDEF");
+
     private static readonly IReadOnlyDictionary<string, string> Stages = new Dictionary<string, string>
     {
         ["modelos"] = "models",
@@ -77,7 +80,7 @@ internal sealed partial class UvVideoAnalyzer
     }
 
     private static bool IsColor(string value) =>
-        value.Length == 7 && value[0] == '#' && value.AsSpan(1).IndexOfAnyExcept("0123456789abcdefABCDEF") < 0;
+        value.Length == 7 && value[0] == '#' && value.AsSpan(1).IndexOfAnyExcept(HexDigits) < 0;
 
     private static int? Int(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number)

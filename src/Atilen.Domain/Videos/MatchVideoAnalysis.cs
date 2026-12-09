@@ -412,7 +412,7 @@ public sealed class MatchVideoAnalysis : AggregateRoot
         return new VideoAnalysisStageTime(Stage ?? DownloadStage, Math.Max(0, seconds), Current: true);
     }
 
-    private IReadOnlyList<VideoAnalysisStageTime> ClosedStageTimes()
+    private List<VideoAnalysisStageTime> ClosedStageTimes()
     {
         if (string.IsNullOrWhiteSpace(TimingsJson)) return [];
         try

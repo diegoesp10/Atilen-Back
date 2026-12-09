@@ -58,7 +58,7 @@ internal sealed class AsturfutbolOfficialSheetProvider(
         var chosen = groups.Count == 1
             ? groups[0]
             : groups.FirstOrDefault(g => GroupKey(g.Name) == GroupKey(group ?? string.Empty))
-              ?? (string.IsNullOrEmpty(group) ? groups.FirstOrDefault() : null);
+              ?? (string.IsNullOrEmpty(group) && groups.Count > 0 ? groups[0] : null);
 
         if (chosen is null)
         {

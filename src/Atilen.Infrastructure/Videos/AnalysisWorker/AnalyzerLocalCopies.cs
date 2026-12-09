@@ -125,7 +125,7 @@ internal sealed class AnalyzerLocalCopies(IOptions<AnalysisWorkerOptions> option
         if (removed > 0) logger.LogInformation("Borradas {Count} carpetas de vídeos que el club ya ha eliminado", removed);
     }
 
-    private void EnsureSpace(string folder, long needed)
+    private static void EnsureSpace(string folder, long needed)
     {
         try
         {

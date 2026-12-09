@@ -83,7 +83,7 @@ public class MySubscriptionTests
         Assert.Equal((4, LicensingSettings.DefaultHighlightsPerAccount, true), (coach.Highlights.Saved, coach.Highlights.Max, coach.Highlights.CanSave));
 
         // Nada de lo que paga el club ni del resto de su cuerpo técnico.
-        var json = JsonSerializer.Serialize(coach, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var json = JsonSerializer.Serialize(coach, JsonSerializerOptions.Web);
         Assert.DoesNotContain("price", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("staffSeats", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Otro Técnico", json);

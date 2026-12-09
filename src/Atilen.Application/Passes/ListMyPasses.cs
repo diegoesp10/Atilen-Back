@@ -68,7 +68,7 @@ internal sealed class ListMyPassesHandler(
     }
 
     private async Task<IReadOnlyList<MyPendingPassDto>> ToRedeemAsync(
-        IReadOnlyList<MatchPass> waiting, IReadOnlyDictionary<Guid, Match> matchMap, IReadOnlyDictionary<Guid, Team> teamMap, DateTimeOffset now,
+        List<MatchPass> waiting, Dictionary<Guid, Match> matchMap, IReadOnlyDictionary<Guid, Team> teamMap, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         if (waiting.Count == 0) return [];
