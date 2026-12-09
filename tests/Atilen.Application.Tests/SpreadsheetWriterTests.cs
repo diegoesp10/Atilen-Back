@@ -71,6 +71,9 @@ public class SpreadsheetWriterTests
         var csv = Encoding.UTF8.GetString(CsvWriter.Write(new SheetTable(Columns, Rows, ["Total", null, SheetSum.Instance, SheetSum.Instance])));
 
         Assert.StartsWith("﻿", csv, StringComparison.Ordinal);
+        // Cada línea acaba en \r\n, también cuando la API corre en Linux: ningún \n suelto.
+        Assert.DoesNotContain('\n', csv.Replace("\r\n", string.Empty, StringComparison.Ordinal));
+        Assert.EndsWith("\r\n", csv, StringComparison.Ordinal);
         Assert.Equal(
             [
                 "Fecha;Partido;Personas;Recaudación",
@@ -79,7 +82,7 @@ public class SpreadsheetWriterTests
                 "",
                 "Total;;270;900,50",
             ],
-            csv.TrimStart('﻿').Split("\r\n", StringSplitOptions.None).Select(l => l.TrimEnd('\n')).Where((l, i) => i < 5));
+            csv.TrimStart('﻿').Split("\r\n", StringSplitOptions.None).Where((l, i) => i < 5));
     }
 }
 

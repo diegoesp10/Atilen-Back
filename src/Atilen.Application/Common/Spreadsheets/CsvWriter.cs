@@ -9,24 +9,27 @@ public static class CsvWriter
 {
     public const string ContentType = "text/csv; charset=utf-8";
 
+    // El salto del RFC 4180, el mismo en cualquier servidor: AppendLine pondría el del sistema (\n en el Linux de Docker).
+    private const string NewLine = "\r\n";
+
     private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
 
     public static byte[] Write(SheetTable table)
     {
-        var csv = new StringBuilder();
-        csv.AppendLine(Line(table.Columns.Select(c => c.Header)));
+        var lines = new List<string>(table.Rows.Count + 3) { Line(table.Columns.Select(c => c.Header)) };
         foreach (var row in table.Rows)
-            csv.AppendLine(Line(table.Columns.Select((column, c) => Text(c < row.Count ? row[c] : null, column.Kind))));
+            lines.Add(Line(table.Columns.Select((column, c) => Text(c < row.Count ? row[c] : null, column.Kind))));
         if (table.Totals is { } totals)
         {
-            csv.AppendLine();
-            csv.AppendLine(Line(table.Columns.Select((column, c) =>
+            lines.Add(string.Empty);
+            lines.Add(Line(table.Columns.Select((column, c) =>
             {
                 var value = c < totals.Count ? totals[c] : null;
                 return Text(value is SheetSum ? SumAs(SheetValues.SumOf(table, c), column.Kind) : value, column.Kind);
             })));
         }
-        return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv.ToString())];
+        var csv = string.Join(NewLine, lines) + NewLine;
+        return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv)];
     }
 
     private static object SumAs(decimal sum, CellKind kind) => kind == CellKind.Money ? sum : (long)sum;
