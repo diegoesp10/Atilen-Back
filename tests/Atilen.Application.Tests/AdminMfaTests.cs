@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Security.Cryptography;
 using Atilen.Application.Abstractions.Identity;
@@ -127,6 +128,8 @@ public class AdminMfaTests
     }
 
     // RFC 6238 con los valores de Microsoft Authenticator: HMAC-SHA1, 30 s, 6 cifras.
+    [SuppressMessage("Security", "CA5350:Do Not Use Weak Cryptographic Algorithms",
+        Justification = "HMAC-SHA1 es el algoritmo del RFC 6238 que usan las apps de autenticación.")]
     private static string Totp(string base32Key, int offset = 0)
     {
         var step = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30 + offset;

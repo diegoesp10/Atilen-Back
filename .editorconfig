@@ -107,3 +107,18 @@ dotnet_naming_symbols.types_and_members.applicable_kinds = class, struct, enum, 
 dotnet_naming_rule.types_and_members_are_pascal.symbols = types_and_members
 dotnet_naming_rule.types_and_members_are_pascal.style = pascal
 dotnet_naming_rule.types_and_members_are_pascal.severity = warning
+
+# Análisis de código (AnalysisMode Recommended en Directory.Build.props): las reglas que no aplican al proyecto. Una
+# excepción puntual no va aquí, sino en el miembro con [SuppressMessage] y su Justification.
+# Nombres que chocan con palabras clave de Visual Basic (Step, Event, to): el código solo se usa desde C#.
+dotnet_diagnostic.CA1716.severity = none
+# Sufijos reservados: IOfficialSheetQueue, VideoAnalysisQueue e IPushQueue son colas de verdad.
+dotnet_diagnostic.CA1711.severity = none
+# Logs con LoggerMessage (generador de código): será una fase aparte; mientras, solo sugerencia.
+dotnet_diagnostic.CA1848.severity = suggestion
+# Argumentos de log costosos: se resuelve con LoggerMessage en esa misma fase; mientras, solo sugerencia.
+dotnet_diagnostic.CA1873.severity = suggestion
+
+[tests/**.cs]
+# Los nombres de los tests son frases en inglés con guiones bajos (docs/convenciones.md).
+dotnet_diagnostic.CA1707.severity = none

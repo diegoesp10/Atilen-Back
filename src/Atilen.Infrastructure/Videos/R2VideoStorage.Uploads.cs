@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Security.Cryptography;
 using Amazon.S3;
@@ -24,6 +25,8 @@ internal sealed partial class R2VideoStorage
 
     // El trozo se lee entero antes de mandarlo (como mucho Videos:ChunkSizeMb): si la petición del navegador se corta a
     // medias no llega nada a R2. Reenviar el mismo trozo sustituye la parte: los reintentos nunca corrompen el archivo.
+    [SuppressMessage("Security", "CA5351:Do Not Use Broken Cryptographic Algorithms",
+        Justification = "El MD5 es el Content-MD5 que pide el protocolo de S3/R2 para comprobar la integridad de cada trozo, no seguridad.")]
     public async Task<long> AppendUploadAsync(string uploadKey, int chunkIndex, Stream chunk, long offset, long length, CancellationToken cancellationToken)
     {
         var (key, uploadId) = UploadOf(uploadKey);

@@ -25,6 +25,9 @@ entorno y `tt_analisis`, del nombre anterior de la app.
   `dotnet format Atilen.slnx` lo arregla (lo que no sabe arreglar solo, como un nombre, lo dice).
 - `Directory.Build.props` trata los avisos como errores y `global.json` fija el SDK de .NET 10, así que las reglas son
   las mismas en local, en Docker y en la CI.
+- El análisis de código va en modo `Recommended` (`AnalysisMode`). Las reglas que no aplican al proyecto están
+  apagadas, cada una con su porqué, en `.editorconfig`; una excepción puntual se suprime en el miembro con
+  `[SuppressMessage(..., Justification = "...")]`, con la justificación en español.
 - Las migraciones de EF Core son código generado: ni se formatean ni se analizan.
 - Sin comentarios XML (`///`). Un `//` breve solo cuando el porqué no se deduce del código.
 - Documentación de la API con OpenAPI nativo y Scalar en `/docs`; los `[Description]` de los records la alimentan.

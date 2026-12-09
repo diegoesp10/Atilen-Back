@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Atilen.Application.Common.Spreadsheets;
 
 // Lo que se exporta para una hoja de cálculo, sin atarse al formato: cada hoja lleva un título, una línea debajo y una o
@@ -6,6 +8,7 @@ namespace Atilen.Application.Common.Spreadsheets;
 public enum CellKind
 {
     Text,
+    [SuppressMessage("Naming", "CA1720:Identifier contains type name", Justification = "Es el nombre del formato de celda (número entero).")]
     Integer,
     // En euros (decimal), con dos decimales.
     Money,
