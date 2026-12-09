@@ -1,0 +1,5 @@
+# Commits mecánicos que `git blame` debe saltarse (git config blame.ignoreRevsFile .git-blame-ignore-revs).
+# GitHub los salta solo.
+
+# Formato fijo: .editorconfig y pasada única de dotnet format (09-12-2026)
+372da975c89680fd5973694ec644d6c2e2da53b0
