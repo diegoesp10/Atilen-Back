@@ -895,7 +895,8 @@ la temporada nueva y la hace actual; el administrador puede cambiarla con `PUT /
 
 ## Trabajos en segundo plano y página /jobs
 
-Todo lo que se hace solo son trabajos (`Infrastructure/Jobs/JobScheduler.cs`):
+Todo lo que se hace solo son trabajos (la lista, en `Infrastructure/Jobs/JobCatalog.cs`; cuándo toca cada uno, en
+`JobScheduler.cs`):
 
 | Trabajo | Cada | Qué hace |
 |---|---|---|
