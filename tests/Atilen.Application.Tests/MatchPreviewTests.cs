@@ -52,14 +52,14 @@ public class MatchPreviewTests
     }
 
     [Fact]
-    public void Without_matches_both_teams_are_average_and_the_home_side_is_slight_favourite()
+    public async Task Without_matches_both_teams_are_average_and_the_home_side_is_slight_favourite()
     {
         // Dos 0-0 antes del partido no convierten la previa en un empate casi seguro.
         _matches.AddRange([Played(1, _third, _fourth, -1, 0, 0), Played(1, _fourth, _third, -1, 0, 0)]);
         var first = Scheduled(1, _vallobin, _candas, 0);
         _matches.Add(first);
 
-        var preview = Handler().Handle(new GetMatchPreviewQuery(first.Id), default).GetAwaiter().GetResult();
+        var preview = await Handler().Handle(new GetMatchPreviewQuery(first.Id), default);
 
         Assert.True(preview.Prediction.HomeWin > preview.Prediction.AwayWin);
         Assert.True(preview.Prediction.HomeWin > preview.Prediction.Draw);

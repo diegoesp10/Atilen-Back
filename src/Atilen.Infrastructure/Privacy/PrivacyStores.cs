@@ -82,7 +82,8 @@ internal sealed class AnalyticsReports(AppDbContext db) : IAnalyticsReports
                 .OrderByDescending(x => x.Count)
                 .Take(top)
                 .ToListAsync(cancellationToken))
-            .Select(x => new AnalyticsCountDto(x.Key, x.Example, x.Count, x.Visitors))
+            // Min de cadenas se declara string?: con grupos nunca vacíos no llega nulo, pero si llegara, la clave sirve.
+            .Select(x => new AnalyticsCountDto(x.Key, x.Example ?? x.Key, x.Count, x.Visitors))
             .ToList();
 
         var entities = (await views

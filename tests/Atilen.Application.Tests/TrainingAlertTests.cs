@@ -574,7 +574,7 @@ public class TrainingAlertTests
             f.SetAttendance().Handle(new(f.Squad.Id, session, [new(f.Pelayo.Id, null, AttendanceStatus.WillMiss, null)]), default));
         var warned = await Assert.ThrowsAsync<DomainException>(() => f.ReportAbsence(f.PelayoUser).Handle(new(session, true, null), default));
         Assert.Equal((ErrorCode.TrainingPlayerInjured, ErrorCode.TrainingPlayerInjured), (marked.Code, warned.Code));
-        Assert.Empty(f.Alerts.Where(a => a.Kind == AlertKind.TrainingAbsence));
+        Assert.DoesNotContain(f.Alerts, a => a.Kind == AlertKind.TrainingAbsence);
 
         // Con el alta antes de la sesión, vuelve a entrenar.
         injury.Close(Today.AddDays(1), Now);
