@@ -103,7 +103,9 @@ public sealed record MatchSheetEntryDto(
     [property: System.ComponentModel.Description("Su dorsal en este partido según el acta oficial; null si aún no está o no sale en ella. No se cambia a mano.")]
     int? OfficialShirtNumber = null,
     [property: System.ComponentModel.Description("Solo para quien escribe el acta y con el acta oficial cerrada: su titularidad, minutos, goles y tarjetas según la federación, para precargar su línea; null si no jugó o no sale en ella.")]
-    MatchSheetOfficialLineDto? Official = null);
+    MatchSheetOfficialLineDto? Official = null,
+    [property: System.ComponentModel.Description("Versión de su línea («0» si no tiene): se devuelve como baseVersion al guardarla, para no pisar lo que otro guarde mientras tanto.")]
+    string Version = global::Atilen.Domain.Performances.SheetVersion.None);
 
 public sealed record SquadStatsDto(
     SquadSummaryDto Squad,

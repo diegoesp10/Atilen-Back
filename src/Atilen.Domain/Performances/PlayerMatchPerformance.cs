@@ -51,6 +51,10 @@ public sealed class PlayerMatchPerformance : AggregateRoot
     public DateTimeOffset LoggedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    // Sube cada vez que alguien guarda la línea (no con los recálculos de la nota): con ella, quien guarda sobre lo que
+    // leyó antes no pisa sin enterarse lo que otro guardó mientras tanto (SheetVersion).
+    public int Revision { get; private set; }
+
     public int? ShirtNumber { get; private set; }
 
     public int GoalContributions => Goals + Assists;
@@ -89,6 +93,7 @@ public sealed class PlayerMatchPerformance : AggregateRoot
             RecordedByClubId = editor.ClubId,
             LoggedAt = now,
             UpdatedAt = now,
+            Revision = 1,
         };
         performance.Apply(stats);
         performance.Recalculate(player, match);
@@ -103,6 +108,7 @@ public sealed class PlayerMatchPerformance : AggregateRoot
         RecordedByCoachId = editor.CoachId;
         RecordedByClubId = editor.ClubId;
         UpdatedAt = now;
+        Revision++;
     }
 
     // Se junta con la otra ficha de la misma persona: la línea pasa a ella y la nota se recalcula con su posición.
@@ -112,6 +118,7 @@ public sealed class PlayerMatchPerformance : AggregateRoot
             throw new DomainException(ErrorCode.SheetLineMismatch);
 
         SquadPlayerId = player.Id;
+        Revision++;
         Recalculate(player, match);
     }
 
@@ -149,6 +156,11 @@ public sealed class PlayerMatchPerformance : AggregateRoot
         ? ToStats() with { Shots = 0, ShotsOnTarget = 0, Saves = 0, BallLosses = 0, Recoveries = 0, PassesCompleted = 0, PassesAttempted = 0 }
         : ToStats();
 
+    // Lo que llega ya es lo que hay guardado: guardar otra vez no cambia nada (un reenvío tras un corte de la conexión).
+    public bool AlreadyHas(PerformanceStats stats) => ToStats() == stats with { Notes = NormalizedNotes(stats.Notes) };
+
+    private static string? NormalizedNotes(string? notes) => string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+
     public PerformanceStats ToStats() => new(
         Started, MinutesPlayed, Goals, Assists, Shots, ShotsOnTarget, KeyPasses,
         Tackles, Interceptions, Saves, YellowCards, RedCard, Notes, Fouls,
@@ -174,6 +186,6 @@ public sealed class PlayerMatchPerformance : AggregateRoot
         PassesCompleted = stats.PassesCompleted;
         PassesAttempted = stats.PassesAttempted;
         Clearances = stats.Clearances;
-        Notes = string.IsNullOrWhiteSpace(stats.Notes) ? null : stats.Notes.Trim();
+        Notes = NormalizedNotes(stats.Notes);
     }
 }

@@ -311,6 +311,8 @@ public static class ErrorCode
     public const string SheetNoMinutes = "sheet.no_minutes";
     public const string SheetNotesTooLong = "sheet.notes_too_long";
     public const string SheetLineMismatch = "sheet.line_mismatch";
+    public const string SheetChangedMeanwhile = "sheet.changed_meanwhile";
+    public const string TeamStatsChangedMeanwhile = "team_stats.changed_meanwhile";
     public const string SuggestionNotFound = "suggestion.not_found";
     public const string PlayerPhotoTooLarge = "player.photo_too_large";
     public const string SuggestionAlreadyResolved = "suggestion.already_resolved";

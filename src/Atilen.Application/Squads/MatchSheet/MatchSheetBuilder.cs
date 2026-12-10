@@ -76,7 +76,8 @@ internal static class MatchSheetBuilder
                 x.Suspension is not null,
                 x.Suspension is null ? null : SuspensionReader.Brief(x.Suspension),
                 officialLines.GetValueOrDefault(x.Player.Id)?.ShirtNumber is int number and >= 1 and <= 99 ? number : null,
-                prefill ? OfficialSheetPrefill.From(officialLines.GetValueOrDefault(x.Player.Id)) : null))
+                prefill ? OfficialSheetPrefill.From(officialLines.GetValueOrDefault(x.Player.Id)) : null,
+                SheetVersion.Of(recorded.GetValueOrDefault(x.Player.Id))))
             .ToList();
 
         var unmatched = prefill

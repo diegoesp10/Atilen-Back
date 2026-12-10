@@ -133,6 +133,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             // quien llega tarde se entera y decide.
             throw new ConcurrentChangeException();
         }
+        catch (DbUpdateConcurrencyException ex) when (ex.Entries.Any(e => e.Entity is PlayerMatchPerformance or Domain.Performances.TeamMatchStats))
+        {
+            // Dos guardados del acta a la vez, entre comprobar la versión que leyó cada uno y guardar: el segundo vuelve a
+            // cargarla y decide (ver MatchSheetWriter).
+            throw ex.Entries.Any(e => e.Entity is Domain.Performances.TeamMatchStats)
+                ? new ConflictException(ErrorCode.TeamStatsChangedMeanwhile)
+                : new ConflictException(ErrorCode.SheetChangedMeanwhile, "algunas líneas");
+        }
         catch (DbUpdateConcurrencyException ex) when (ex.Entries.All(e => e.State == EntityState.Deleted))
         {
             // Borrar lo que otra petición acaba de borrar (dos cancelaciones de la misma subida de vídeo, por ejemplo)

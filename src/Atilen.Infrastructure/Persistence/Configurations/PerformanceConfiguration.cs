@@ -19,6 +19,8 @@ internal sealed class PerformanceConfiguration : IEntityTypeConfiguration<Player
         builder.Ignore(p => p.GoalContributions);
 
         builder.Property(p => p.Notes).HasMaxLength(PerformanceStats.MaxNotesLength);
+        // Dos guardados de la misma línea a la vez: el segundo no la pisa (AppDbContext lo traduce a un 409).
+        builder.Property(p => p.Revision).IsConcurrencyToken();
 
         // Una sola ruta en cascada (la ficha); SQL Server rechaza varias rutas hacia la misma tabla.
         builder.HasOne<SquadPlayer>().WithMany().HasForeignKey(p => p.SquadPlayerId).OnDelete(DeleteBehavior.Cascade);

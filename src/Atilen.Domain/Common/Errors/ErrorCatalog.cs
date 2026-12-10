@@ -301,6 +301,8 @@ public static class ErrorCatalog
         (ErrorCode.SheetNoMinutes, "Sin minutos jugados no se pueden registrar acciones de juego."),
         (ErrorCode.SheetNotesTooLong, "Las notas no pueden superar {0} caracteres."),
         (ErrorCode.SheetLineMismatch, "La línea del acta no corresponde a ese jugador o partido."),
+        (ErrorCode.SheetChangedMeanwhile, "Mientras tanto se ha guardado otra versión de {0}: revisa lo que hay ahora antes de guardar lo tuyo."),
+        (ErrorCode.TeamStatsChangedMeanwhile, "Mientras tanto se han guardado otros datos del equipo de este partido: revisa lo que hay ahora antes de guardar lo tuyo."),
         (ErrorCode.SuggestionNotFound, "La sugerencia '{0}' no existe."),
         (ErrorCode.PlayerPhotoTooLarge, "La foto no puede superar los 3 MB."),
         (ErrorCode.SuggestionAlreadyResolved, "Esa sugerencia ya se ha aprobado o rechazado."),

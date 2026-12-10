@@ -51,7 +51,9 @@ public sealed record MatchSheetEntryInput(
     [property: Description("Pases intentados.")]
     int PassesAttempted = 0,
     [property: Description("Despejes: balones que aleja de su área o de su campo sin buscar a un compañero.")]
-    int Clearances = 0)
+    int Clearances = 0,
+    [property: Description("La versión de su línea que se leyó con el acta (MatchSheetEntryDto.version): si otro la ha guardado mientras tanto, 409 sheet.changed_meanwhile y no se guarda nada. Sin ella, la línea se sobrescribe sin mirar.")]
+    string? BaseVersion = null)
 {
     public PerformanceStats ToStats() => new(
         Started, MinutesPlayed, Goals, Assists, Shots, ShotsOnTarget, KeyPasses,

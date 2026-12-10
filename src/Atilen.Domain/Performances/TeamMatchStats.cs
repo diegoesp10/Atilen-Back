@@ -106,6 +106,9 @@ public sealed class TeamMatchStats : AggregateRoot
     public Guid? RecordedByClubId { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    // Sube cada vez que alguien los guarda: ver PlayerMatchPerformance.Revision.
+    public int Revision { get; private set; }
+
     // Si salieron del análisis del vídeo: con qué analizador («Ojeador 1.0.0») y cuándo se volcaron. Lo que se retoque a
     // mano después lo dice UpdatedAt, que queda posterior.
     public string? VideoAnalyzer { get; private set; }
@@ -153,7 +156,18 @@ public sealed class TeamMatchStats : AggregateRoot
         RecordedByCoachId = editor.CoachId;
         RecordedByClubId = editor.ClubId;
         UpdatedAt = now;
+        Revision++;
     }
+
+    // Lo que llega ya es lo que hay guardado: ver PlayerMatchPerformance.AlreadyHas.
+    public bool AlreadyHas(TeamMatchStatsData data) =>
+        ToData() == data with { Notes = string.IsNullOrWhiteSpace(data.Notes) ? null : data.Notes.Trim() };
+
+    public TeamMatchStatsData ToData() => new(
+        PossessionPct, CornersFor, CornersAgainst, ShotsFor, ShotsAgainst, ShotsOnTargetFor, ShotsOnTargetAgainst,
+        OffsidesFor, OffsidesAgainst, FoulsCommitted, FoulsReceived, SetPieceGoalsFor, SetPieceGoalsAgainst, Notes,
+        PenaltiesFor, PenaltiesAgainst, PenaltyGoalsFor, PenaltyGoalsAgainst, ThrowInsFor, ThrowInsAgainst,
+        GoalKicksFor, GoalKicksAgainst);
 
     public void MarkFromVideo(string? analyzer, DateTimeOffset at)
     {

@@ -2352,6 +2352,18 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Code = "sheet.changed_meanwhile",
+                            Language = "es",
+                            Message = "Mientras tanto se ha guardado otra versión de {0}: revisa lo que hay ahora antes de guardar lo tuyo."
+                        },
+                        new
+                        {
+                            Code = "team_stats.changed_meanwhile",
+                            Language = "es",
+                            Message = "Mientras tanto se han guardado otros datos del equipo de este partido: revisa lo que hay ahora antes de guardar lo tuyo."
+                        },
+                        new
+                        {
                             Code = "suggestion.not_found",
                             Language = "es",
                             Message = "La sugerencia '{0}' no existe."
@@ -7873,6 +7885,10 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.Property<bool>("RedCard")
                         .HasColumnType("bit");
 
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
                     b.Property<int>("Saves")
                         .HasColumnType("int");
 
@@ -7992,6 +8008,10 @@ namespace Atilen.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("RecordedByCoachId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
 
                     b.Property<int>("SetPieceGoalsAgainst")
                         .HasColumnType("int");
@@ -8504,10 +8524,10 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("01a16f00-0000-7000-8000-000000000120"),
                             Category = "Necessary",
-                            Duration = "Hasta que borres los datos del sitio en tu navegador",
+                            Duration = "Hasta que borres los datos del sitio; lo del campo, hasta quitar el acta o salir de tu cuenta",
                             Name = "sw.js",
                             Provider = "Atilen",
-                            Purpose = "Programa de la web que el navegador deja instalado: permite añadir Atilen a la pantalla de inicio como una app y recibir las notificaciones que actives. Solo guarda la página que sale cuando no hay conexión; no guarda datos tuyos ni lo que haces.",
+                            Purpose = "Programa de la web que el navegador deja instalado: permite añadir Atilen a la pantalla de inicio como una app, abrirla sin conexión con un acta preparada para el campo y recibir las notificaciones que actives. Solo guarda la página que sale cuando no hay conexión y, si preparas un acta para el campo, los archivos de la app (código, estilos e iconos); no guarda datos tuyos ni lo que haces.",
                             SortOrder = 90,
                             Storage = "ServiceWorker"
                         },
@@ -8521,6 +8541,17 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                             Purpose = "Solo si activas las notificaciones: la suscripción de tu navegador a su servicio de notificaciones (Google, Mozilla, Apple o Microsoft, según el navegador) y las claves para cifrarlas, de modo que ese servicio no puede leerlas. Atilen guarda la misma suscripción unida a tu cuenta para mandarte tus avisos.",
                             SortOrder = 90,
                             Storage = "PushSubscription"
+                        },
+                        new
+                        {
+                            Id = new Guid("01a16f00-0000-7000-8000-000000000122"),
+                            Category = "Necessary",
+                            Duration = "Lo apuntado, hasta que llega o lo descartas; la copia, hasta quitarla o salir de tu cuenta",
+                            Name = "tt.sheet.*",
+                            Provider = "Atilen",
+                            Purpose = "En el acta interna de un partido (cuerpo técnico): lo que apuntas mientras no se ha guardado o no hay cobertura, para mandarlo en cuanto vuelva y no perderlo si se cierra la página, y la copia del acta para abrirla sin conexión (al prepararla para el campo o, sin prepararla, solo mientras quede algo por enviar). Es de la cuenta que la escribe: otra que entre en el mismo navegador no la ve.",
+                            SortOrder = 85,
+                            Storage = "LocalStorage"
                         });
                 });
 

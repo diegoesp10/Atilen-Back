@@ -11,4 +11,5 @@
   borran a los 13 meses. Informe en `/jobs` → Uso de la web (`GET /api/admin/analytics`), por club como actor o como página.
 - En `CookieDefinitions` están también el service worker de la web (necesario) y la suscripción a las notificaciones
   push (de preferencias, solo si se activan), con los tipos de almacenamiento `ServiceWorker` y `PushSubscription`: ver
-  [*Notificaciones push*](notificaciones-push.md).
+  [*Notificaciones push*](notificaciones-push.md). El acta interna en el móvil (`tt.sheet.*`: lo apuntado sin enviar y
+  la copia para abrirla sin conexión) es necesaria: sin ella se perdería lo escrito sin cobertura.

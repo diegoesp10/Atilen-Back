@@ -62,5 +62,11 @@
   para llevárselo a otro servicio. Los vídeos van como lista para que la descarga no pese gigas; se descargan uno a uno
   en la web. Se genera al momento (sin cola ni correo) porque cabe en pocos segundos; si algún día no, pasaría a un
   trabajo con aviso al terminar.
+- **Acta interna sin pisar a nadie** (10-12-2026; [*Dominio*](dominio.md)): cada línea lleva su versión y la web manda
+  solo las que ha cambiado, cada una con la versión sobre la que se escribió. Lo que otro guardó mientras tanto en otras
+  líneas no choca; en la misma, se rechaza todo el envío y la web enseña las dos para elegir, en vez de unir campo a campo
+  (dos técnicos que cambian los goles de un jugador quieren saberlo). Una versión con el id de la línea y no una marca de
+  tiempo, porque un reloj no distingue dos guardados en el mismo instante y la línea borrada y vuelta a crear empezaría
+  otra vez. Lo que llega sin versión (el volcado del vídeo, las sugerencias aprobadas) se escribe como antes.
 - **Infra**: eventos de dominio con outbox (ya hay punto de extensión en `AppDbContext.SaveChangesAsync`) y, con varias
   instancias, contadores del límite de llamadas compartidos (Redis).

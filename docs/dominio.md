@@ -152,7 +152,12 @@
 - **PlayerMatchPerformance**: una línea del acta por ficha y partido, registrada por un miembro del cuerpo técnico
   (`RecordedByCoachId`). `PerformancePolicy` decide quién puede registrarla (staff de la plantilla, partido de su
   temporada en el que juega su equipo, ya disputado) y `PerformanceStats.EnsureValid()` las reglas de los datos
-  (minutos 0-120, coherencia tiros/tiros a puerta, dos amarillas ⇒ roja, sin minutos no hay acciones).
+  (minutos 0-120, coherencia tiros/tiros a puerta, dos amarillas ⇒ roja, sin minutos no hay acciones). Cada línea y
+  los datos del equipo (`TeamMatchStats`) llevan `Revision`, que sube con cada cambio y es token de concurrencia en EF:
+  `SheetVersion` («id».«revisión», `0` sin línea; con el id, porque una línea que se borra y se vuelve a crear empieza
+  otra vez por la 1) es lo que lee y devuelve la web. `MatchSheetWriter` rechaza lo escrito sobre una versión que ya no
+  es la de ahora si cambia lo guardado (409 `sheet.changed_meanwhile` / `team_stats.changed_meanwhile`), y dos guardados
+  a la vez de la misma línea los separa la base (`DbUpdateConcurrencyException` → el mismo 409).
 - **PerformanceRating**: la **nota** de cada línea se calcula solo con datos y se guarda al registrar el acta (también
   se recalcula si cambia la posición del jugador). Parte de 6,0 y suma o resta por bloques, con pesos según la posición
   (un gol vale más a un defensa que a un delantero; la portería a cero, sobre todo a porteros y defensas):

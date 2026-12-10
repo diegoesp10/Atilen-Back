@@ -45,7 +45,9 @@ public sealed record TeamMatchStatsDto(
     [property: Description("Con qué analizador del vídeo salieron (nombre y versión, p. ej. «Ojeador 1.0.0»), si se volcaron del análisis del vídeo; null si se apuntaron a mano.")]
     string? VideoAnalyzer = null,
     [property: Description("Cuándo se volcaron del vídeo; si UpdatedAt es posterior, se retocaron a mano después.")]
-    DateTimeOffset? FromVideoAt = null);
+    DateTimeOffset? FromVideoAt = null,
+    [property: Description("Versión de estos datos: se devuelve como baseVersion al guardarlos, para no pisar lo que otro guarde mientras tanto.")]
+    string Version = SheetVersion.None);
 
 // Lo que envía el cuerpo técnico; «For» es su equipo y «Against» el rival.
 public sealed record TeamMatchStatsInput(
@@ -70,7 +72,9 @@ public sealed record TeamMatchStatsInput(
     int ThrowInsFor = 0,
     int ThrowInsAgainst = 0,
     int GoalKicksFor = 0,
-    int GoalKicksAgainst = 0)
+    int GoalKicksAgainst = 0,
+    [property: Description("La versión de los datos que se leyó (TeamMatchStatsDto.version; «0» si aún no había): si otro los ha guardado mientras tanto, 409 team_stats.changed_meanwhile y no se guarda nada. Sin ella, se sobrescriben sin mirar.")]
+    string? BaseVersion = null)
 {
     public TeamMatchStatsData ToData() => new(
         PossessionPct, CornersFor, CornersAgainst, ShotsFor, ShotsAgainst, ShotsOnTargetFor, ShotsOnTargetAgainst,
@@ -127,7 +131,7 @@ internal static class TeamMatchStatsMapper
         s.PossessionPct, s.CornersFor, s.CornersAgainst, s.ShotsFor, s.ShotsAgainst, s.ShotsOnTargetFor, s.ShotsOnTargetAgainst,
         s.OffsidesFor, s.OffsidesAgainst, s.FoulsCommitted, s.FoulsReceived, s.SetPieceGoalsFor, s.SetPieceGoalsAgainst,
         s.Notes, s.UpdatedAt, s.PenaltiesFor, s.PenaltiesAgainst, s.PenaltyGoalsFor, s.PenaltyGoalsAgainst, s.ThrowInsFor, s.ThrowInsAgainst,
-        s.GoalKicksFor, s.GoalKicksAgainst, s.VideoAnalyzer, s.FromVideoAt);
+        s.GoalKicksFor, s.GoalKicksAgainst, s.VideoAnalyzer, s.FromVideoAt, SheetVersion.Of(s));
 
     public static TeamStatsAveragesDto? Averages(IReadOnlyCollection<TeamMatchStats> all)
     {
@@ -208,7 +212,8 @@ internal sealed class RecordTeamMatchStatsHandler(
         var match = await matches.GetByIdAsync(command.MatchId, cancellationToken)
             ?? throw new NotFoundException(ErrorCode.MatchNotFound, command.MatchId);
 
-        var current = await writer.WriteTeamStatsAsync(squad, match, editor, command.Stats.ToData(), clock.GetUtcNow(), cancellationToken);
+        var current = await writer.WriteTeamStatsAsync(
+            squad, match, editor, command.Stats.ToData(), clock.GetUtcNow(), cancellationToken, command.Stats.BaseVersion);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return TeamMatchStatsMapper.ToDto(current);
     }

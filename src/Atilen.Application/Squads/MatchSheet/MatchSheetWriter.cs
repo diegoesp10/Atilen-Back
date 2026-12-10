@@ -1,4 +1,5 @@
 using System.Globalization;
+using Atilen.Application.Common;
 using Atilen.Application.Performances;
 using Atilen.Application.Squads.Suspensions;
 using Atilen.Domain.Common;
@@ -26,6 +27,7 @@ internal sealed class MatchSheetWriter(IPerformanceStore performances, ITeamMatc
 
         var existing = (await performances.GetBySquadAndMatchAsync(squad.Id, match.Id, cancellationToken))
             .ToDictionary(p => p.SquadPlayerId);
+        EnsureNoneChangedMeanwhile(squad, entries, existing);
         var written = new List<PlayerMatchPerformance>();
         SuspensionCalendar? sanctions = null;
 
@@ -72,10 +74,39 @@ internal sealed class MatchSheetWriter(IPerformanceStore performances, ITeamMatc
         await officialRatings.SyncAsync(squad, match, written, cancellationToken);
     }
 
+    // Quien guarda sobre lo que leyó antes no pisa sin enterarse lo que otro (u otro móvil suyo) guardó mientras tanto: se
+    // rechaza todo y se le dice de quién son esas líneas, para que las mire. Si lo que manda ya es lo que hay (reenvía
+    // tras perder la respuesta), no es un conflicto.
+    private static void EnsureNoneChangedMeanwhile(
+        Squad squad, IReadOnlyList<MatchSheetEntryInput> entries, Dictionary<Guid, PlayerMatchPerformance> existing)
+    {
+        var changed = new List<string>();
+        foreach (var input in entries.Where(e => e.BaseVersion is not null))
+        {
+            existing.TryGetValue(input.SquadPlayerId, out var current);
+            if (input.BaseVersion == SheetVersion.Of(current)) continue;
+            var same = input.Played ? current?.AlreadyHas(input.ToStats()) == true : current is null;
+            if (!same) changed.Add(squad.GetPlayer(input.SquadPlayerId).FullName);
+        }
+
+        if (changed.Count > 0)
+            throw new ConflictException(ErrorCode.SheetChangedMeanwhile, LinesOf(changed));
+    }
+
+    private static string LinesOf(List<string> names) => names.Count == 1
+        ? $"la línea de {names[0]}"
+        : $"las líneas de {string.Join(", ", names[..^1])} y {names[^1]}";
+
+    // baseVersion: la versión de los datos del equipo que leyó quien guarda (ver EnsureNoneChangedMeanwhile); sin ella
+    // se sobrescriben sin mirar (el volcado del vídeo).
     public async Task<TeamMatchStats> WriteTeamStatsAsync(
-        Squad squad, Match match, SquadEditor editor, TeamMatchStatsData data, DateTimeOffset now, CancellationToken cancellationToken)
+        Squad squad, Match match, SquadEditor editor, TeamMatchStatsData data, DateTimeOffset now, CancellationToken cancellationToken,
+        string? baseVersion = null)
     {
         var current = await teamStats.GetAsync(squad.Id, match.Id, cancellationToken);
+        if (baseVersion is not null && baseVersion != SheetVersion.Of(current) && current?.AlreadyHas(data) != true)
+            throw new ConflictException(ErrorCode.TeamStatsChangedMeanwhile);
+
         if (current is null)
         {
             current = TeamMatchStats.Record(squad, match, editor, data, now);
