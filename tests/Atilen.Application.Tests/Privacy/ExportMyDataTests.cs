@@ -6,11 +6,8 @@ using Atilen.Application.Abstractions.Medical;
 using Atilen.Application.Abstractions.Teams;
 using Atilen.Application.Common;
 using Atilen.Application.Privacy.Export;
-using Atilen.Application.Tests.Support;
 using Atilen.Domain.Audit;
-using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Atilen.Application.Tests.Privacy;
 
