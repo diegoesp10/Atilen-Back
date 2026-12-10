@@ -45,15 +45,6 @@ internal sealed class UploadInjuryDocumentValidator : AbstractValidator<UploadIn
     }
 }
 
-// El tipo que manda el navegador se puede inventar: el PDF tiene que empezar como un PDF y la imagen como una imagen.
-internal static class InjuryDocumentSignature
-{
-    public static bool Matches(ReadOnlySpan<byte> data, string contentType) =>
-        contentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase)
-            ? data.StartsWith("%PDF-"u8)
-            : ImageSignature.Matches(data, contentType);
-}
-
 internal static class InjuryDocuments
 {
     public static async Task<InjuryDocument> OfAsync(PlayerInjury injury, Guid documentId, IInjuryDocumentStore documents, CancellationToken cancellationToken)
@@ -94,7 +85,7 @@ internal sealed class UploadInjuryDocumentHandler(
             throw new DomainException(ErrorCode.InjuryDocumentTooLarge);
 
         var contentType = command.File.ContentType.ToLowerInvariant();
-        if (!InjuryDocumentSignature.Matches(buffer.GetBuffer().AsSpan(0, (int)buffer.Length), contentType))
+        if (!DocumentSignature.Matches(buffer.GetBuffer().AsSpan(0, (int)buffer.Length), contentType))
             throw new DomainException(ErrorCode.InjuryDocumentFormat);
 
         var editor = await Resolvers.CurrentEditorAsync(currentUser, coaches, clubs, cancellationToken);

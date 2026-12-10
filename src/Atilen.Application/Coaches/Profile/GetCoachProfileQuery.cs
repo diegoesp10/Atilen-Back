@@ -3,9 +3,11 @@ using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Auth;
 using Atilen.Application.Coaches.Photos;
+using Atilen.Application.Coaches.Qualifications;
 using Atilen.Application.Common;
 using Atilen.Application.Teams;
 using Atilen.Domain.Clubs;
+using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Competitions;
@@ -28,7 +30,9 @@ public sealed record CoachProfileDto(
     [property: Description("Balance de todos sus equipos mientras estuvo con ellos (cada partido una vez aunque tuviera dos funciones en el mismo equipo).")]
     CoachSummaryDto? Summary = null,
     [property: Description("Desde cuándo está verificada su cuenta (aceptó el correo del alta); null si aún no lo está.")]
-    DateTimeOffset? VerifiedAt = null);
+    DateTimeOffset? VerifiedAt = null,
+    [property: Description("Sus titulaciones (títulos de entrenador, estudios, cursos...): todas si es tu perfil; si no, solo las que ha hecho públicas. Lo que está cursando primero y luego de la más reciente a la más antigua.")]
+    IReadOnlyList<CoachQualificationDto>? Qualifications = null);
 
 public sealed record CoachSummaryDto(
     int Played,
@@ -84,13 +88,13 @@ public sealed record CoachTeamDto(
 
 public sealed record GetCoachProfileQuery(Guid CoachId) : IQuery<CoachProfileDto>;
 
-// Perfil de un miembro del cuerpo técnico (entrenador, ayudante, fisio, delegado...) para cualquier cuenta: su foto y su
-// historial de equipos y temporadas por los nombramientos de sus clubes. Los cuerpos técnicos cambian a mitad de temporada:
+// Perfil de un miembro del cuerpo técnico (entrenador, ayudante, fisio, delegado...) para cualquier cuenta: su foto, sus
+// titulaciones (las públicas, o todas si es el suyo) y su historial de equipos y temporadas por los nombramientos de sus clubes. Los cuerpos técnicos cambian a mitad de temporada:
 // si el club le retiró el nombramiento después de que lo empezara, sale hasta ese día. Si se lo retiró antes de empezar (un
 // error al nombrarlo), no estuvo nunca en el equipo y no sale.
 internal sealed class GetCoachProfileHandler(
     ICurrentUser currentUser, AccountStores stores, IMatchStore matches, IStandingStore standings, IOfficialSheetStore sheets,
-    Atilen.Application.Squads.Suspensions.StaffDisciplineReader staffDiscipline)
+    Atilen.Application.Squads.Suspensions.StaffDisciplineReader staffDiscipline, ICoachQualificationStore qualifications)
     : IQueryHandler<GetCoachProfileQuery, CoachProfileDto>
 {
     public async Task<CoachProfileDto> Handle(GetCoachProfileQuery query, CancellationToken cancellationToken)
@@ -163,7 +167,8 @@ internal sealed class GetCoachProfileHandler(
             currentUser.CoachId == coach.Id,
             teams.OrderByDescending(t => t.Current).ThenByDescending(t => t.LeftOn ?? t.ValidUntil).ThenByDescending(t => t.ValidFrom).ToList(),
             Summary(counted.Values, ranked.Values),
-            coach.VerifiedAt);
+            coach.VerifiedAt,
+            await CoachQualifications.ListAsync(qualifications, coach.Id, currentUser.CoachId, cancellationToken));
     }
 
     private static CoachTeamRecordDto Record(Guid teamId, List<Match> played) => new(

@@ -9,6 +9,7 @@ public static class EndpointExtensions
         app.MapAlertEndpoints();
         app.MapPushEndpoints();
         app.MapCoachEndpoints();
+        app.MapCoachQualificationEndpoints();
         app.MapSquadEndpoints();
         app.MapPlayerEndpoints();
         app.MapCompetitionEndpoints();

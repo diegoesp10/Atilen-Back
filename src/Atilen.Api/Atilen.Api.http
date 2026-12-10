@@ -14,6 +14,7 @@
 @inviteCode = PEGA_AQUI_EL_CODIGO_DE_INVITACION
 @accessCode = PEGA_AQUI_EL_CODIGO_DE_ACCESO_DEL_CLUB
 @appointmentId = PEGA_AQUI_EL_ID_DE_UN_NOMBRAMIENTO
+@qualificationId = PEGA_AQUI_EL_ID_DE_UNA_TITULACION
 @videoId = PEGA_AQUI_EL_ID_DE_UN_VIDEO
 @passCode = PEGA_AQUI_EL_CODIGO_DE_UN_PASE
 @recipientId = PEGA_AQUI_EL_ID_DE_UNA_CUENTA_DE_GET_PASS_RECIPIENTS
@@ -290,6 +291,35 @@ Content-Type: application/json
 {
   "accessCode": "{{accessCode}}"
 }
+
+### Cuerpo técnico: añadir una titulación a su perfil (de entrada privada; isPublic la enseña y showsDocument, su documento)
+POST {{baseUrl}}/api/coaches/me/qualifications
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "kind": "CoachingLicense",
+  "title": "Licencia UEFA B",
+  "institution": "Escuela de Entrenadores de la FFPA, Oviedo",
+  "startYear": 2021,
+  "endYear": 2022,
+  "inProgress": false,
+  "details": null,
+  "isPublic": true,
+  "showsDocument": false
+}
+
+### Cuerpo técnico: subir el documento de una titulación (PDF o imagen, hasta 10 MB)
+PUT {{baseUrl}}/api/coaches/me/qualifications/{{qualificationId}}/document
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=titulo
+
+--titulo
+Content-Disposition: form-data; name="file"; filename="titulo.pdf"
+Content-Type: application/pdf
+
+< ./titulo.pdf
+--titulo--
 
 ### Alta como jugador con el código personal de su ficha (nombre y posición salen de la ficha y queda vinculado al crearse)
 POST {{baseUrl}}/api/auth/register

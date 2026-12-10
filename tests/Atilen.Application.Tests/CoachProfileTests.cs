@@ -30,6 +30,7 @@ public class CoachProfileTests
     private readonly List<Match> _matches = [];
     private readonly List<Standing> _standings = [];
     private readonly List<OfficialMatchSheet> _sheets = [];
+    private readonly Qualifications.QualificationFixture.MemoryQualifications _qualifications = new();
 
     public CoachProfileTests()
     {
@@ -204,6 +205,23 @@ public class CoachProfileTests
     }
 
     [Fact]
+    public async Task Someone_elses_profile_shows_only_the_public_qualifications_and_the_documents_he_shows()
+    {
+        var uefa = CoachQualification.Create(_coach.Id, new QualificationEntry(QualificationKind.CoachingLicense, "Licencia UEFA A", "RFEF", 2020, 2021, false, null), new QualificationVisibility(true, false), Now);
+        var physio = CoachQualification.Create(_coach.Id, new QualificationEntry(QualificationKind.OfficialStudies, "Grado en Fisioterapia", null, 2014, 2018, false, null), new QualificationVisibility(true, true), Now);
+        var course = CoachQualification.Create(_coach.Id, new QualificationEntry(QualificationKind.Course, "Curso de vendajes", null, null, 2024, false, null), QualificationVisibility.Private, Now);
+        foreach (var qualification in new[] { uefa, physio, course })
+            qualification.AttachDocument(QualificationDocument.Create("titulo.pdf", "application/pdf", 10, $"{qualification.Id:N}-x.pdf", Now), Now);
+        _qualifications.All.AddRange([uefa, physio, course]);
+
+        var other = await Handler(new Viewer(ClubId: _club.Id)).Handle(new GetCoachProfileQuery(_coach.Id), default);
+        var mine = await Handler(new Viewer(CoachId: _coach.Id)).Handle(new GetCoachProfileQuery(_coach.Id), default);
+
+        Assert.Equal([("Curso de vendajes", true), ("Licencia UEFA A", true), ("Grado en Fisioterapia", true)], mine.Qualifications!.Select(q => (q.Title, q.Document is not null)));
+        Assert.Equal([("Licencia UEFA A", false), ("Grado en Fisioterapia", true)], other.Qualifications!.Select(q => (q.Title, q.Document is not null)));
+    }
+
+    [Fact]
     public async Task The_photo_link_carries_the_version_of_the_file()
     {
         _coach.SetPhoto($"{_coach.Id:N}-abc123.png");
@@ -251,7 +269,7 @@ public class CoachProfileTests
             ? Task.FromResult<IReadOnlyList<Atilen.Domain.Sanctions.CommitteeResolution>>([])
             : throw new NotSupportedException(method));
         var discipline = new Atilen.Application.Squads.Suspensions.StaffDisciplineReader(matches, sheets, committee, Stub<ITeamStore>(), TimeProvider.System);
-        return new GetCoachProfileHandler(viewer, stores, matches, standings, sheets, discipline);
+        return new GetCoachProfileHandler(viewer, stores, matches, standings, sheets, discipline, _qualifications);
     }
 
     private sealed record Viewer(Guid? CoachId = null, Guid? ClubId = null) : ICurrentUser

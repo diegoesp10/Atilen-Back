@@ -1,4 +1,3 @@
-using System.Text;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 
@@ -21,10 +20,7 @@ public sealed class InjuryDocument : AggregateRoot
     public const int FileNameMaxLength = 150;
     public const int NoteMaxLength = 200;
 
-    public static readonly IReadOnlySet<string> ContentTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        "application/pdf", "image/jpeg", "image/png", "image/webp",
-    };
+    public static IReadOnlySet<string> ContentTypes => DocumentFiles.ContentTypes;
 
     public Guid InjuryId { get; private set; }
     public Guid SquadId { get; private set; }
@@ -70,26 +66,6 @@ public sealed class InjuryDocument : AggregateRoot
         };
     }
 
-    // El nombre lo pone el navegador del que sube: sin carpetas, sin caracteres de control ni comillas (va en la cabecera
-    // de la descarga) y recortado sin perder la extensión. Si no queda nada, uno genérico por el tipo.
-    public static string SafeFileName(string? fileName, string contentType)
-    {
-        var name = Path.GetFileName((fileName ?? string.Empty).Replace('\\', '/').Split('/')[^1]);
-        var clean = new StringBuilder(name.Length);
-        foreach (var c in name)
-        {
-            if (char.IsControl(c)) clean.Append(' ');
-            else if (c is not ('"' or '<' or '>' or '|' or '*' or '?' or ':')) clean.Append(c);
-        }
-        name = string.Join(' ', clean.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim('.', ' ');
-
-        if (name.Length == 0)
-            name = contentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase) ? "documento.pdf" : "imagen";
-
-        if (name.Length <= FileNameMaxLength) return name;
-
-        var extension = Path.GetExtension(name);
-        if (extension.Length > 10) extension = string.Empty;
-        return name[..(FileNameMaxLength - extension.Length)].TrimEnd() + extension;
-    }
+    public static string SafeFileName(string? fileName, string contentType) =>
+        DocumentFiles.SafeName(fileName, contentType, FileNameMaxLength);
 }

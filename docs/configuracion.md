@@ -107,8 +107,9 @@ dotnet user-secrets set "Jwt:Key" "una-clave-larga-y-aleatoria" --project src/At
   `MaxAgeHours` (12). `AllowedHosts` (los servicios push admitidos) está en `PushOptions`: lo que se ponga en la
   configuración se añade a esa lista.
 - `Registration:ClubInviteRequired` (true: beta cerrada, un club solo se da de alta con una invitación del
-  administrador), `Crests:*` (carpetas de escudos y fotos; `ClubUploadsOnly`) e `InjuryDocuments:Directory` (pruebas e
-  informes de las lesiones).
+  administrador), `Crests:*` (carpetas de escudos y fotos; `ClubUploadsOnly`), `InjuryDocuments:Directory` (pruebas e
+  informes de las lesiones, `data/medical`) y `QualificationDocuments:Directory` (documentos de las titulaciones del
+  cuerpo técnico, `data/qualifications`). Las dos últimas carpetas no las sirve nadie: cada fichero sale solo por la API.
 - `Licensing:Provider` (`mock` o `stripe`) y `Licensing:Stripe:*`: la clave secreta y la del webhook son secretos
   (user-secrets, o `TT_STRIPE_SECRET_KEY` y `TT_STRIPE_WEBHOOK_SECRET` de `.env.production`); las URL de vuelta las
   pone `compose.yaml` con `TT_PUBLIC_URL`. `Passes:*`: días para canjear, parte del club, moneda y, con sus valores en

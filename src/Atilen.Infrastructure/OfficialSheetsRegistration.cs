@@ -1,7 +1,9 @@
+using Atilen.Application.Abstractions.Coaches;
 using Atilen.Application.Abstractions.Medical;
 using Atilen.Application.Abstractions.OfficialSheets;
 using Atilen.Application.Abstractions.Teams;
 using Atilen.Domain.Common.Errors;
+using Atilen.Infrastructure.Coaches;
 using Atilen.Infrastructure.Jobs;
 using Atilen.Infrastructure.Medical;
 using Atilen.Infrastructure.OfficialSheets.Asturfutbol;
@@ -65,6 +67,9 @@ internal static class OfficialSheetsRegistration
         services.AddOptions<InjuryDocumentOptions>()
             .Bind(configuration.GetSection(InjuryDocumentOptions.SectionName));
         services.AddSingleton<IInjuryDocumentStorage, FileSystemInjuryDocumentStorage>();
+        services.AddOptions<QualificationDocumentOptions>()
+            .Bind(configuration.GetSection(QualificationDocumentOptions.SectionName));
+        services.AddSingleton<IQualificationDocumentStorage, FileSystemQualificationDocumentStorage>();
         services.AddScoped<IErrorMessageStore, ErrorMessageStore>();
 
         // Límite de llamadas por IP y por endpoint con bloqueos crecientes (el middleware vive en Hosting).

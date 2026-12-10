@@ -229,6 +229,13 @@ public static class ErrorCode
     public const string InjuryDocumentLimit = "injury_document.limit";
     public const string InjuryDocumentInvalidKind = "injury_document.invalid_kind";
     public const string InjuryDocumentPrivate = "injury_document.private";
+    public const string QualificationNotFound = "qualification.not_found";
+    public const string QualificationInvalidKind = "qualification.invalid_kind";
+    public const string QualificationYears = "qualification.years";
+    public const string QualificationLimit = "qualification.limit";
+    public const string QualificationDocumentNotFound = "qualification.document_not_found";
+    public const string QualificationDocumentFormat = "qualification.document_format";
+    public const string QualificationDocumentTooLarge = "qualification.document_too_large";
     public const string InjuryProposalNotFound = "injury_proposal.not_found";
     public const string InjuryProposalDecided = "injury_proposal.decided";
     public const string InjuryProposalMismatch = "injury_proposal.mismatch";

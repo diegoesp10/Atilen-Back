@@ -502,6 +502,60 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.ToTable("Coaches", (string)null);
                 });
 
+            modelBuilder.Entity("Atilen.Domain.Coaches.CoachQualification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CoachId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("EndYear")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("InProgress")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Institution")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("IsPublic")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("ShowsDocument")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("StartYear")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CoachId");
+
+                    b.ToTable("CoachQualifications", (string)null);
+                });
+
             modelBuilder.Entity("Atilen.Domain.Common.Errors.ErrorMessage", b =>
                 {
                     b.Property<string>("Code")
@@ -1769,6 +1823,48 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                             Code = "injury_document.private",
                             Language = "es",
                             Message = "Las pruebas e informes médicos solo los abren el club, el cuerpo técnico y el propio jugador."
+                        },
+                        new
+                        {
+                            Code = "qualification.not_found",
+                            Language = "es",
+                            Message = "Esa titulación no existe o quien la tiene no la ha hecho pública."
+                        },
+                        new
+                        {
+                            Code = "qualification.invalid_kind",
+                            Language = "es",
+                            Message = "Tipo de titulación no válido."
+                        },
+                        new
+                        {
+                            Code = "qualification.years",
+                            Language = "es",
+                            Message = "Revisa los años: van de {0} a este año (el de fin, si ya la tienes) y el de fin no puede ser anterior al de inicio."
+                        },
+                        new
+                        {
+                            Code = "qualification.limit",
+                            Language = "es",
+                            Message = "Puedes tener como mucho {0} titulaciones: borra alguna antes de añadir otra."
+                        },
+                        new
+                        {
+                            Code = "qualification.document_not_found",
+                            Language = "es",
+                            Message = "Esa titulación no tiene documento o quien la tiene no lo enseña."
+                        },
+                        new
+                        {
+                            Code = "qualification.document_format",
+                            Language = "es",
+                            Message = "Formato no admitido: sube un PDF o una imagen (JPG, PNG o WebP)."
+                        },
+                        new
+                        {
+                            Code = "qualification.document_too_large",
+                            Language = "es",
+                            Message = "El documento puede ocupar como mucho 10 MB."
                         },
                         new
                         {
@@ -11207,6 +11303,56 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TeamId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Atilen.Domain.Coaches.CoachQualification", b =>
+                {
+                    b.HasOne("Atilen.Domain.Coaches.Coach", null)
+                        .WithMany()
+                        .HasForeignKey("CoachId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsOne("Atilen.Domain.Coaches.QualificationDocument", "Document", b1 =>
+                        {
+                            b1.Property<Guid>("CoachQualificationId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("ContentType")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("nvarchar(50)")
+                                .HasColumnName("Document_ContentType");
+
+                            b1.Property<string>("FileName")
+                                .IsRequired()
+                                .HasMaxLength(150)
+                                .HasColumnType("nvarchar(150)")
+                                .HasColumnName("Document_FileName");
+
+                            b1.Property<long>("SizeBytes")
+                                .HasColumnType("bigint")
+                                .HasColumnName("Document_SizeBytes");
+
+                            b1.Property<string>("StorageKey")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
+                                .HasColumnName("Document_StorageKey");
+
+                            b1.Property<DateTimeOffset>("UploadedAt")
+                                .HasColumnType("datetimeoffset")
+                                .HasColumnName("Document_UploadedAt");
+
+                            b1.HasKey("CoachQualificationId");
+
+                            b1.ToTable("CoachQualifications");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CoachQualificationId");
+                        });
+
+                    b.Navigation("Document");
                 });
 
             modelBuilder.Entity("Atilen.Domain.Competitions.Competition", b =>

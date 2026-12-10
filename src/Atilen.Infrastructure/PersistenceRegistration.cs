@@ -61,6 +61,7 @@ internal static class PersistenceRegistration
 
         services.AddScoped<IPlayerStore, PlayerStore>();
         services.AddScoped<ICoachStore, CoachStore>();
+        services.AddScoped<ICoachQualificationStore, CoachQualificationStore>();
         services.AddScoped<ISquadStore, SquadStore>();
         services.AddScoped<IInjuryStore, InjuryStore>();
         services.AddScoped<IInjuryTypeStore, InjuryTypeStore>();

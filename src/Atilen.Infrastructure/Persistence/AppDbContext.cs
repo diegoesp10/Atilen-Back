@@ -31,6 +31,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ClubTeam> ClubTeams => Set<ClubTeam>();
     public DbSet<ClubInvitation> ClubInvitations => Set<ClubInvitation>();
     public DbSet<CoachAppointment> CoachAppointments => Set<CoachAppointment>();
+    public DbSet<CoachQualification> CoachQualifications => Set<CoachQualification>();
     public DbSet<Squad> Squads => Set<Squad>();
     public DbSet<SquadStaff> SquadStaff => Set<SquadStaff>();
     public DbSet<SquadPlayer> SquadPlayers => Set<SquadPlayer>();

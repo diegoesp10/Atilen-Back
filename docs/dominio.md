@@ -18,6 +18,17 @@
   **previa** de cualquier partido. Cuánto acierta la previa es público (`/api/league/preview-accuracy`): solo cuentas de
   los partidos ya jugados, sin las razones ni los datos de cada previa. Lo calcula el trabajo `preview-accuracy` y lo
   guarda partido a partido (ver [*Aciertos de la previa*](trabajos.md#aciertos-de-la-previa)).
+- **Titulaciones del cuerpo técnico** (`CoachQualification`, una fila por titulación, hasta 30 por técnico): cada
+  técnico (entrenador, ayudante, fisio, delegado...; también sin club) escribe las suyas en su perfil, como en un
+  currículum: tipo (`CoachingLicense` título de entrenador, `OfficialStudies` estudios oficiales, `Postgraduate`,
+  `Course`, `Other`), título, dónde la hizo, años de inicio y fin (de 1950 a este año, o «la estoy cursando», sin año de
+  fin) y detalles. Puede adjuntar el documento que la acredita (`QualificationDocument`, tipo propio en la misma fila
+  con columnas `Document_*`: PDF, JPG, PNG o WebP de hasta 10 MB, con la firma del fichero comprobada; uno por
+  titulación, el nuevo sustituye al anterior y borra su fichero), guardado en `QualificationDocuments:Directory`, que
+  nadie sirve en abierto. **De entrada solo la ve él**: pública (`IsPublic`), sale en su perfil para cualquier cuenta con
+  sesión; el documento, solo si además lo enseña (`ShowsDocument`), porque un título suele llevar el DNI. Lo privado se
+  responde como si no existiera (404). Atilen no comprueba que las titulaciones sean verdad. Borrar al técnico borra
+  sus titulaciones en cascada.
 - **Escudos siempre propios**: `Team` no guarda ninguna URL de terceros; solo `CrestKey`, el archivo
   "{id}-{versión}.{ext}" de `Crests:Directory` que la API sirve en `GET /api/teams/{id}/crest?v=` (la versión cambia
   con cada escudo nuevo e invalida la caché). La sincronización de datos descarga el escudo que publica el proveedor al
