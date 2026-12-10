@@ -1,8 +1,9 @@
 # En cada push y en cada pull request, dos trabajos en paralelo:
-#   - dotnet-test: comprueba el formato, compila la solución y pasa los tests de .NET.
+#   - dotnet-test: comprueba el formato, compila la solución y pasa los tests de .NET, con un SQL Server en un
+#     contenedor para los de la API de verdad (tests/Atilen.Api.Tests: cada club, solo lo suyo).
 #   - docker: construye las imágenes de la API y del servicio de vídeo (sin publicarlas).
-# Los tests de SQL Server (TT_RUN_LOCAL_SQL_TESTS=1) no se ejecutan aquí: necesitan un SQL Server local con
-# seguridad integrada de Windows, así que se quedan como "omitidos" igual que en una máquina sin la variable.
+# Los tests de SQL Server con seguridad integrada de Windows (TT_RUN_LOCAL_SQL_TESTS=1) no se ejecutan aquí: se quedan
+# como "omitidos" igual que en una máquina sin la variable.
 # Los tests del analizador de vídeo (Python, src/Atilen.Analisis) van aparte y no entran en este flujo.
 name: Tests
 
@@ -29,6 +30,23 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: true
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
       NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+    # SQL Server Developer (gratis para desarrollo y pruebas), solo para esta ejecución: nadie más llega a él, así que la
+    # contraseña no es un secreto, solo cambia en cada ejecución. Las pruebas crean sus bases y las borran al acabar.
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Pruebas-${{ github.run_id }}-Sql
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -Q 'SELECT 1' -b"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 18
 
     steps:
       - name: Descargar el código
@@ -58,6 +76,8 @@ jobs:
         run: dotnet build Atilen.slnx --no-restore --configuration Release
 
       - name: Tests
+        env:
+          TT_TEST_SQL: Server=localhost,1433;User ID=sa;Password=Pruebas-${{ github.run_id }}-Sql;TrustServerCertificate=True
         run: >-
           dotnet test Atilen.slnx --no-build --configuration Release
           --logger "trx;LogFilePrefix=resultados"

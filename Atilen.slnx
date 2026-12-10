@@ -10,6 +10,7 @@
     <Project Path="src/Atilen.Videos/Atilen.Videos.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Atilen.Api.Tests/Atilen.Api.Tests.csproj" />
     <Project Path="tests/Atilen.Application.Tests/Atilen.Application.Tests.csproj" />
     <Project Path="tests/Atilen.Domain.Tests/Atilen.Domain.Tests.csproj" />
   </Folder>

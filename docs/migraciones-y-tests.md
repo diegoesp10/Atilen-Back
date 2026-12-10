@@ -9,12 +9,16 @@ dotnet ef migrations add NombreDeLaMigracion --project src/Atilen.Infrastructure
 ```
 
 ```bash
-dotnet test                       # tests/Atilen.Domain.Tests y tests/Atilen.Application.Tests
+dotnet test                       # tests/Atilen.Domain.Tests, tests/Atilen.Application.Tests y tests/Atilen.Api.Tests
 ```
 
 GitHub Actions pasa los mismos tests en cada push y en cada pull request (`.github/workflows/tests.yml`: restaurar,
-compilar en Release y `dotnet test`). Los tests de SQL Server se quedan omitidos allí, como en cualquier máquina sin
-`TT_RUN_LOCAL_SQL_TESTS=1`; si algo falla, los resultados `.trx` quedan como artefacto de la ejecución. Las de las
+compilar en Release y `dotnet test`), con un SQL Server en un contenedor para `tests/Atilen.Api.Tests`, la API de verdad
+probada con cuentas de otro club (ver [*Aislamiento entre clubes*](aislamiento-entre-clubes.md)). Esas pruebas
+(`[SqlServerFact]`) usan el contenedor por `TT_TEST_SQL` o, en local, el SQL Server del equipo con
+`TT_RUN_LOCAL_SQL_TESTS=1`. Los demás tests de SQL Server (`[LocalSqlFact]`, con la seguridad de Windows) se quedan
+omitidos en la CI, como en cualquier máquina sin esa variable; si algo falla, los resultados `.trx` quedan como
+artefacto de la ejecución. Las de las
 copias de seguridad (`tests/Atilen.Application.Tests/Backups`) prueban el cifrado, la retención y las reglas del
 bucket, el archivo de ficheros y la configuración; `BackupSqlTests`, con SQL Server local, el ciclo entero en una base
 y unas carpetas solo suyas (da permiso a la cuenta de servicio de SQL Server en la carpeta temporal con `icacls`).

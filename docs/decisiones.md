@@ -32,5 +32,10 @@
   Production no arranca sin ellas. Falta crear el bucket y su token, aplicarle sus reglas
   (`.\infra\r2\Set-R2Lifecycle.ps1 -Bucket atilen-copias`) y el bloqueo de objetos, y que un monitor externo vigile
   `/api/health`.
+- **Aislamiento entre clubes** (10-12-2026; [*Aislamiento entre clubes*](aislamiento-entre-clubes.md)): el acceso se
+  sigue comprobando en cada caso de uso, sin un filtro de club automático en todas las consultas (`HasQueryFilter`):
+  muchas consultas cruzan clubes a propósito (la liga, los pases, los cambios de horario, las valoraciones de árbitros)
+  y un filtro global obligaría a saltárselo en todas ellas. A cambio, `tests/Atilen.Api.Tests` prueba todos los
+  endpoints con cuentas de otro club y falla si uno nuevo no tiene su prueba ni su motivo para no tenerla.
 - **Infra**: eventos de dominio con outbox (ya hay punto de extensión en `AppDbContext.SaveChangesAsync`) y, con varias
   instancias, contadores del límite de llamadas compartidos (Redis).
