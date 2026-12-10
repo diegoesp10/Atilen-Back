@@ -1,4 +1,6 @@
-# Comprueba el formato, compila la solución y pasa los tests de .NET en cada push y en cada pull request.
+# En cada push y en cada pull request, dos trabajos en paralelo:
+#   - dotnet-test: comprueba el formato, compila la solución y pasa los tests de .NET.
+#   - docker: construye las imágenes de la API y del servicio de vídeo (sin publicarlas).
 # Los tests de SQL Server (TT_RUN_LOCAL_SQL_TESTS=1) no se ejecutan aquí: necesitan un SQL Server local con
 # seguridad integrada de Windows, así que se quedan como "omitidos" igual que en una máquina sin la variable.
 # Los tests del analizador de vídeo (Python, src/Atilen.Analisis) van aparte y no entran en este flujo.
@@ -68,3 +70,37 @@ jobs:
           name: resultados-tests
           path: TestResults/**/*.trx
           retention-days: 14
+
+  # La solución compila con todo el repositorio delante; la imagen, solo con lo que copia su Dockerfile y deja pasar
+  # .dockerignore. Un Dockerfile que se queda atrás (el 10-12-2026, sin el .editorconfig de las reglas nuevas) solo se ve
+  # aquí, y no al desplegar. El analizador (src/Atilen.Analisis: CUDA, varios GB) no se construye: no va en el servidor.
+  docker:
+    name: Imagen de Docker (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # Si se rompe una imagen, la otra termina igual: así se ve si el fallo es común a las dos.
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            dockerfile: Dockerfile
+          - image: videos
+            dockerfile: Dockerfile.videos
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Solo amd64: el SDK de .NET no corre en la arquitectura de quien construye (como el Node del frontal), así que
+      # arm64 tendría que emularlo entero. Cuando se elija el servidor, si es arm64, ver docs/docker.md.
+      - name: Construir la imagen (sin publicarla)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: false
+          cache-from: type=gha,scope=atilen-${{ matrix.image }}
+          cache-to: type=gha,scope=atilen-${{ matrix.image }},mode=max

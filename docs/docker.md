@@ -101,6 +101,14 @@ conviene que la API de Visual Studio lance también los scrapeos de actas.
 - La primera vez, el script copia al volumen los escudos y fotos de `src/Atilen.Api/data` (nunca entran en la
   imagen). La base de desarrollo empieza vacía: la sincronización con futbolasturiano.es la llena sola al arrancar.
 
+**En la CI**: el flujo *Tests* (`.github/workflows/tests.yml`) construye en cada push, en paralelo con los tests, las
+dos imágenes (`Dockerfile` y `Dockerfile.videos`, solo amd64) sin publicarlas. La solución compila con todo el
+repositorio delante y la imagen solo con lo que copia su Dockerfile, así que un fichero de la raíz que falte en su
+`COPY` (como `.editorconfig`, el 10-12-2026) rompe allí la CI y no el despliegue. El analizador no se construye. Si el
+servidor resulta ser arm64, conviene que el SDK corra en la arquitectura de quien construye
+(`FROM --platform=$BUILDPLATFORM` y `dotnet publish -a $TARGETARCH`), como el build de Node del frontal: si no, la
+imagen de arm64 emula .NET entero.
+
 ```powershell
 docker compose -f compose.yaml -f compose.development.yaml --env-file .env.development ps
 docker compose -f compose.yaml -f compose.development.yaml --env-file .env.development logs -f api videos
