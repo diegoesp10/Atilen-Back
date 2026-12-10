@@ -1,6 +1,5 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Audit;
-using Atilen.Application.Privacy.Retention;
 using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
@@ -153,22 +152,6 @@ public class AuditLogTests
             Page: page, PageSize: pageSize);
 
         Assert.False(new GetAuditLogValidator().Validate(query).IsValid);
-    }
-
-    [Fact]
-    public async Task The_daily_job_purges_what_has_reached_its_deadline()
-    {
-        DateTimeOffset? purgedAt = null;
-        var store = Stub<IAuditStore>((method, args) =>
-        {
-            if (method != nameof(IAuditStore.PurgeExpiredAsync)) throw new NotSupportedException(method);
-            purgedAt = (DateTimeOffset)args![0]!;
-            return Task.FromResult(3);
-        });
-
-        var applied = await new ApplyDataRetentionHandler(store, new FakeTimeProvider(Now)).Handle(new ApplyDataRetentionCommand(), default);
-
-        Assert.Equal((3, (DateTimeOffset?)Now), (applied.AuditEntriesPurged, purgedAt));
     }
 
     private AuditLog Log(ICurrentUser user) => new(

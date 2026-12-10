@@ -12,9 +12,10 @@ var builder = WebApplication.CreateBuilder(args);
 if (builder.Environment.IsEnvironment(HostEnvironmentExtensions.FakeDatos))
     builder.Configuration.AddUserSecrets<Program>(optional: true);
 
-// Sin los trabajos en segundo plano de la API (descargas, copias, renovaciones): este proceso solo tiene el compresor y
-// el recortador de jugadas destacadas (que recorta también las jugadas adjuntas a las notas a los árbitros). El análisis lo hace el trabajador de análisis en el equipo con la GPU, que pide trabajo por /media/analyzer con su
-// propia clave (nunca toca la base ni este disco).
+// Sin los trabajos en segundo plano de la API (descargas, copias, renovaciones): este proceso solo tiene el compresor, el
+// borrado de los vídeos de los clubes cerrados hace un año y el recortador de jugadas destacadas (que recorta también las
+// jugadas adjuntas a las notas a los árbitros). El análisis lo hace el trabajador de análisis en el equipo con la GPU, que
+// pide trabajo por /media/analyzer con su propia clave (nunca toca la base ni este disco).
 builder.Services
     .AddApplication()
     .AddRepositoryLayer()
@@ -25,6 +26,7 @@ builder.Services
     .AddOpenApiDocs(builder.Configuration, MediaDocs.Info);
 builder.Services.AddHostedService<VideoProcessingWorker>();
 builder.Services.AddHostedService<HighlightRenderWorker>();
+builder.Services.AddHostedService<ClosedSquadVideosWorker>();
 
 var app = builder.Build();
 

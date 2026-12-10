@@ -59,8 +59,9 @@ se puede usar.
 | Club | Avisos, vídeos vistos, verificación y redes | El club cerrado con su nombre (`Club.Close`) y las plantillas de sus equipos cerradas (`Squad.Close`): nadie las ve ni entra, y los equipos quedan libres. Si el club vuelve a darse de alta (el índice único del nombre solo mira los abiertos) o otro club añade el equipo, la plantilla se reabre (`ClosedSquadReopening`) |
 
 En las tres se borran la cuenta de Identity (y con ella, en cascada, sus sesiones y sus dispositivos de las
-notificaciones) y los pases que pidió, y el correo queda libre para otra cuenta. Lo que la ley obliga a guardar (compras,
-pagos y movimientos del saldo) se queda, bloqueado. Los borrados van en una transacción
+notificaciones) y los pases que pidió, y el correo queda libre para otra cuenta; sus elecciones de cookies se quedan
+hasta su plazo, sin enlace a la cuenta. Lo que la ley obliga a guardar (compras, pagos y movimientos del saldo) se queda,
+bloqueado, hasta su plazo (ver abajo). Los borrados van en una transacción
 (`Infrastructure/Privacy/PersonalDataEraser.cs`, un `DELETE` por tabla) y los ficheros (foto y documentos), después, sin
 parar si alguno ya no está (`Common/StoredFiles.cs`). Lo que la cuenta hizo antes conserva su nombre en el registro de
 actividad hasta que caduca.
@@ -113,13 +114,40 @@ Mirar el registro es una lectura: no se anota.
 
 ## Plazos de conservación
 
-El trabajo `data-retention` («Plazos de conservación», una vez al día; ver [*Trabajos*](trabajos.md)) lanza
-`ApplyDataRetentionCommand` (`Application/Privacy/Retention/ApplyDataRetention.cs`), que borra con un solo `DELETE` las
-filas del registro cuyo `RetainUntil` ya pasó, y después cumple las bajas vencidas (ver arriba); el historial de /jobs
-dice cuántas de cada cosa (`DataRetentionSummary`).
+Los plazos que se cumplen solos están en un solo sitio, `Domain/Privacy/RetentionPeriods.cs` (en días, con los
+bisiestos: el registro de actividad, `AuditEntry.RetentionOf`, también los toma de ahí), y los aplica el trabajo
+`data-retention` («Plazos de conservación», una vez al día; ver [*Trabajos*](trabajos.md)), en este orden:
 
-Lo que se guarda bloqueado tras una baja (5 años; compras, pagos y saldo, 6) y las plantillas de los clubes cerrados
-(1 año) aún no tienen purga: llegará antes de que venza el primero de esos plazos (diciembre de 2027).
+1. **Bajas vencidas** (ver arriba), una a una.
+2. **Plantillas de un club cerrado hace más de 1 año** (`ListExpiredClosedSquadsQuery` y `PurgeClosedSquadCommand`, una
+   a una y en su propio ámbito): se borra la plantilla entera en una transacción (`Infrastructure/Privacy/
+   ClosedSquadEraser.cs`): fichas, cuerpo técnico, lesiones con sus documentos, propuestas de las crónicas, notas,
+   estadísticas, entrenamientos con su asistencia, convocatorias, jugadores a prueba, ejercicios, vídeos con su análisis
+   y sus visionados, y los pases con sus precios y solicitudes. Antes suelta lo que llega desde fuera sin cascada: una
+   recaída o una continuación anotada en otra temporada se queda como una lesión más, y la copia de un ejercicio en una
+   sesión de otro, entera y sin enlace. No toca las compras ni los cobros (no cuelgan de la plantilla) ni las jugadas
+   destacadas, que son de quien las guardó. Si el club ha vuelto a por la plantilla mientras tanto, no borra nada.
+   - **Los archivos de los vídeos** solo los puede borrar el servicio de vídeo, el único con la llave del almacén: su
+     `ClosedSquadVideosWorker` (al arrancar y cada 6 horas) lanza `DeleteClosedSquadVideosCommand`, que elimina los
+     vídeos de esas plantillas como si los eliminara su club (la fila queda marcada, el compresor suelta el suyo y el
+     archivo se borra) y descarta las subidas a medias. Hasta entonces la API no lista la plantilla ni la borra.
+3. **Lo demás, de golpe** (`ApplyDataRetentionCommand`, un `DELETE` o un `UPDATE` por tabla;
+   `Infrastructure/Privacy/ExpiredDataEraser.cs`):
+   - de un club cerrado hace más de 1 año, su taquilla (con las entradas apuntadas en directo y sus móviles), los
+     partidos que añadió y los nombramientos que ya no usa ningún cuerpo técnico;
+   - el registro de actividad cuyo `RetainUntil` ya pasó (2 años; lo de las bajas, 5);
+   - lo que acredita cada baja (`AccountDeletion`), a los 5 años de cumplirse o cancelarse;
+   - las elecciones de cookies, a los 2 años (cada una vale un año y se guarda otro para poder demostrarla);
+   - compras, licencias, cobros y movimientos del saldo, a los 6 años: de un club cerrado, todo su saldo (ventas,
+     movimientos, cobros y cuenta de cobro) y su licencia, contados desde el cierre (desde entonces no se mueve nada); la
+     licencia de un técnico o un jugador borrado, contados desde la baja; y lo que compró una cuenta borrada en un club
+     que sigue, contado desde cada compra: la venta se borra y el movimiento del saldo y el pase se quedan con «Cuenta
+     borrada» en vez del nombre (`AccountDeletion.ErasedAccountName`), porque el saldo es la suma de los movimientos y el
+     pase sigue contando como canjeado.
+
+El club cerrado se queda (su nombre no es un dato personal y lo necesitan sus compras y cobros hasta su plazo). El
+historial de /jobs dice cuántas cosas de cada tipo se han borrado (`DataRetentionSummary`), y un fallo en una baja o en
+una plantilla queda en él sin parar las demás.
 
 ## Pruebas
 
@@ -135,8 +163,16 @@ Lo que se guarda bloqueado tras una baja (5 años; compras, pagos y saldo, 6) y 
   prueba): la contraseña mala, el token que deja de valer, el login que responde 409 y la cancelación; la baja cumplida
   de un jugador (ficha «De baja», lesiones y seguimiento borrados, correo libre), de un técnico y de un club, que vuelve
   con otra cuenta y recupera su plantilla; y el club con un cobro de camino o con saldo.
+- `tests/Atilen.Api.Tests/Privacy/AccountDeletionTests.cs`, `A_squad_closed_for_a_year_is_purged_by_the_daily_job`: la
+  plantilla de un club cerrado hace un año se borra por los casos de uso de la API, y la pasada de golpe corre entera.
+- `tests/Atilen.Application.Tests/Privacy/DataRetentionTests.cs`: el plazo de cada cosa y los documentos de la plantilla
+  borrada, aunque el almacén falle con uno.
+- `tests/Atilen.Application.Tests/Privacy/DataRetentionSqlTests.cs` (SQL Server local): una plantilla llena de un club
+  cerrado hace 400 días espera a que el servicio de vídeo quite sus vídeos y se va entera, sin tocar la del club cerrado
+  hace 10 días ni la recaída de otra temporada; después, su taquilla, sus partidos y sus nombramientos. Las compras y los
+  cobros de clubes cerrados y cuentas borradas a los 6 años, y lo que acredita una baja y las cookies a su plazo.
 - `tests/Atilen.Application.Tests/Audit/AuditLogTests.cs`: los plazos, el recorte de los textos, quién sale como autor,
-  que solo el administrador deja cambios de administración, los días en hora de España y la purga.
+  que solo el administrador deja cambios de administración y los días en hora de España.
 - `tests/Atilen.Application.Tests/Audit/AuditReportsSqlTests.cs` (SQL Server local): filtros, búsqueda literal y purga.
 - `tests/Atilen.Api.Tests/Audit/AdminAuditTests.cs` (la API entera sobre SQL Server): el acceso del administrador, el
   fallido y una escritura que sale bien quedan anotados; la que acaba en 409 y las lecturas, no.

@@ -24,6 +24,9 @@ internal sealed class PersonalDataEraser(AppDbContext db) : IPersonalDataEraser
             if (target.PlayerId is { } playerId) await ErasePlayerAsync(playerId, cancellationToken);
             if (target.ClubId is { } clubId) await EraseClubAsync(clubId, cancellationToken);
             await db.MatchPassRequests.Where(r => r.RequesterUserId == target.UserId).ExecuteDeleteAsync(cancellationToken);
+            // Sus elecciones de cookies se quedan hasta su plazo, para poder demostrarlas, pero sin enlace a la cuenta.
+            await db.CookieConsents.Where(c => c.UserId == target.UserId)
+                .ExecuteUpdateAsync(set => set.SetProperty(c => c.UserId, (Guid?)null), cancellationToken);
 
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);

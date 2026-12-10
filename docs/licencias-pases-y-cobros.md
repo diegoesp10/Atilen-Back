@@ -118,7 +118,9 @@
 - `ClubPayoutAccount`: la cuenta de cobro del club en la pasarela. El CIF, la cuenta bancaria y la verificación los
   guarda la pasarela; la app, solo su referencia, su estado y los últimos dígitos.
 - `PassTransaction`: el libro de movimientos del dinero de los pases (cada venta, cada cobro y cada cobro devuelto).
-  Solo se añaden filas, con los nombres de entonces; el saldo de un club es la suma de su columna `ClubCents`.
+  Solo se añaden filas, con los nombres de entonces; el saldo de un club es la suma de su columna `ClubCents`. A los 6
+  años, el trabajo `data-retention` borra el saldo entero de un club cerrado y cambia por «Cuenta borrada» el nombre de
+  quien compró si su cuenta ya no existe (ver [*Datos personales*](datos-personales.md#plazos-de-conservación)).
 - `ClubPayout`: «Cobrar» manda todo el saldo a la cuenta bancaria del club, desde `Passes:MinPayoutCents` (20 €). Se
   apunta antes de pedírselo a la pasarela y, si la pasarela lo rechaza o el banco lo devuelve, el importe vuelve al
   saldo. El trabajo `pass-payouts` (cada 5 minutos) da por recibidos los que ya han llegado, devuelve los rechazados,

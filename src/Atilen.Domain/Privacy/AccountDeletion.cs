@@ -10,6 +10,9 @@ public sealed class AccountDeletion : AggregateRoot
 {
     public const int GraceDays = 30;
 
+    // Lo que queda a nombre de una cuenta borrada cuando se cumple el plazo de sus compras (en el pase y en el saldo del club).
+    public const string ErasedAccountName = "Cuenta borrada";
+
     public Guid UserId { get; private set; }
     public Guid? PlayerId { get; private set; }
     public Guid? CoachId { get; private set; }
@@ -64,6 +67,9 @@ public interface IAccountDeletionStore
 
     // Las que ya han cumplido su plazo, de la más antigua a la más reciente.
     Task<IReadOnlyList<Guid>> GetDueIdsAsync(DateTimeOffset now, int max, CancellationToken cancellationToken = default);
+
+    // Borra las cumplidas o canceladas antes de la fecha: lo que acredita la baja ya ha cumplido su plazo.
+    Task<int> PurgeSettledBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default);
 
     void Add(AccountDeletion deletion);
 }

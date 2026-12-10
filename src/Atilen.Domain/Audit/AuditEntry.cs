@@ -1,3 +1,5 @@
+using Atilen.Domain.Privacy;
+
 namespace Atilen.Domain.Audit;
 
 // Las acciones delicadas que quedan en el registro de actividad. Los números no cambian: se guardan como texto, pero
@@ -63,8 +65,8 @@ public sealed class AuditEntry
     public const int MaxSummary = 500;
     public const int MaxDetail = 1000;
 
-    public static readonly TimeSpan StandardRetention = TimeSpan.FromDays(731);
-    public static readonly TimeSpan DeletionRetention = TimeSpan.FromDays(1827);
+    public static readonly TimeSpan StandardRetention = RetentionPeriods.ActivityLog;
+    public static readonly TimeSpan DeletionRetention = RetentionPeriods.DeletionProof;
 
     public long Id { get; private set; }
     public DateTimeOffset OccurredAt { get; private set; }

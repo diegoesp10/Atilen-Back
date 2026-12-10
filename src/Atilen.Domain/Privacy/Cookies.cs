@@ -141,4 +141,7 @@ public interface ICookieStore
     void AddConsent(CookieConsent consent);
     Task<CookieConsent?> GetLatestConsentAsync(string visitorId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CookieConsent>> GetConsentsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
+
+    // Borra las elecciones hechas antes de la fecha (ya no valen: se vuelve a preguntar al año).
+    Task<int> PurgeConsentsBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default);
 }

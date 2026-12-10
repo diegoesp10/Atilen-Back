@@ -22,6 +22,9 @@ internal sealed class AccountDeletionStore(AppDbContext db) : IAccountDeletionSt
             .Take(max)
             .ToListAsync(cancellationToken);
 
+    public Task<int> PurgeSettledBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default) =>
+        db.AccountDeletions.Where(d => d.CompletedAt < cutoff || d.CancelledAt < cutoff).ExecuteDeleteAsync(cancellationToken);
+
     public void Add(AccountDeletion deletion) => db.AccountDeletions.Add(deletion);
 }
 

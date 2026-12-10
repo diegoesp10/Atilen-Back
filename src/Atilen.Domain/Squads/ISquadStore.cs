@@ -32,6 +32,10 @@ public interface ISquadStore
     // Todas las temporadas de esos equipos.
     Task<IReadOnlyList<Squad>> GetByTeamIdsAsync(IEnumerable<Guid> teamIds, CancellationToken cancellationToken = default);
 
+    // Las cerradas antes de la fecha (su club se dio de baja y no ha vuelto), de la más antigua a la más reciente, que ya no
+    // tienen vídeos sin borrar ni subidas a medias (de esos archivos se ocupa antes el servicio de vídeo).
+    Task<IReadOnlyList<Guid>> GetIdsClosedBeforeAsync(DateTimeOffset cutoff, int max, CancellationToken cancellationToken = default);
+
     // Las que tienen algún jugador en activo sin posición (la federación no la publica de todos).
     Task<IReadOnlyList<Squad>> GetWithPlayersMissingPositionAsync(CancellationToken cancellationToken = default);
 

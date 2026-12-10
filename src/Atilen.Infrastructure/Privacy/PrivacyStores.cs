@@ -40,6 +40,9 @@ internal sealed class CookieStore(AppDbContext db) : ICookieStore
             .Where(c => c.CreatedAt >= from && c.CreatedAt < to)
             .OrderByDescending(c => c.CreatedAt)
             .ToListAsync(cancellationToken);
+
+    public Task<int> PurgeConsentsBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken = default) =>
+        db.CookieConsents.Where(c => c.CreatedAt < cutoff).ExecuteDeleteAsync(cancellationToken);
 }
 
 internal sealed class AnalyticsStore(AppDbContext db) : IAnalyticsStore

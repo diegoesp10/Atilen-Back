@@ -22,6 +22,9 @@ public interface IMatchVideoStore
     // Leído de la base en el momento, sin pasar por lo que ya esté cargado.
     Task<bool> IsDeletedAsync(Guid id, CancellationToken cancellationToken = default);
 
+    // Los vídeos sin borrar de las plantillas cerradas antes de la fecha (su club se dio de baja y no ha vuelto).
+    Task<IReadOnlyList<MatchVideo>> GetLiveOfSquadsClosedBeforeAsync(DateTimeOffset cutoff, int max, CancellationToken cancellationToken = default);
+
     // Solo el estado y el avance de unos vídeos del partido (sin los borrados), sin cargarlos.
     Task<IReadOnlyList<MatchVideoProgress>> GetProgressAsync(Guid matchId, IReadOnlyCollection<Guid> videoIds, CancellationToken cancellationToken = default);
 }

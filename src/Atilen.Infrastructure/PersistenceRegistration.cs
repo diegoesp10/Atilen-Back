@@ -123,5 +123,7 @@ internal static class PersistenceRegistration
         services.AddScoped<Atilen.Application.Privacy.Export.IPersonalDataReports, Privacy.PersonalDataReports>();
         services.AddScoped<Atilen.Domain.Privacy.IAccountDeletionStore, Privacy.AccountDeletionStore>();
         services.AddScoped<Atilen.Application.Privacy.Deletion.IPersonalDataEraser, Privacy.PersonalDataEraser>();
+        services.AddScoped<Atilen.Application.Privacy.Retention.IClosedSquadEraser, Privacy.ClosedSquadEraser>();
+        services.AddScoped<Atilen.Application.Privacy.Retention.IExpiredDataEraser, Privacy.ExpiredDataEraser>();
     }
 }

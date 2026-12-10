@@ -108,6 +108,15 @@ internal sealed class SquadStore(AppDbContext db) : ISquadStore
         return await db.Squads.Where(s => list.Contains(s.TeamId)).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Guid>> GetIdsClosedBeforeAsync(DateTimeOffset cutoff, int max, CancellationToken cancellationToken = default) =>
+        await db.Squads.AsNoTracking()
+            .Where(s => s.ClosedAt != null && s.ClosedAt < cutoff)
+            .Where(s => !db.MatchVideos.Any(v => v.SquadId == s.Id && v.DeletedAt == null) && !db.VideoUploads.Any(u => u.SquadId == s.Id))
+            .OrderBy(s => s.ClosedAt)
+            .Select(s => s.Id)
+            .Take(max)
+            .ToListAsync(cancellationToken);
+
     // La puerta de licencia la pide antes que el handler: la segunda vez, la del ámbito.
     public async Task<SquadAccessRow?> GetAccessAsync(
         Guid squadId, Guid? coachId, Guid? playerId, Guid? clubId, DateOnly today, CancellationToken cancellationToken = default)

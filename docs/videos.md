@@ -349,6 +349,11 @@ ocupa el vídeo por segundo). El mismo tramo dos veces en una biblioteca es 409 
   jugadas de los vídeos del club (también las de su licencia), y aparte los que ya se fueron (`former`). Puede verlas
   (ticket y portada) pero no cambiarlas ni quitarlas.
 
+- **Clubes cerrados**: un año después de que un club se dé de baja, `ClosedSquadVideosWorker` (en el servicio de vídeo,
+  al arrancar y cada 6 horas) elimina los vídeos de sus plantillas como si los eliminara el club y descarta sus subidas
+  a medias (`DeleteClosedSquadVideosCommand`); la API borra después la plantilla entera. Ver
+  [*Datos personales*](datos-personales.md#plazos-de-conservación).
+
 - **Recorte**: `HighlightRenderWorker`, en el servicio de vídeo y aparte de la compresión (una jugada no espera detrás
   de un partido), se despierta al guardar una (`IHighlightRenderSignal`) o cada `Highlights:PollSeconds` (30), toma el
   siguiente recorte pendiente y `HighlightRenderer` lo corta con ffmpeg (`FfmpegTranscoder` como `IVideoClipper`): `-ss`

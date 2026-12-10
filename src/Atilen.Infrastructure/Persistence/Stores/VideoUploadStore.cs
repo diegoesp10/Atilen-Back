@@ -14,6 +14,12 @@ internal sealed class VideoUploadStore(AppDbContext db) : IVideoUploadStore
     public async Task<IReadOnlyList<VideoUploadSession>> GetAllAsync(CancellationToken cancellationToken = default) =>
         await db.VideoUploads.ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<VideoUploadSession>> GetOfSquadsClosedBeforeAsync(DateTimeOffset cutoff, int max, CancellationToken cancellationToken = default)
+    {
+        var squads = db.Squads.Where(s => s.ClosedAt != null && s.ClosedAt < cutoff).Select(s => s.Id);
+        return await db.VideoUploads.Where(u => squads.Contains(u.SquadId)).OrderBy(u => u.CreatedAt).Take(max).ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<OpenVideoUpload>> GetOpenByTeamsAsync(
         IReadOnlyCollection<Guid>? teamIds, DateTimeOffset now, CancellationToken cancellationToken = default)
     {

@@ -7,6 +7,7 @@ using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
 using Atilen.Application.Privacy.Deletion;
+using Atilen.Application.Privacy.Retention;
 using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
@@ -187,6 +188,50 @@ public class AccountDeletionTests(AccountDeletionFixture fixture) : IClassFixtur
             var squad = await db.Squads.AsNoTracking().SingleAsync(s => s.Id == club.SquadId);
             Assert.False(squad.IsClosed);
             Assert.True(squad.IsMember(club.PlayerId));
+        }
+    }
+
+    // Un año después de cerrarse, el trabajo de los plazos borra la plantilla con lo suyo (por los casos de uso y el registro
+    // de dependencias de la API); la pasada de golpe corre entera contra la base.
+    [SqlServerFact]
+    public async Task A_squad_closed_for_a_year_is_purged_by_the_daily_job()
+    {
+        var club = await SeedClubAsync("purga");
+        await RequestDeletionAsync(club.ClubEmail);
+        Assert.True(await CompleteDueDeletionsAsync(club.ClubUserId));
+
+        await using (var scope = fixture.Host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var yearAgo = DateTimeOffset.UtcNow.AddDays(-370);
+            await db.Squads.Where(s => s.Id == club.SquadId).ExecuteUpdateAsync(set => set.SetProperty(s => s.ClosedAt, yearAgo));
+            await db.Clubs.Where(c => c.Id == club.ClubId).ExecuteUpdateAsync(set => set.SetProperty(c => c.ClosedAt, yearAgo));
+        }
+
+        await using (var scope = fixture.Host.Services.CreateAsyncScope())
+        {
+            var expired = await scope.ServiceProvider.GetRequiredService<IQueryHandler<ListExpiredClosedSquadsQuery, IReadOnlyList<Guid>>>()
+                .Handle(new ListExpiredClosedSquadsQuery(50), default);
+            Assert.Contains(club.SquadId, expired);
+        }
+
+        await using (var scope = fixture.Host.Services.CreateAsyncScope())
+        {
+            Assert.True(await scope.ServiceProvider.GetRequiredService<ICommandHandler<PurgeClosedSquadCommand, bool>>()
+                .Handle(new PurgeClosedSquadCommand(club.SquadId), default));
+        }
+
+        await using (var scope = fixture.Host.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ICommandHandler<ApplyDataRetentionCommand, DataRetentionApplied>>()
+                .Handle(new ApplyDataRetentionCommand(), default);
+
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.False(await db.Squads.AnyAsync(s => s.Id == club.SquadId));
+            Assert.False(await db.SquadPlayers.AnyAsync(p => p.SquadId == club.SquadId));
+            Assert.False(await db.PlayerInjuries.AnyAsync(i => i.SquadId == club.SquadId));
+            // El club, cerrado y sin plantillas, sigue: por si vuelve a por sus equipos, y por sus compras y cobros.
+            Assert.True(await db.Clubs.AnyAsync(c => c.Id == club.ClubId));
         }
     }
 

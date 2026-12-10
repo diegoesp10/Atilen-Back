@@ -41,6 +41,15 @@
   en una tabla propia con su plazo (2 años; las bajas, 5), en la misma transacción que el cambio, y las del
   administrador las anota un middleware a partir del resumen de cada endpoint, para que ninguno nuevo se quede fuera.
   Sin el cuerpo de las peticiones: el registro dice qué se hizo, no repite los datos.
+- **Purga de los plazos** (10-12-2026; [*Datos personales*](datos-personales.md#plazos-de-conservación)): los plazos van
+  en un solo sitio (`RetentionPeriods`) y los cumple el trabajo diario con un `DELETE` por tabla, sin cargar entidades.
+  La plantilla de un club cerrado se borra entera al año, salvo las compras y los cobros, que no cuelgan de ella y
+  siguen sus 6 años; los pases se van con ella porque sin plantilla no dan acceso a nada, y la compra queda en la venta y
+  en el movimiento del saldo. Los archivos de los vídeos los borra el servicio de vídeo, el único con la llave del
+  almacén, y la API espera a que no quede ninguno para borrar la plantilla: así no hace falta una cola de archivos entre
+  los dos procesos ni que la API tenga la clave. Los 6 años de un club cerrado cuentan desde el cierre (desde entonces
+  no se mueve dinero) y los de una cuenta borrada en un club que sigue, desde cada compra; ahí solo se borra el nombre,
+  porque el saldo del club es la suma de sus movimientos.
 - **Darme de baja** (10-12-2026; [*Datos personales*](datos-personales.md)): la baja se confirma con la contraseña y se
   cumple a los 30 días, pero la cuenta deja de usarse al momento: quien la pidió sin querer (o quien usó su sesión) puede
   cancelarla entrando. El jugador se queda en la plantilla como un jugador que causa baja, sin enlace a la cuenta, porque
