@@ -35,6 +35,8 @@ internal static class OpenEndpoints
         ["GetMyAccount"] = Mine,
         ["GetPasswordStatus"] = Mine,
         ["ExportMyData"] = "Propio: los datos de la cuenta que llama, sacados del token (lo prueba Each_account_downloads_only_its_own_data)",
+        ["RequestAccountDeletion"] = "Propio: la baja de la cuenta que llama, sacada del token y confirmada con su contraseña (lo prueba Privacy/AccountDeletionTests)",
+        ["CancelAccountDeletion"] = "Público: cancelar la baja con el correo y la contraseña de la cuenta, como al entrar (lo prueba Privacy/AccountDeletionTests)",
         ["ChangePassword"] = "Propio: pide la contraseña actual",
         ["GetInvite"] = "Credencial: el código de invitación a una plantilla",
         ["GetClubInvitation"] = "Credencial: el código de invitación de un club",

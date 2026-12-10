@@ -66,13 +66,16 @@ internal sealed class UploadMyCoachPhotoHandler(
 internal sealed class DeleteMyCoachPhotoHandler(
     ICurrentUser currentUser,
     AccountStores stores,
+    IPlayerPhotoStorage photos,
     IUnitOfWork unitOfWork) : ICommandHandler<DeleteMyCoachPhotoCommand, CoachDto>
 {
     public async Task<CoachDto> Handle(DeleteMyCoachPhotoCommand command, CancellationToken cancellationToken)
     {
         var coach = await Resolvers.CurrentCoachAsync(currentUser, stores.Coaches, cancellationToken);
+        var photoKey = coach.PhotoKey;
         coach.ClearPhoto();
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await StoredFiles.DeleteQuietlyAsync(photos.DeleteAsync, photoKey);
         return await CoachMapper.ToDtoAsync(coach, stores, cancellationToken);
     }
 }

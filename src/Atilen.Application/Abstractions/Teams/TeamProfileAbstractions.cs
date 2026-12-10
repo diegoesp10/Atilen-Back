@@ -23,6 +23,9 @@ public interface IPlayerPhotoStorage
     Task<string> SaveAsync(Guid rosterEntryId, CrestImage image, CancellationToken cancellationToken);
 
     Task<CrestFile?> OpenReadAsync(string photoKey, CancellationToken cancellationToken);
+
+    // Sin error si ya no estaba.
+    Task DeleteAsync(string photoKey, CancellationToken cancellationToken);
 }
 
 public interface ICrestDownloader

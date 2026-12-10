@@ -89,10 +89,10 @@ internal static class PassRecipients
             .SelectMany(s => s.Players.Where(p => p.IsActive && p.PlayerId is not null).Select(p => (PlayerId: p.PlayerId!.Value, s.TeamId)))
             .GroupBy(x => x.PlayerId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Select(x => x.TeamId).Distinct().ToList());
-        foreach (var player in await sources.Players.GetByIdsAsync(playerTeams.Keys, cancellationToken))
+        foreach (var player in (await sources.Players.GetByIdsAsync(playerTeams.Keys, cancellationToken)).Where(p => !p.IsDeleted))
             Add(PassRecipientKind.Player, player.Id, player.UserId, player.DisplayName, playerTeams[player.Id], null);
 
-        foreach (var club in await sources.Clubs.GetAllAsync(cancellationToken))
+        foreach (var club in (await sources.Clubs.GetAllAsync(cancellationToken)).Where(c => !c.IsClosed))
             Add(PassRecipientKind.Club, club.Id, club.UserId, club.Name, [], null);
 
         // Sus equipos de hoy, como en el buscador (los nombramientos vigentes).
@@ -102,17 +102,17 @@ internal static class PassRecipients
             .ToDictionary(
                 g => g.Key,
                 g => (IReadOnlyList<Guid>)g.Where(a => a.RevokedAt is null && today >= a.ValidFrom && today <= a.ValidUntil).Select(a => a.TeamId).Distinct().ToList());
-        foreach (var coach in await sources.Coaches.GetByIdsAsync(coachTeams.Keys, cancellationToken))
+        foreach (var coach in (await sources.Coaches.GetByIdsAsync(coachTeams.Keys, cancellationToken)).Where(c => !c.IsDeleted))
             Add(PassRecipientKind.Coach, coach.Id, coach.UserId, coach.DisplayName, coachTeams[coach.Id], null);
 
         var contacts = await ContactsAsync(user, sources, cancellationToken);
         if (contacts.Count > 0)
         {
-            foreach (var club in await sources.Clubs.GetByUserIdsAsync(contacts.Keys, cancellationToken))
+            foreach (var club in (await sources.Clubs.GetByUserIdsAsync(contacts.Keys, cancellationToken)).Where(c => !c.IsClosed))
                 Add(PassRecipientKind.Club, club.Id, club.UserId, club.Name, [], contacts[club.UserId]);
-            foreach (var coach in await sources.Coaches.GetByUserIdsAsync(contacts.Keys, cancellationToken))
+            foreach (var coach in (await sources.Coaches.GetByUserIdsAsync(contacts.Keys, cancellationToken)).Where(c => !c.IsDeleted))
                 Add(PassRecipientKind.Coach, coach.Id, coach.UserId, coach.DisplayName, [], contacts[coach.UserId]);
-            foreach (var player in await sources.Players.GetByUserIdsAsync(contacts.Keys, cancellationToken))
+            foreach (var player in (await sources.Players.GetByUserIdsAsync(contacts.Keys, cancellationToken)).Where(p => !p.IsDeleted))
                 Add(PassRecipientKind.Player, player.Id, player.UserId, player.DisplayName, [], contacts[player.UserId]);
         }
 

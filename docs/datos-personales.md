@@ -1,9 +1,9 @@
 # Datos personales y registro de actividad
 
 Lo que la plataforma hace con los datos personales por su cuenta, aparte de cada función: la descarga de los datos de
-cada cuenta, el registro de actividad, que deja constancia de las acciones delicadas, y los plazos de conservación, que
-borran lo que ya no hace falta guardar. Lo que se le cuenta al usuario está en la política de privacidad del frontal
-(`views/legal/PrivacyView.vue`: los derechos en el apartado 10 y el registro en el 11).
+cada cuenta, la baja, el registro de actividad, que deja constancia de las acciones delicadas, y los plazos de
+conservación, que borran lo que ya no hace falta guardar. Lo que se le cuenta al usuario está en la política de privacidad del frontal
+(`views/legal/PrivacyView.vue`: los derechos y la baja en el apartado 10, y los plazos y el registro en el 11).
 
 ## Descargar mis datos
 
@@ -31,6 +31,44 @@ anota la descarga en el registro de actividad. La cuenta sale del token: no hay 
 - **Límite**: una descarga cada 5 minutos y 5 al día por cuenta (`DataExportLimiter`, sobre `PerAccountLimiter`, el
   mismo que los correos de la cuenta); si no, 409 `privacy.export_too_soon` con los minutos que faltan.
 
+## Darme de baja
+
+`POST /api/auth/deletion` (`RequestAccountDeletionCommand`, en `Application/Privacy/Deletion`) es el derecho de supresión
+(artículo 17 del RGPD). Se confirma con la contraseña, que cuenta para el bloqueo por intentos como al entrar, y no borra
+al momento: guarda una `AccountDeletion` (`Domain/Privacy`) que vence a los **30 días**, y desde ese momento la cuenta no
+se puede usar.
+
+- **Al pedirla**: se cancela la renovación de la licencia (sin devolución de lo pagado), se revoca el acceso (cambia la
+  `SecurityStamp`, así que los tokens que quedan dejan de valer), se cierran todas sus sesiones
+  (`SessionsClosedBy.DeletionRequested`) y la cookie de este navegador, se anota en el registro y llega un correo con la
+  fecha. Mientras esté pendiente, el login (`LoginHandler`) responde 409 `privacy.deletion_pending` con la fecha y la
+  renovación de la sesión (`AuthSessions`) no renueva ninguna.
+- **Un club con dinero de los pases** no puede pedirla hasta cobrarlo: con un cobro de camino al banco, 409
+  `privacy.deletion_payout_open`; con saldo (la suma de `ClubCents` de sus movimientos), 409 `privacy.deletion_balance`
+  con el importe. El administrador no tiene cuenta que borrar: 403.
+- **Cancelarla**: `POST /api/auth/deletion/cancel`, sin sesión, con el email y la contraseña como al entrar; la cuenta
+  queda como estaba (salvo la renovación, que se reanuda a mano) y se abre la sesión. Se anota y llega un correo.
+- **Cumplirla**: el trabajo `data-retention` lista las vencidas (`ListDueAccountDeletionsQuery`, 200 por vuelta, la más
+  antigua primero) y cumple cada una en su propio ámbito (`CompleteAccountDeletionCommand`); un fallo queda en el
+  historial del trabajo y no para las demás. Llega el último correo y el registro la anota a nombre de la plataforma.
+
+| Cuenta | Se borra | Se queda |
+|---|---|---|
+| Jugador | Perfil (nombre, fecha de nacimiento, foto, perfil público, verificación), lesiones con sus documentos y propuestas, seguimientos, jugadas destacadas, avisos, vídeos vistos y sugerencias | Su ficha en cada plantilla, «De baja» y sin enlace a la cuenta (`Squad.ForgetPlayer`): es el historial del club, con el nombre que el club le puso |
+| Técnico | Perfil, titulaciones con sus documentos, biblioteca y sesiones planificadas (los ejercicios se sueltan de los entrenamientos del club), seguimientos, jugadas destacadas, avisos y vídeos vistos | Sale del cuerpo técnico (`Squad.ForgetStaff`) y se revocan sus nombramientos; lo que anotó en las plantillas sigue en ellas a nombre de «Técnico dado de baja», también en las valoraciones de árbitros y en las jugadas que envió (`Highlight.SentByCoachId`) |
+| Club | Avisos, vídeos vistos, verificación y redes | El club cerrado con su nombre (`Club.Close`) y las plantillas de sus equipos cerradas (`Squad.Close`): nadie las ve ni entra, y los equipos quedan libres. Si el club vuelve a darse de alta (el índice único del nombre solo mira los abiertos) o otro club añade el equipo, la plantilla se reabre (`ClosedSquadReopening`) |
+
+En las tres se borran la cuenta de Identity (y con ella, en cascada, sus sesiones y sus dispositivos de las
+notificaciones) y los pases que pidió, y el correo queda libre para otra cuenta. Lo que la ley obliga a guardar (compras,
+pagos y movimientos del saldo) se queda, bloqueado. Los borrados van en una transacción
+(`Infrastructure/Privacy/PersonalDataEraser.cs`, un `DELETE` por tabla) y los ficheros (foto y documentos), después, sin
+parar si alguno ya no está (`Common/StoredFiles.cs`). Lo que la cuenta hizo antes conserva su nombre en el registro de
+actividad hasta que caduca.
+
+Lo cerrado no se esconde con un filtro global (`HasQueryFilter`): cada almacén que busca plantillas, clubes o técnicos
+para usarlos filtra `ClosedAt == null` o `DeletedAt == null` (`SquadStore`, `ClubStore`, el buscador, los destinatarios
+de los pases, la lista de clubes del administrador), igual que con el aislamiento entre clubes.
+
 ## Registro de actividad
 
 Una tabla, `AuditEntries` (`Domain/Audit/AuditEntry.cs`), con una fila por acción delicada: cuándo, qué (`AuditAction`,
@@ -41,7 +79,7 @@ se guarda el cuerpo de ninguna petición: ni contraseñas ni lo que se escribe e
 | Grupo | Acciones |
 |---|---|
 | Administración | Cada escritura de `/api/admin/*` que sale bien (en la API y en el servicio de vídeo); sus accesos, también los fallidos y los del segundo paso |
-| Cuentas | Cambio de contraseña desde la cuenta y con el enlace del correo; descarga de sus datos |
+| Cuentas | Cambio de contraseña desde la cuenta y con el enlace del correo; descarga de sus datos; baja pedida, cancelada y cumplida |
 | Licencias | Inicio del pago, alta confirmada, cobros (primero, renovación, ampliaciones a mitad de periodo) y cobros rechazados, cambios de la renovación, cancelarla y reanudarla, técnicos y espacio de vídeo |
 | Pases y cobros | Pase dado, retirado y canjeado; solicitudes aceptadas y rechazadas; precios del club y de un partido; cobro del saldo y alta de la cuenta de cobro |
 | Club | Nombramiento de un técnico (alta, cambio de validez, fin y canje del código, también al registrarse con él) y equipos que el club añade o quita |
@@ -76,8 +114,12 @@ Mirar el registro es una lectura: no se anota.
 ## Plazos de conservación
 
 El trabajo `data-retention` («Plazos de conservación», una vez al día; ver [*Trabajos*](trabajos.md)) lanza
-`ApplyDataRetentionCommand` (`Application/Privacy/Retention/ApplyDataRetention.cs`): borra con un solo `DELETE` las filas
-del registro cuyo `RetainUntil` ya pasó y deja en el historial de /jobs cuántas.
+`ApplyDataRetentionCommand` (`Application/Privacy/Retention/ApplyDataRetention.cs`), que borra con un solo `DELETE` las
+filas del registro cuyo `RetainUntil` ya pasó, y después cumple las bajas vencidas (ver arriba); el historial de /jobs
+dice cuántas de cada cosa (`DataRetentionSummary`).
+
+Lo que se guarda bloqueado tras una baja (5 años; compras, pagos y saldo, 6) y las plantillas de los clubes cerrados
+(1 año) aún no tienen purga: llegará antes de que venza el primero de esos plazos (diciembre de 2027).
 
 ## Pruebas
 
@@ -87,6 +129,12 @@ del registro cuyo `RetainUntil` ya pasó y deja en el historial de /jobs cuánta
 - `tests/Atilen.Api.Tests/Isolation/TenantIsolationTests.cs`, `Each_account_downloads_only_its_own_data` (SQL Server
   local): cada cuenta de los dos clubes descarga su correo, su perfil y los nombres de su club, sin rastro de las del
   otro; sin sesión, 401.
+- `tests/Atilen.Domain.Tests/AccountDeletionTests.cs`: el plazo, cancelar y cumplir, el olvido del jugador y del técnico
+  (perfil y plantillas) y el cierre y la reapertura de la plantilla y del club.
+- `tests/Atilen.Api.Tests/Privacy/AccountDeletionTests.cs` (la API entera sobre SQL Server, con un club sembrado por
+  prueba): la contraseña mala, el token que deja de valer, el login que responde 409 y la cancelación; la baja cumplida
+  de un jugador (ficha «De baja», lesiones y seguimiento borrados, correo libre), de un técnico y de un club, que vuelve
+  con otra cuenta y recupera su plantilla; y el club con un cobro de camino o con saldo.
 - `tests/Atilen.Application.Tests/Audit/AuditLogTests.cs`: los plazos, el recorte de los textos, quién sale como autor,
   que solo el administrador deja cambios de administración, los días en hora de España y la purga.
 - `tests/Atilen.Application.Tests/Audit/AuditReportsSqlTests.cs` (SQL Server local): filtros, búsqueda literal y purga.

@@ -114,7 +114,7 @@ internal sealed class CreateHighlightHandler(
             var coach = await Resolvers.CurrentCoachAsync(currentUser, coaches, cancellationToken);
             try
             {
-                await sending.SendAsync(highlight, clip, squad, club, protagonists, coach.DisplayName, now, cancellationToken);
+                await sending.SendAsync(highlight, clip, squad, club, protagonists, new HighlightSender(coach.Id, coach.DisplayName), now, cancellationToken);
             }
             catch (ConflictException)
             {
@@ -253,7 +253,7 @@ internal sealed class SendHighlightHandler(
         var club = await clubs.GetByTeamAsync(squad.TeamId, cancellationToken)
             ?? throw new ForbiddenException(ErrorCode.HighlightSendNotAllowed);
         var coach = await Resolvers.CurrentCoachAsync(currentUser, coaches, cancellationToken);
-        var result = await sending.SendAsync(highlight, clip, squad, club, command.SquadPlayerIds.ToHashSet(), coach.DisplayName,
+        var result = await sending.SendAsync(highlight, clip, squad, club, command.SquadPlayerIds.ToHashSet(), new HighlightSender(coach.Id, coach.DisplayName),
             clock.GetUtcNow(), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return result;

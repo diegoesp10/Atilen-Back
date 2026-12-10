@@ -36,7 +36,8 @@ internal sealed class ClubConfiguration : IEntityTypeConfiguration<Club>
         builder.HasIndex(c => c.UserId).IsUnique();
 
         // Una sola cuenta por club.
-        builder.HasIndex(c => c.NormalizedName).IsUnique();
+        // Un club abierto por nombre del catálogo: el cerrado (dado de baja) no impide que el club vuelva con otra cuenta.
+        builder.HasIndex(c => c.NormalizedName).IsUnique().HasFilter("[ClosedAt] IS NULL");
 
         builder.HasMany(c => c.Teams).WithOne().HasForeignKey(t => t.ClubId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.Teams).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();

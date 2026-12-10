@@ -62,6 +62,7 @@ internal static class AuthSessionClosed
     public const string Reused = "reused";
     public const string TooMany = "too-many";
     public const string NoAccount = "no-account";
+    public const string DeletionRequested = "deletion";
 }
 
 internal sealed class AuthSessionConfiguration : IEntityTypeConfiguration<AuthSession>

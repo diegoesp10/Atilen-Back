@@ -49,10 +49,10 @@ internal sealed class ClubStore(AppDbContext db) : IClubStore
     }
 
     public Task<Club?> GetByNormalizedNameAsync(string normalizedName, CancellationToken cancellationToken = default) =>
-        db.Clubs.FirstOrDefaultAsync(c => c.NormalizedName == normalizedName, cancellationToken);
+        db.Clubs.FirstOrDefaultAsync(c => c.NormalizedName == normalizedName && c.ClosedAt == null, cancellationToken);
 
     public async Task<IReadOnlyDictionary<string, DateTimeOffset?>> GetRegisteredAsync(CancellationToken cancellationToken = default) =>
-        await db.Clubs.AsNoTracking().ToDictionaryAsync(c => c.NormalizedName, c => c.VerifiedAt, cancellationToken);
+        await db.Clubs.AsNoTracking().Where(c => c.ClosedAt == null).ToDictionaryAsync(c => c.NormalizedName, c => c.VerifiedAt, cancellationToken);
 
     public async Task<Club?> GetByTeamAsync(Guid teamId, CancellationToken cancellationToken = default)
     {

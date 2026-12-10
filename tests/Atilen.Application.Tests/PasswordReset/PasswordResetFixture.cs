@@ -24,7 +24,7 @@ internal sealed class PasswordResetFixture : IAsyncDisposable
         Clock = (FakeTimeProvider)provider.GetRequiredService<TimeProvider>();
         Sessions = provider.GetRequiredService<SessionStamps>();
         Users = _scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        Identity = new IdentityService(Users, Sessions, Options.Create(new AccountLockoutOptions()), Clock, provider.GetRequiredService<ILogger<IdentityService>>());
+        Identity = new IdentityService(Users, _scope.ServiceProvider.GetRequiredService<AppDbContext>(), Sessions, Options.Create(new AccountLockoutOptions()), Clock, provider.GetRequiredService<ILogger<IdentityService>>());
     }
 
     public FakeTimeProvider Clock { get; }

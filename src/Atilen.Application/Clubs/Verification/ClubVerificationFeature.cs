@@ -40,7 +40,8 @@ internal sealed class ListAdminClubsHandler(IClubStore clubs, ITeamStore teams) 
 {
     public async Task<IReadOnlyList<AdminClubDto>> Handle(ListAdminClubsQuery query, CancellationToken cancellationToken)
     {
-        var all = await clubs.GetAllAsync(cancellationToken);
+        // Los cerrados (dados de baja) ya no tienen cuenta ni equipos.
+        var all = (await clubs.GetAllAsync(cancellationToken)).Where(c => !c.IsClosed).ToList();
         var byId = (await teams.GetByIdsAsync(all.SelectMany(c => c.Teams.Select(t => t.TeamId)), cancellationToken)).ToDictionary(t => t.Id);
         return all.Select(c => AdminClubMapper.ToDto(c, byId)).ToList();
     }

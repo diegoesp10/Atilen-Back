@@ -107,7 +107,7 @@ internal sealed class HighlightSending(
     IHighlightStore highlights, IPlayerStore players, IAlertStore alerts, ITeamStore teams, IMatchStore matches, HighlightAllowances allowances)
 {
     public async Task<HighlightSendResultDto> SendAsync(
-        Highlight source, HighlightClip clip, Squad squad, Club club, IReadOnlyCollection<Guid> squadPlayerIds, string sender,
+        Highlight source, HighlightClip clip, Squad squad, Club club, IReadOnlyCollection<Guid> squadPlayerIds, HighlightSender sender,
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         var chosen = squad.ActivePlayers.Where(p => squadPlayerIds.Contains(p.Id)).ToList();
@@ -137,7 +137,7 @@ internal sealed class HighlightSending(
             highlights.Add(copy);
             holders.Add(account.UserId);
             alerts.Add(Alert.ForPlayer(account.Id, AlertKind.HighlightReceived, $"highlight:{copy.Id}", "Te han mandado una jugada",
-                $"{sender} te ha mandado «{source.Title}», del {fixture}. Ya la tienes en «Mis jugadas».", "/mis-jugadas", null, now));
+                $"{sender.Name} te ha mandado «{source.Title}», del {fixture}. Ya la tienes en «Mis jugadas».", "/mis-jugadas", null, now));
             sent.Add(entry.FullName);
         }
 

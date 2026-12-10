@@ -217,9 +217,9 @@ public class PasswordTests
             Clock = (FakeTimeProvider)provider.GetRequiredService<TimeProvider>();
             Sessions = provider.GetRequiredService<SessionStamps>();
             Users = _scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            Identity = new IdentityService(Users, Sessions, Microsoft.Extensions.Options.Options.Create(new AccountLockoutOptions()), Clock, provider.GetRequiredService<ILogger<IdentityService>>());
+            Identity = new IdentityService(Users, _scope.ServiceProvider.GetRequiredService<AppDbContext>(), Sessions, Microsoft.Extensions.Options.Options.Create(new AccountLockoutOptions()), Clock, provider.GetRequiredService<ILogger<IdentityService>>());
             // Como en desarrollo y datos falsos: los fallos no bloquean.
-            WithoutLockout = new IdentityService(Users, Sessions, Microsoft.Extensions.Options.Options.Create(new AccountLockoutOptions { Enabled = false }), Clock, provider.GetRequiredService<ILogger<IdentityService>>());
+            WithoutLockout = new IdentityService(Users, _scope.ServiceProvider.GetRequiredService<AppDbContext>(), Sessions, Microsoft.Extensions.Options.Options.Create(new AccountLockoutOptions { Enabled = false }), Clock, provider.GetRequiredService<ILogger<IdentityService>>());
         }
 
         public FakeTimeProvider Clock { get; }

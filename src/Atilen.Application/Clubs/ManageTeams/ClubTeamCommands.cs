@@ -54,6 +54,7 @@ internal sealed class AddClubTeamHandler(
             throw new ConflictException(ErrorCode.ClubTeamLinkedElsewhere);
 
         club.AddTeam(command.TeamId, stores.Clock.GetUtcNow());
+        await ClosedSquadReopening.ReopenAsync(stores.Squads, [command.TeamId], stores.Clock.GetUtcNow(), cancellationToken);
         var charged = await billing.SyncClubTeamsAsync(club, await gate.EnsureForClubAsync(club, cancellationToken), cancellationToken);
         await audit.RecordAsync(
             AuditAction.ClubTeamAdded, $"{team.Name} pasa a llevarse desde el club{await billing.ChargedNowTextAsync(charged, cancellationToken)}", club.Id,

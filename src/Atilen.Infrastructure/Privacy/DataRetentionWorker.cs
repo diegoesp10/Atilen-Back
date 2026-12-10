@@ -1,5 +1,6 @@
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Jobs;
+using Atilen.Application.Privacy.Deletion;
 using Atilen.Application.Privacy.Retention;
 using Atilen.Infrastructure.Jobs;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Atilen.Infrastructure.Privacy;
 
-// Una vez al día borra lo que ha cumplido su plazo de conservación (no llama a nada de fuera).
+// Una vez al día borra lo que ha cumplido su plazo de conservación y cumple las bajas vencidas (solo manda correos).
 internal sealed class DataRetentionWorker(
     IServiceScopeFactory scopeFactory,
     JobScheduler scheduler,
@@ -43,22 +44,53 @@ internal sealed class DataRetentionWorker(
         }
     }
 
+    // Primero lo caducado del registro y luego las bajas que han cumplido sus 30 días, cada una en su propio ámbito (su
+    // contexto y su transacción): si una falla, queda pendiente para la próxima vuelta y las demás siguen.
     private async Task<JobOutcome> RunOnceAsync(CancellationToken cancellationToken)
     {
-        using var scope = scopeFactory.CreateScope();
-        var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<ApplyDataRetentionCommand, DataRetentionApplied>>();
-        var result = await handler.Handle(new ApplyDataRetentionCommand(), cancellationToken);
-        return new JobOutcome(DataRetentionSummary.Of(result), []);
+        DataRetentionApplied retention;
+        IReadOnlyList<Guid> due;
+        using (var scope = scopeFactory.CreateScope())
+        {
+            var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<ApplyDataRetentionCommand, DataRetentionApplied>>();
+            retention = await handler.Handle(new ApplyDataRetentionCommand(), cancellationToken);
+            var list = scope.ServiceProvider.GetRequiredService<IQueryHandler<ListDueAccountDeletionsQuery, IReadOnlyList<Guid>>>();
+            due = await list.Handle(new ListDueAccountDeletionsQuery(DeletionsPerRun), cancellationToken);
+        }
+
+        var deleted = 0;
+        var errors = new List<string>();
+        foreach (var deletionId in due)
+        {
+            try
+            {
+                using var scope = scopeFactory.CreateScope();
+                var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<CompleteAccountDeletionCommand, bool>>();
+                if (await handler.Handle(new CompleteAccountDeletionCommand(deletionId), cancellationToken)) deleted++;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "Error cumpliendo la baja {DeletionId}", deletionId);
+                errors.Add($"Baja {deletionId}: {ex.Message}");
+            }
+        }
+
+        return new JobOutcome(DataRetentionSummary.Of(retention.AuditEntriesPurged, deleted), errors);
     }
+
+    // Las bajas de un día caben de sobra; si alguna vez hay más, siguen en la próxima vuelta.
+    private const int DeletionsPerRun = 200;
 }
 
 internal static class DataRetentionSummary
 {
-    public static string Of(DataRetentionApplied result) =>
-        result.AuditEntriesPurged switch
-        {
-            0 => "Nada caducado",
-            1 => "1 entrada del registro de actividad caducada, borrada",
-            var n => $"{n} entradas del registro de actividad caducadas, borradas",
-        };
+    public static string Of(int auditEntriesPurged, int accountsDeleted)
+    {
+        var parts = new List<string>();
+        if (auditEntriesPurged > 0)
+            parts.Add(auditEntriesPurged == 1 ? "1 entrada del registro de actividad caducada, borrada" : $"{auditEntriesPurged} entradas del registro de actividad caducadas, borradas");
+        if (accountsDeleted > 0)
+            parts.Add(accountsDeleted == 1 ? "1 cuenta borrada al cumplirse su baja" : $"{accountsDeleted} cuentas borradas al cumplirse su baja");
+        return parts.Count == 0 ? "Nada caducado" : string.Join("; ", parts);
+    }
 }

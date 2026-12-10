@@ -32,6 +32,9 @@ public readonly record struct HighlightOwner(Guid UserId, Guid? CoachId, Guid? P
     public static HighlightOwner Player(Guid userId, Guid playerId) => new(userId, null, playerId);
 }
 
+// El técnico que manda una jugada a un jugador, con su nombre de ese momento.
+public sealed record HighlightSender(Guid CoachId, string Name);
+
 // Una jugada en la biblioteca de una cuenta: su título, su tipo, quiénes la protagonizan (fichas de la plantilla del vídeo)
 // y el recorte que se ve. Es de la cuenta que la guardó: la conserva aunque deje el club o la plantilla, y aunque se borre
 // el vídeo del partido. La ve ella y, si es de un jugador, el club del vídeo.
@@ -56,8 +59,10 @@ public sealed class Highlight : AggregateRoot
     public HighlightKind Kind { get; private set; }
     public HighlightOrigin Origin { get; private set; }
 
-    // Quién se la mandó (solo en las mandadas): su nombre de entonces, que sigue valiendo aunque cambie o deje el equipo.
+    // Quién se la mandó (solo en las mandadas): su nombre de entonces, que sigue valiendo aunque cambie o deje el equipo, y
+    // su cuenta, para cambiarlo por «Técnico dado de baja» si se borra.
     public string? SentByName { get; private set; }
+    public Guid? SentByCoachId { get; private set; }
 
     // El club que la cubre (cuenta en su espacio y, en las de un jugador, en las que le cubre); null si la cubre la licencia
     // del jugador o, después de dejar el club, nadie (la sigue teniendo igual).
@@ -71,7 +76,7 @@ public sealed class Highlight : AggregateRoot
 
     public static Highlight Save(
         Guid clipId, HighlightOwner owner, string title, HighlightKind kind, HighlightOrigin origin,
-        IEnumerable<Guid> squadPlayerIds, Guid? coveredByClubId, DateTimeOffset now, string? sentByName = null)
+        IEnumerable<Guid> squadPlayerIds, Guid? coveredByClubId, DateTimeOffset now, HighlightSender? sentBy = null)
     {
         if ((owner.CoachId is null) == (owner.PlayerId is null) || owner.CoachId == Guid.Empty || owner.PlayerId == Guid.Empty)
             throw new DomainException(ErrorCode.HighlightOwnerInvalid);
@@ -83,7 +88,7 @@ public sealed class Highlight : AggregateRoot
         if (!Enum.IsDefined(origin))
             throw new DomainException(ErrorCode.HighlightKindInvalid);
 
-        if (origin == HighlightOrigin.Sent && string.IsNullOrWhiteSpace(sentByName))
+        if (origin == HighlightOrigin.Sent && (sentBy is null || sentBy.CoachId == Guid.Empty || string.IsNullOrWhiteSpace(sentBy.Name)))
             throw new DomainException(ErrorCode.CommonRequired, "quién la manda");
 
         var highlight = new Highlight
@@ -94,7 +99,8 @@ public sealed class Highlight : AggregateRoot
             OwnerCoachId = owner.CoachId,
             OwnerPlayerId = owner.PlayerId,
             Origin = origin,
-            SentByName = origin == HighlightOrigin.Sent ? Guard.NotEmpty(sentByName, "quién la manda", MaxSenderNameLength) : null,
+            SentByName = origin == HighlightOrigin.Sent ? Guard.NotEmpty(sentBy!.Name, "quién la manda", MaxSenderNameLength) : null,
+            SentByCoachId = origin == HighlightOrigin.Sent ? sentBy!.CoachId : null,
             CoveredByClubId = coveredByClubId,
             CreatedAt = now,
         };

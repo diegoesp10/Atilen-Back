@@ -4,6 +4,7 @@ using Atilen.Application.Auth;
 using Atilen.Application.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Infrastructure.FootballData.FutbolAsturiano;
+using Atilen.Infrastructure.Persistence;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Identity;
@@ -15,6 +16,7 @@ namespace Atilen.Infrastructure.Identity;
 
 internal sealed class IdentityService(
     UserManager<ApplicationUser> userManager,
+    AppDbContext db,
     SessionStamps sessions,
     IOptions<AccountLockoutOptions> lockout,
     TimeProvider clock,
@@ -153,6 +155,41 @@ internal sealed class IdentityService(
         await userManager.ResetAccessFailedCountAsync(user);
         sessions.Forget(user.Id);
         return user.Email!;
+    }
+
+    public async Task<string> ConfirmPasswordAsync(Guid userId, string password, CancellationToken cancellationToken)
+    {
+        var user = await RequireAsync(userId);
+
+        // Como al cambiar la contraseña: un 409 y no un 401, que el frontal tomaría por sesión caducada.
+        if (await LockedMinutesAsync(user) is { } locked) throw new ConflictException(ErrorCode.AuthLockedOut, locked);
+        if (!await userManager.CheckPasswordAsync(user, password))
+        {
+            await CountFailureAsync(user);
+            if (await LockedMinutesAsync(user) is { } nowLocked) throw new ConflictException(ErrorCode.AuthLockedOut, nowLocked);
+            throw Invalid("password", ErrorCode.AuthCurrentPasswordWrong);
+        }
+
+        await userManager.ResetAccessFailedCountAsync(user);
+        return user.Email!;
+    }
+
+    public async Task RevokeAccessAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await RequireAsync(userId);
+        var result = await userManager.UpdateSecurityStampAsync(user);
+        if (!result.Succeeded) throw new InvalidOperationException($"No se ha podido cerrar el acceso de la cuenta {userId}.");
+        sessions.Forget(user.Id);
+    }
+
+    public async Task<string?> ForgetUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null) return null;
+
+        db.Users.Remove(user);
+        sessions.Forget(user.Id);
+        return user.Email;
     }
 
     public async Task<PasswordResetTicket?> CreatePasswordResetAsync(string email, CancellationToken cancellationToken)

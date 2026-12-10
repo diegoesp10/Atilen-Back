@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddSingleton<Auth.VerificationLinkLimiter>();
         services.AddSingleton<Privacy.Export.DataExportLimiter>();
         services.AddScoped<Privacy.Export.PersonalDataArchive>();
+        services.AddScoped<Privacy.Deletion.ClubClosure>();
         services.AddScoped<Auth.Verification.AccountVerificationSender>();
         services.AddSingleton<Search.SearchIndexHolder>();
         services.AddSingleton<Common.PhotoAccessMemo>();

@@ -169,9 +169,12 @@ public class HighlightTests
     {
         var owner = HighlightOwner.Player(Guid.NewGuid(), Guid.NewGuid());
 
-        var sent = Highlight.Save(Guid.NewGuid(), owner, "Golazo", HighlightKind.Goal, HighlightOrigin.Sent, [], Club, TestData.Now, "Míster Pérez");
+        var coachId = Guid.NewGuid();
 
-        Assert.Equal("Míster Pérez", sent.SentByName);
+        var sent = Highlight.Save(Guid.NewGuid(), owner, "Golazo", HighlightKind.Goal, HighlightOrigin.Sent, [], Club, TestData.Now,
+            new HighlightSender(coachId, "Míster Pérez"));
+
+        Assert.Equal(("Míster Pérez", coachId), (sent.SentByName, sent.SentByCoachId));
         Assert.Throws<DomainException>(() =>
             Highlight.Save(Guid.NewGuid(), owner, "Golazo", HighlightKind.Goal, HighlightOrigin.Sent, [], Club, TestData.Now));
     }

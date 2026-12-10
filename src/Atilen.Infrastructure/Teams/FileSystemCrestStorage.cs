@@ -32,6 +32,12 @@ internal sealed class FileSystemPlayerPhotoStorage(IOptions<CrestOptions> option
 
     public Task<CrestFile?> OpenReadAsync(string photoKey, CancellationToken cancellationToken) =>
         _store.OpenReadAsync(photoKey);
+
+    public Task DeleteAsync(string photoKey, CancellationToken cancellationToken)
+    {
+        _store.Delete(photoKey);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FileSystemImageStore(string directory)
@@ -71,6 +77,12 @@ internal sealed class FileSystemImageStore(string directory)
             ?? "application/octet-stream";
 
     public bool Exists(string key) => File.Exists(Resolve(key));
+
+    public void Delete(string key)
+    {
+        var path = Resolve(key);
+        if (File.Exists(path)) File.Delete(path);
+    }
 
     // Con la clave que ya trae (la de la base de datos reales); no borra otras versiones del mismo dueño.
     public async Task WriteAsync(string key, byte[] content, CancellationToken cancellationToken)

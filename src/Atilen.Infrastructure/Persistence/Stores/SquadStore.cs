@@ -25,17 +25,18 @@ internal sealed class SquadStore(AppDbContext db) : ISquadStore
         db.Squads.FirstOrDefaultAsync(s => s.TeamId == teamId && s.SeasonId == seasonId, cancellationToken);
 
     public Task<Squad?> GetByInviteCodeAsync(string inviteCode, CancellationToken cancellationToken = default) =>
-        db.Squads.FirstOrDefaultAsync(s => s.Players.Any(p => p.InviteCode == inviteCode && p.Status == SquadPlayerStatus.Active && p.PlayerId == null), cancellationToken);
+        db.Squads.FirstOrDefaultAsync(s => s.ClosedAt == null
+            && s.Players.Any(p => p.InviteCode == inviteCode && p.Status == SquadPlayerStatus.Active && p.PlayerId == null), cancellationToken);
 
     public async Task<IReadOnlyList<Squad>> GetByCoachAsync(Guid coachId, DateOnly today, CancellationToken cancellationToken = default) =>
         await db.Squads
-            .Where(s => s.Staff.Any(m => m.CoachId == coachId && m.LeftAt == null && (m.ValidUntil == null || m.ValidUntil >= today)))
+            .Where(s => s.ClosedAt == null && s.Staff.Any(m => m.CoachId == coachId && m.LeftAt == null && (m.ValidUntil == null || m.ValidUntil >= today)))
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<SquadRef>> GetRefsByCoachAsync(Guid coachId, DateOnly today, CancellationToken cancellationToken = default) =>
         await db.Squads.AsNoTracking()
-            .Where(s => s.Staff.Any(m => m.CoachId == coachId && m.LeftAt == null && (m.ValidUntil == null || m.ValidUntil >= today)))
+            .Where(s => s.ClosedAt == null && s.Staff.Any(m => m.CoachId == coachId && m.LeftAt == null && (m.ValidUntil == null || m.ValidUntil >= today)))
             .OrderByDescending(s => s.CreatedAt)
             .Select(s => new SquadRef(s.Id, s.TeamId, s.SeasonId, s.Visibility))
             .ToListAsync(cancellationToken);
@@ -66,11 +67,14 @@ internal sealed class SquadStore(AppDbContext db) : ISquadStore
 
     public Task<Squad?> GetByPlayerAsync(Guid playerId, CancellationToken cancellationToken = default) =>
         db.Squads.FirstOrDefaultAsync(
-            s => s.Players.Any(p => p.PlayerId == playerId && p.Status == SquadPlayerStatus.Active),
+            s => s.ClosedAt == null && s.Players.Any(p => p.PlayerId == playerId && p.Status == SquadPlayerStatus.Active),
             cancellationToken);
 
     public async Task<IReadOnlyList<Squad>> GetAllByPlayerAsync(Guid playerId, CancellationToken cancellationToken = default) =>
         await db.Squads.Where(s => s.Players.Any(p => p.PlayerId == playerId)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Squad>> GetAllByCoachAsync(Guid coachId, CancellationToken cancellationToken = default) =>
+        await db.Squads.Where(s => s.Staff.Any(m => m.CoachId == coachId && m.LeftAt == null)).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Squad>> GetBySeasonAsync(Guid seasonId, CancellationToken cancellationToken = default) =>
         await db.Squads.Where(s => s.SeasonId == seasonId).ToListAsync(cancellationToken);
@@ -112,11 +116,12 @@ internal sealed class SquadStore(AppDbContext db) : ISquadStore
         if (_access.TryGetValue(key, out var cached)) return cached;
         return _access[key] = await db.Squads.AsNoTracking()
             .Where(s => s.Id == squadId)
+            // Una plantilla cerrada (su club se dio de baja) no la lleva ni la ve nadie.
             .Select(s => new SquadAccessRow(
                 s.Id, s.TeamId, s.SeasonId,
-                coachId != null && s.Staff.Any(m => m.CoachId == coachId && m.LeftAt == null && (m.ValidUntil == null || m.ValidUntil >= today)),
-                playerId != null && s.Players.Any(p => p.PlayerId == playerId && p.Status == SquadPlayerStatus.Active),
-                clubId != null && db.ClubTeams.Any(t => t.ClubId == clubId && t.TeamId == s.TeamId)))
+                s.ClosedAt == null && coachId != null && s.Staff.Any(m => m.CoachId == coachId && m.LeftAt == null && (m.ValidUntil == null || m.ValidUntil >= today)),
+                s.ClosedAt == null && playerId != null && s.Players.Any(p => p.PlayerId == playerId && p.Status == SquadPlayerStatus.Active),
+                s.ClosedAt == null && clubId != null && db.ClubTeams.Any(t => t.ClubId == clubId && t.TeamId == s.TeamId)))
             .FirstOrDefaultAsync(cancellationToken);
     }
 

@@ -191,6 +191,8 @@ public class ExportMyDataTests
 
         Task<string> IPlayerPhotoStorage.SaveAsync(Guid rosterEntryId, CrestImage image, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        Task IPlayerPhotoStorage.DeleteAsync(string photoKey, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         Task<string> IQualificationDocumentStorage.SaveAsync(Guid qualificationId, byte[] content, string contentType, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         Task IQualificationDocumentStorage.DeleteAsync(string key, CancellationToken cancellationToken) => throw new NotSupportedException();

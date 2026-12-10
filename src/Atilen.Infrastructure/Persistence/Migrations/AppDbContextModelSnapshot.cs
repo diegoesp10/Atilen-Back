@@ -340,6 +340,9 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Community")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
@@ -372,7 +375,8 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedName")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[ClosedAt] IS NULL");
 
                     b.HasIndex("UserId")
                         .IsUnique();
@@ -527,6 +531,9 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
@@ -1244,6 +1251,30 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                             Code = "privacy.export_too_soon",
                             Language = "es",
                             Message = "Acabas de descargar tus datos. Puedes volver a hacerlo dentro de {0} minutos."
+                        },
+                        new
+                        {
+                            Code = "privacy.deletion_pending",
+                            Language = "es",
+                            Message = "Tu cuenta está pendiente de baja: se borrará el {0}. Si quieres seguir usándola, cancela la baja."
+                        },
+                        new
+                        {
+                            Code = "privacy.no_deletion_pending",
+                            Language = "es",
+                            Message = "Tu cuenta no tiene ninguna baja pendiente."
+                        },
+                        new
+                        {
+                            Code = "privacy.deletion_balance",
+                            Language = "es",
+                            Message = "El club tiene {0} de saldo sin cobrar: pide el cobro en «Pases», pestaña «Cobros», antes de darte de baja."
+                        },
+                        new
+                        {
+                            Code = "privacy.deletion_payout_open",
+                            Language = "es",
+                            Message = "Hay un cobro del club de camino al banco: podrás darte de baja cuando llegue."
                         },
                         new
                         {
@@ -4038,6 +4069,9 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("SentByCoachId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("SentByName")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
@@ -4055,6 +4089,8 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerCoachId");
 
                     b.HasIndex("OwnerUserId");
+
+                    b.HasIndex("SentByCoachId");
 
                     b.HasIndex("ClipId", "CoveredByClubId");
 
@@ -8013,6 +8049,9 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("BirthDate")
                         .HasColumnType("date");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -8052,6 +8091,50 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Players", (string)null);
+                });
+
+            modelBuilder.Entity("Atilen.Domain.Privacy.AccountDeletion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ClubId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CoachId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("PlayerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DueAt")
+                        .HasFilter("[CancelledAt] IS NULL AND [CompletedAt] IS NULL");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("[CancelledAt] IS NULL AND [CompletedAt] IS NULL");
+
+                    b.ToTable("AccountDeletions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AccountDeletions_Profile", "([PlayerId] IS NOT NULL AND [CoachId] IS NULL AND [ClubId] IS NULL) OR ([PlayerId] IS NULL AND [CoachId] IS NOT NULL AND [ClubId] IS NULL) OR ([PlayerId] IS NULL AND [CoachId] IS NULL AND [ClubId] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Atilen.Domain.Privacy.AnalyticsEvent", b =>
@@ -9323,6 +9406,9 @@ namespace Atilen.Infrastructure.Persistence.Migrations
 
                     b.Property<int?>("CallUpSize")
                         .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
@@ -11579,6 +11665,11 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("OwnerPlayerId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Atilen.Domain.Coaches.Coach", null)
+                        .WithMany()
+                        .HasForeignKey("SentByCoachId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.OwnsMany("Atilen.Domain.Highlights.HighlightPlayer", "Players", b1 =>
                         {

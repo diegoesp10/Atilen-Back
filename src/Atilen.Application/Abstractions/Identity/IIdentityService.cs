@@ -44,6 +44,18 @@ public interface IIdentityService
     // Devuelve el email de la cuenta, para emitir el token de la sesión que hace el cambio.
     Task<string> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken cancellationToken);
 
+    // Pide la contraseña de la cuenta con sesión antes de algo que no se deshace solo (darse de baja). Cada fallo cuenta
+    // para el bloqueo: con la cuenta bloqueada, 409 auth.locked_out; con otra contraseña, un error en el campo «password».
+    // Devuelve el email de la cuenta.
+    Task<string> ConfirmPasswordAsync(Guid userId, string password, CancellationToken cancellationToken);
+
+    // Deja sin valor al momento todos los tokens de acceso de la cuenta (cambia su SecurityStamp) y lo guarda.
+    Task RevokeAccessAsync(Guid userId, CancellationToken cancellationToken);
+
+    // Al cumplirse la baja: marca la cuenta para borrarla en el siguiente SaveChanges (con sus roles; el email queda libre).
+    // Devuelve el email que tenía, para el último correo; null si ya no existía.
+    Task<string?> ForgetUserAsync(Guid userId, CancellationToken cancellationToken);
+
     // null si con ese email no hay una cuenta que pueda recuperar la contraseña: no existe, el alta no terminó o es la del
     // administrador (su contraseña sale de la configuración).
     Task<PasswordResetTicket?> CreatePasswordResetAsync(string email, CancellationToken cancellationToken);

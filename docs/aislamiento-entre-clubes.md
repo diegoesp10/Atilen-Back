@@ -26,6 +26,9 @@ endpoints con cuentas de otro club.
 - **`Each_account_downloads_only_its_own_data`**: «Descargar mis datos» (`GET /api/auth/data`) es *Propio*, pero lleva
   todo lo de la cuenta, así que se abre el ZIP: el club, el técnico y el jugador de B, y el jugador de A, reciben su
   correo, su perfil y el nombre de su club, y ningún correo de las cuentas del otro club; sin sesión, 401.
+- «Darme de baja» (`POST /api/auth/deletion`) es *Propio* y cancelarla (`POST /api/auth/deletion/cancel`) es *Público*,
+  con el email y la contraseña como el login; los dos se prueban de punta a punta en `Privacy/AccountDeletionTests.cs`
+  con un club propio, porque una baja dejaría sin cuenta al mundo compartido de esta batería.
 
 ## El mundo de la prueba
 

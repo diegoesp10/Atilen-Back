@@ -123,7 +123,12 @@ internal sealed class AuthSessions(
 
     public Task CloseAllAsync(Guid userId, SessionsClosedBy reason, CancellationToken cancellationToken) =>
         Revoke(db.Set<AuthSession>().Where(s => s.UserId == userId),
-            reason == SessionsClosedBy.PasswordReset ? AuthSessionClosed.PasswordReset : AuthSessionClosed.PasswordChanged,
+            reason switch
+            {
+                SessionsClosedBy.PasswordReset => AuthSessionClosed.PasswordReset,
+                SessionsClosedBy.DeletionRequested => AuthSessionClosed.DeletionRequested,
+                _ => AuthSessionClosed.PasswordChanged,
+            },
             clock.GetUtcNow(), cancellationToken);
 
     // La sesión solo se renueva si la cuenta sigue existiendo con la misma contraseña con la que se abrió.
@@ -142,6 +147,12 @@ internal sealed class AuthSessions(
         if (SessionStamps.Fingerprint(user.SecurityStamp) != session.SessionStamp)
         {
             await Revoke(db.Set<AuthSession>().Where(s => s.Id == session.Id), AuthSessionClosed.PasswordChanged, now, cancellationToken);
+            return null;
+        }
+        // Con la baja pedida la cuenta ya no se usa, aunque algo fallara al cerrar sus sesiones.
+        if (await db.AccountDeletions.AnyAsync(d => d.UserId == session.UserId && d.CancelledAt == null && d.CompletedAt == null, cancellationToken))
+        {
+            await Revoke(db.Set<AuthSession>().Where(s => s.Id == session.Id), AuthSessionClosed.DeletionRequested, now, cancellationToken);
             return null;
         }
         return user.Email;

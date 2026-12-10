@@ -78,13 +78,16 @@ internal sealed class DeleteMyPhotoHandler(
     ISquadStore squads,
     ITeamStore teams,
     ICompetitionStore competitions,
+    IPlayerPhotoStorage photos,
     IUnitOfWork unitOfWork) : ICommandHandler<DeleteMyPhotoCommand, PlayerDto>
 {
     public async Task<PlayerDto> Handle(DeleteMyPhotoCommand command, CancellationToken cancellationToken)
     {
         var player = await Resolvers.CurrentPlayerAsync(currentUser, players, cancellationToken);
+        var photoKey = player.PhotoKey;
         player.ClearPhoto();
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await StoredFiles.DeleteQuietlyAsync(photos.DeleteAsync, photoKey);
         return await PlayerMapper.ToDtoAsync(player, squads, teams, competitions, cancellationToken);
     }
 }

@@ -17,6 +17,7 @@ public enum SessionsClosedBy
 {
     PasswordChange,
     PasswordReset,
+    DeletionRequested,
 }
 
 // Sesiones de las cuentas (club, cuerpo técnico y jugador; el administrador no renueva: entra cada vez con su segundo
@@ -34,6 +35,6 @@ public interface IAuthSessions
     // «Salir»: por la cookie o, si no llega, por la sesión del token de acceso.
     Task CloseAsync(string? refreshToken, Guid? sessionId, CancellationToken cancellationToken);
 
-    // Todas las de la cuenta (al cambiar la contraseña o al poner una nueva con el enlace del correo).
+    // Todas las de la cuenta (al cambiar la contraseña, al poner una nueva con el enlace del correo o al pedir la baja).
     Task CloseAllAsync(Guid userId, SessionsClosedBy reason, CancellationToken cancellationToken);
 }

@@ -61,6 +61,8 @@ internal sealed class HighlightConfiguration : IEntityTypeConfiguration<Highligh
         builder.HasOne<HighlightClip>().WithMany().HasForeignKey(h => h.ClipId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Coach>().WithMany().HasForeignKey(h => h.OwnerCoachId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Player>().WithMany().HasForeignKey(h => h.OwnerPlayerId).OnDelete(DeleteBehavior.Cascade);
+        // Los técnicos no se borran (al darse de baja quedan como «Técnico dado de baja»).
+        builder.HasOne<Coach>().WithMany().HasForeignKey(h => h.SentByCoachId).OnDelete(DeleteBehavior.NoAction);
 
         // Los protagonistas, sin clave ajena a la ficha de la plantilla (si la plantilla se borra, la jugada sigue).
         builder.OwnsMany(h => h.Players, players =>
@@ -76,6 +78,7 @@ internal sealed class HighlightConfiguration : IEntityTypeConfiguration<Highligh
         // Una cuenta no guarda dos veces el mismo tramo.
         builder.HasIndex(h => new { h.ClipId, h.OwnerUserId }).IsUnique();
         builder.HasIndex(h => h.OwnerCoachId);
+        builder.HasIndex(h => h.SentByCoachId);
         // Las que le cubre un club a cada jugador (y las que pasan a su cuenta cuando lo deja).
         builder.HasIndex(h => new { h.OwnerPlayerId, h.CoveredByClubId });
         // Sin clave ajena al club, como el recorte: si el club desaparece, la jugada sigue.

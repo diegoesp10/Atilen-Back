@@ -32,6 +32,11 @@ public sealed class Club : AggregateRoot
 
     public IReadOnlyCollection<ClubTeam> Teams => _teams.AsReadOnly();
 
+    // La cuenta del club se dio de baja: la fila queda (de ella cuelgan su licencia, sus pagos, sus ventas de pases y sus
+    // cobros, que hay que guardar), sin equipos, sin insignia y sin redes. Sus plantillas quedan cerradas (Squad.Close).
+    public DateTimeOffset? ClosedAt { get; private set; }
+    public bool IsClosed => ClosedAt is not null;
+
     private Club() { }
 
     public static Club Register(Guid userId, string name, DateTimeOffset now)
@@ -57,6 +62,15 @@ public sealed class Club : AggregateRoot
 
     // Volver a aceptar el correo no cambia la fecha: la insignia dice desde cuándo.
     public void Verify(DateTimeOffset now) => VerifiedAt ??= now;
+
+    // Sus equipos quedan libres: si el club vuelve con otra cuenta y los reclama, sus plantillas se reabren.
+    public void Close(DateTimeOffset now)
+    {
+        _teams.Clear();
+        VerifiedAt = null;
+        SocialLinks = ClubSocialLinks.Empty();
+        ClosedAt ??= now;
+    }
 
     public void SetPassPrices(int sheetPriceCents, int videoPriceCents)
     {

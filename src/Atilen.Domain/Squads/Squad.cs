@@ -16,6 +16,11 @@ public sealed class Squad : AggregateRoot
     public int? CallUpSize { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
+    // El club del equipo se dio de baja: la plantilla sigue en la base, sin que ninguna cuenta la vea (solo el
+    // administrador, para leer), por si el club vuelve y reclama el equipo; si no, se borra pasado su plazo.
+    public DateTimeOffset? ClosedAt { get; private set; }
+    public bool IsClosed => ClosedAt is not null;
+
     // Menos de 7 no se puede empezar un partido; más de 30 no cabe en ninguna acta.
     public const int MinCallUpSize = 7;
     public const int MaxCallUpSize = 30;
@@ -85,9 +90,9 @@ public sealed class Squad : AggregateRoot
     public SquadStaff? StaffMemberOf(Guid coachId, DateOnly today) =>
         _staff.FirstOrDefault(s => s.CoachId == coachId && s.IsActiveOn(today));
 
-    public bool IsStaff(Guid coachId, DateOnly today) => StaffMemberOf(coachId, today) is not null;
+    public bool IsStaff(Guid coachId, DateOnly today) => !IsClosed && StaffMemberOf(coachId, today) is not null;
 
-    public bool IsHeadCoach(Guid coachId, DateOnly today) => StaffMemberOf(coachId, today)?.Role == StaffRole.HeadCoach;
+    public bool IsHeadCoach(Guid coachId, DateOnly today) => !IsClosed && StaffMemberOf(coachId, today)?.Role == StaffRole.HeadCoach;
 
     // Quien abre la plantilla hacia fuera (su visibilidad y los pases de cada partido): el primer entrenador vigente. El club
     // del equipo también, aparte (Club.Manages). El resto del cuerpo técnico la lleva, pero no decide quién más la ve.
@@ -224,9 +229,41 @@ public sealed class Squad : AggregateRoot
         entry.Unlink();
     }
 
+    // La cuenta del jugador se ha borrado: sus fichas (también las de antes) quedan en «De baja» con lo que anotó el club y
+    // sin enlace a la cuenta. Devuelve esas fichas, para borrar lo que no es del club (sus lesiones).
+    public IReadOnlyList<SquadPlayer> ForgetPlayer(Guid playerId, DateTimeOffset now)
+    {
+        var entries = _players.Where(p => p.PlayerId == playerId).ToList();
+        foreach (var entry in entries)
+        {
+            if (entry.IsActive) entry.Leave(now);
+            entry.Unlink();
+        }
+        return entries;
+    }
+
+    // La cuenta del técnico se ha borrado: sale del cuerpo técnico (lo que dejó en la plantilla sigue, a nombre de «Técnico
+    // dado de baja»).
+    public void ForgetStaff(Guid coachId, DateTimeOffset now)
+    {
+        foreach (var member in _staff.Where(s => s.CoachId == coachId && s.IsActive)) member.Leave(now);
+    }
+
     public SquadPlayer? PlayerEntryOf(Guid playerId) => ActivePlayers.FirstOrDefault(p => p.PlayerId == playerId);
 
-    public bool IsMember(Guid playerId) => PlayerEntryOf(playerId) is not null;
+    public bool IsMember(Guid playerId) => !IsClosed && PlayerEntryOf(playerId) is not null;
+
+    // Al cerrarse el club: el cuerpo técnico sale (sus nombramientos se revocan) y nadie de fuera puede pedir acceso. Los
+    // jugadores siguen en ella tal cual, para cuando se reabra.
+    public void Close(DateTimeOffset now)
+    {
+        foreach (var member in _staff.Where(s => s.IsActive)) member.Leave(now);
+        Visibility = SquadVisibility.Private;
+        ClosedAt ??= now;
+    }
+
+    // El club ha vuelto y ha reclamado el equipo.
+    public void Reopen() => ClosedAt = null;
 
     // ---------------------------------------------------------------- Visibilidad e invitaciones
 

@@ -23,6 +23,9 @@ public interface ISquadStore
     // Todas las plantillas en las que ha estado el jugador (también las de temporadas pasadas o de las que se fue).
     Task<IReadOnlyList<Squad>> GetAllByPlayerAsync(Guid playerId, CancellationToken cancellationToken = default);
 
+    // Las plantillas en las que el técnico sigue en el cuerpo técnico sin fecha de salida, aunque su nombramiento haya caducado.
+    Task<IReadOnlyList<Squad>> GetAllByCoachAsync(Guid coachId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Squad>> GetBySeasonAsync(Guid seasonId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Squad>> GetByTeamIdsAsync(IEnumerable<Guid> teamIds, Guid seasonId, CancellationToken cancellationToken = default);
 

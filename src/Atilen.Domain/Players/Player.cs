@@ -22,6 +22,13 @@ public sealed class Player : AggregateRoot
     // asistencias...); sin esto, fuera de su club solo se ve la ficha básica con las actas oficiales.
     public bool PublicProfile { get; private set; }
 
+    // La cuenta se dio de baja: la fila queda, sin datos de la persona, porque de ella cuelgan la licencia y sus pagos (que
+    // hay que guardar) y lo que el club anotó con su nombre en la plantilla ya no la enlaza.
+    public DateTimeOffset? DeletedAt { get; private set; }
+    public bool IsDeleted => DeletedAt is not null;
+
+    public const string DeletedName = "Jugador dado de baja";
+
     private Player() { }
 
     public static Player Register(Guid userId, string displayName, Position position, DateOnly? birthDate, DateTimeOffset now)
@@ -58,6 +65,18 @@ public sealed class Player : AggregateRoot
 
     // Volver a aceptar el correo no cambia la fecha: la insignia dice desde cuándo.
     public void Verify(DateTimeOffset now) => VerifiedAt ??= now;
+
+    // Al cumplirse la baja: sin nombre, fecha de nacimiento, foto ni perfil público.
+    public void Forget(DateTimeOffset now)
+    {
+        DisplayName = DeletedName;
+        NormalizedName = string.Empty;
+        BirthDate = null;
+        PhotoKey = null;
+        PublicProfile = false;
+        VerifiedAt = null;
+        DeletedAt ??= now;
+    }
 
     public void UpdateProfile(string displayName, Position position, DateOnly? birthDate)
     {

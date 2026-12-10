@@ -41,6 +41,13 @@
   en una tabla propia con su plazo (2 años; las bajas, 5), en la misma transacción que el cambio, y las del
   administrador las anota un middleware a partir del resumen de cada endpoint, para que ninguno nuevo se quede fuera.
   Sin el cuerpo de las peticiones: el registro dice qué se hizo, no repite los datos.
+- **Darme de baja** (10-12-2026; [*Datos personales*](datos-personales.md)): la baja se confirma con la contraseña y se
+  cumple a los 30 días, pero la cuenta deja de usarse al momento: quien la pidió sin querer (o quien usó su sesión) puede
+  cancelarla entrando. El jugador se queda en la plantilla como un jugador que causa baja, sin enlace a la cuenta, porque
+  es el historial del club; sus lesiones sí se borran, porque se anotaron con su consentimiento. El club no se borra:
+  se cierra con sus plantillas, que nadie ve, por si vuelve; el nombre queda libre (índice único filtrado a los abiertos)
+  y la plantilla se reabre cuando alguien reclama el equipo. Un club con saldo de los pases tiene que cobrarlo antes,
+  para no dejar dinero sin dueño.
 - **Descargar mis datos** (10-12-2026; [*Datos personales*](datos-personales.md)): un ZIP con un JSON legible por
   máquina, los ficheros propios (foto y documentos) y un LEEME en español, en vez de un PDF: sirve a la vez para leerlo y
   para llevárselo a otro servicio. Los vídeos van como lista para que la descarga no pese gigas; se descargan uno a uno

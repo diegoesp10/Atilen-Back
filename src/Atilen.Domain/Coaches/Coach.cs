@@ -17,6 +17,13 @@ public sealed class Coach : AggregateRoot
     public DateTimeOffset? VerifiedAt { get; private set; }
     public bool IsVerified => VerifiedAt is not null;
 
+    // La cuenta se dio de baja: la fila queda, sin datos de la persona, porque las actas, los pases y los vídeos que dejó
+    // en las plantillas son del club; salen como «Técnico dado de baja».
+    public DateTimeOffset? DeletedAt { get; private set; }
+    public bool IsDeleted => DeletedAt is not null;
+
+    public const string DeletedName = "Técnico dado de baja";
+
     private Coach() { }
 
     public static Coach Register(Guid userId, string displayName, DateTimeOffset now)
@@ -31,6 +38,16 @@ public sealed class Coach : AggregateRoot
             NormalizedName = NameNormalizer.Normalize(name),
             RegisteredAt = now,
         };
+    }
+
+    // Al cumplirse la baja: sin nombre ni foto.
+    public void Forget(DateTimeOffset now)
+    {
+        DisplayName = DeletedName;
+        NormalizedName = string.Empty;
+        PhotoKey = null;
+        VerifiedAt = null;
+        DeletedAt ??= now;
     }
 
     public void UpdateProfile(string displayName)

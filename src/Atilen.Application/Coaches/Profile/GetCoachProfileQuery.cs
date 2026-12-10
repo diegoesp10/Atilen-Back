@@ -99,8 +99,9 @@ internal sealed class GetCoachProfileHandler(
 {
     public async Task<CoachProfileDto> Handle(GetCoachProfileQuery query, CancellationToken cancellationToken)
     {
-        var coach = await stores.Coaches.GetByIdAsync(query.CoachId, cancellationToken)
-            ?? throw new NotFoundException(ErrorCode.AccountNotFound, query.CoachId);
+        var coach = await stores.Coaches.GetByIdAsync(query.CoachId, cancellationToken) is { IsDeleted: false } found
+            ? found
+            : throw new NotFoundException(ErrorCode.AccountNotFound, query.CoachId);
         var today = SquadAccess.Today(stores.Clock);
 
         var teams = new List<CoachTeamDto>();

@@ -117,6 +117,10 @@ public static class ErrorCode
     public const string CookieVisitorInvalid = "cookie.visitor_invalid";
     public const string CookieNotFound = "cookie.not_found";
     public const string PrivacyExportTooSoon = "privacy.export_too_soon";
+    public const string PrivacyDeletionPending = "privacy.deletion_pending";
+    public const string PrivacyNoDeletionPending = "privacy.no_deletion_pending";
+    public const string PrivacyDeletionBalance = "privacy.deletion_balance";
+    public const string PrivacyDeletionPayoutOpen = "privacy.deletion_payout_open";
     public const string LeagueCompetitionRequired = "league.competition_required";
     public const string MatchdayNotFound = "matchday.not_found";
     public const string MatchNotFound = "match.not_found";

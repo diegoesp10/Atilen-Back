@@ -4,6 +4,7 @@ using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Auth.Verification;
 using Atilen.Application.Clubs.Catalog;
 using Atilen.Application.Clubs.Invitations;
+using Atilen.Application.Clubs.ManageTeams;
 using Atilen.Application.Coaches.Appointments;
 using Atilen.Application.Common;
 using Atilen.Application.Players.Invites;
@@ -154,6 +155,7 @@ internal sealed class RegisterHandler(
                             club.AddTeam(team.Team.Id, now);
                     }
                     stores.Clubs.Add(club);
+                    await ClosedSquadReopening.ReopenAsync(stores.Squads, club.Teams.Select(t => t.TeamId).ToList(), now, cancellationToken);
                     clubInvitation?.Redeem(club.Id, now);
                     profileId = club.Id;
                     break;

@@ -28,8 +28,9 @@ internal sealed class SearchCorpusSource(AppDbContext db) : ISearchCorpusSource
         var standings = await db.Standings.AsNoTracking().Where(s => seasonIds.Contains(s.SeasonId)).ToListAsync(cancellationToken);
         var teams = await db.Teams.AsNoTracking().ToListAsync(cancellationToken);
         var roster = await db.RosterEntries.AsNoTracking().Where(r => seasonIds.Contains(r.SeasonId) && !r.Hidden).ToListAsync(cancellationToken);
-        var clubs = await db.Clubs.AsNoTracking().ToListAsync(cancellationToken);
-        var squads = await db.Squads.AsNoTracking().IgnoreAutoIncludes().Include(s => s.Players).ToListAsync(cancellationToken);
+        // Los clubes dados de baja y sus plantillas (cerradas) no salen.
+        var clubs = await db.Clubs.AsNoTracking().Where(c => c.ClosedAt == null).ToListAsync(cancellationToken);
+        var squads = await db.Squads.AsNoTracking().IgnoreAutoIncludes().Include(s => s.Players).Where(s => s.ClosedAt == null).ToListAsync(cancellationToken);
         var linkedPlayers = squads.SelectMany(s => s.Players).Select(p => p.PlayerId).OfType<Guid>().Distinct().ToList();
         var accountPhotos = await db.Players.AsNoTracking()
             .Where(p => linkedPlayers.Contains(p.Id) && p.PhotoKey != null)
@@ -128,7 +129,8 @@ internal sealed class SearchCorpusSource(AppDbContext db) : ISearchCorpusSource
             .Select(a => new { CoachId = a.CoachId!.Value, a.TeamId, a.Role, a.ValidFrom, a.ValidUntil, a.RevokedAt })
             .ToListAsync(cancellationToken);
         var coachIds = appointments.Select(a => a.CoachId).Distinct().ToList();
-        var corpusCoaches = (await db.Coaches.AsNoTracking().Where(c => coachIds.Contains(c.Id)).ToListAsync(cancellationToken))
+        // Los dados de baja no salen.
+        var corpusCoaches = (await db.Coaches.AsNoTracking().Where(c => coachIds.Contains(c.Id) && c.DeletedAt == null).ToListAsync(cancellationToken))
             .Select(c => new CorpusCoach(c.Id, c.DisplayName, c.PhotoLink(), appointments
                 .Where(a => a.CoachId == c.Id)
                 .Select(a => new CorpusCoachTeam(a.TeamId, a.Role, a.RevokedAt == null && today >= a.ValidFrom && today <= a.ValidUntil, a.ValidUntil))
