@@ -54,6 +54,7 @@ app.UseClientThrottling();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAdminAudit();
 
 app.MapMediaEndpoints();
 app.MapHighlightEndpoints();

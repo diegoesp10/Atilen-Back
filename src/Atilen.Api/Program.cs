@@ -78,6 +78,7 @@ app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAdminAudit();
 
 app.MapAtilenEndpoints();
 app.MapHealthChecks("/api/health").ExcludeFromDescription();

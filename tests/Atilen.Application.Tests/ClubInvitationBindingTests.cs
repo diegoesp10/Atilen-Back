@@ -107,7 +107,7 @@ public class ClubInvitationBindingTests
             Stub<ILicensePaymentGateway>((method, _) => throw new NotSupportedException(method)),
             Stub<ILicensingCatalog>((method, _) => throw new NotSupportedException(method)),
             TimeProvider.System);
-        var add = new AddClubTeamHandler(user, Stores(), gate, billing, Stub<IUnitOfWork>((_, _) => Task.FromResult(1)));
+        var add = new AddClubTeamHandler(user, Stores(), gate, billing, new RecordedAudit(), Stub<IUnitOfWork>((_, _) => Task.FromResult(1)));
         var other = await Assert.ThrowsAsync<DomainException>(() => add.Handle(new AddClubTeamCommand(_barcia.Id), default));
         Assert.Equal(ErrorCode.ClubTeamNotFilial, other.Code);
 
@@ -162,7 +162,7 @@ public class ClubInvitationBindingTests
                 };
             }),
             stores,
-            new AppointmentRedemption(stores.Appointments, stores.Squads, stores.Teams, stores.Licenses),
+            new AppointmentRedemption(stores.Appointments, stores.Squads, stores.Teams, stores.Licenses, new RecordedAudit()),
             Invitations(),
             Options.Create(new RegistrationOptions { ClubInviteRequired = true }),
             Stub<IUnitOfWork>((method, _) =>

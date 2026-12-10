@@ -228,6 +228,7 @@ public class ClubPayoutsTests
         public Club Club { get; }
         public IClubStore Clubs { get; }
         public FakeTimeProvider Clock { get; } = new(Start);
+        public RecordedAudit Audit { get; } = new();
         public TestProvider Provider { get; }
         public MemoryAccounts Accounts { get; } = new();
         public MemoryPayouts Payouts { get; } = new();
@@ -248,14 +249,14 @@ public class ClubPayoutsTests
         }
 
         public Task<PayoutOnboardingDto> Onboard() =>
-            new StartPayoutOnboardingHandler(User, Clubs, Accounts, Provider, _options, new NoSaves(), Clock).Handle(new StartPayoutOnboardingCommand(), default);
+            new StartPayoutOnboardingHandler(User, Clubs, Accounts, Provider, Audit, _options, new NoSaves(), Clock).Handle(new StartPayoutOnboardingCommand(), default);
 
         public Task<ClubPayoutsDto> View() =>
             new GetClubPayoutsHandler(User, Clubs, Accounts, Payouts, Transactions, Provider, _options, new NoSaves(), Clock)
                 .Handle(new GetClubPayoutsQuery(), default);
 
         public Task<ClubPayoutsDto> Request() =>
-            new RequestClubPayoutHandler(User, Clubs, Accounts, Payouts, Transactions, Provider, _options, new NoSaves(), Clock,
+            new RequestClubPayoutHandler(User, Clubs, Accounts, Payouts, Transactions, Provider, Audit, _options, new NoSaves(), Clock,
                 NullLogger<RequestClubPayoutHandler>.Instance).Handle(new RequestClubPayoutCommand(), default);
 
         public Task<PayoutsSettled> Settle() =>
@@ -271,7 +272,7 @@ public class ClubPayoutsTests
                 Stub<IPerformanceStore>((m, _) => throw new NotSupportedException(m)),
                 Stub<IMatchVideoStore>((m, _) => m == nameof(IMatchVideoStore.GetBySquadsAsync) ? Task.FromResult<IReadOnlyList<MatchVideo>>([]) : throw new NotSupportedException(m)),
                 Stub<IMatchPassPriceStore>((m, _) => m == nameof(IMatchPassPriceStore.GetByClubAsync) ? Task.FromResult<IReadOnlyList<MatchPassPrice>>([]) : throw new NotSupportedException(m)),
-                Accounts, _options, new NoSaves(), Clock).Handle(new SetClubPassPricesCommand(sheet, video), default);
+                Accounts, Audit, _options, new NoSaves(), Clock).Handle(new SetClubPassPricesCommand(sheet, video), default);
     }
 
     // Un pase con precio de un partido ya jugado del club y alguien de fuera que lo mira y lo canjea con la pasarela de prueba.
@@ -316,7 +317,7 @@ public class ClubPayoutsTests
                     _ => throw new NotSupportedException(m),
                 }),
                 Stub<IAlertStore>((m, _) => throw new NotSupportedException(m)),
-                Options.Create(new PassOptions()), new NoSaves(), _f.Clock).Handle(new RedeemPassCommand(Pass.Code), default);
+                _f.Audit, Options.Create(new PassOptions()), new NoSaves(), _f.Clock).Handle(new RedeemPassCommand(Pass.Code), default);
 
         private Task<PaymentResult> Charge()
         {

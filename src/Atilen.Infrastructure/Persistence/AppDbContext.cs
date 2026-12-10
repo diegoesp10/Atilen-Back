@@ -68,6 +68,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Atilen.Domain.Privacy.CookiePolicy> CookiePolicies => Set<Atilen.Domain.Privacy.CookiePolicy>();
     public DbSet<Atilen.Domain.Privacy.CookieConsent> CookieConsents => Set<Atilen.Domain.Privacy.CookieConsent>();
     public DbSet<Atilen.Domain.Privacy.AnalyticsEvent> AnalyticsEvents => Set<Atilen.Domain.Privacy.AnalyticsEvent>();
+    public DbSet<Atilen.Domain.Audit.AuditEntry> AuditEntries => Set<Atilen.Domain.Audit.AuditEntry>();
     public DbSet<Atilen.Domain.Competitions.SeasonYear> SeasonYears => Set<Atilen.Domain.Competitions.SeasonYear>();
     public DbSet<Atilen.Domain.Competitions.FootballSyncSettings> FootballSyncSettings => Set<Atilen.Domain.Competitions.FootballSyncSettings>();
     public DbSet<LicensePayment> LicensePayments => Set<LicensePayment>();

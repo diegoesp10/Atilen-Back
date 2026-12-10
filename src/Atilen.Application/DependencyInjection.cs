@@ -82,6 +82,8 @@ public static class DependencyInjection
         services.AddSingleton<OfficialSheets.OfficialSheetSyncMemory>();
         services.AddScoped<IPublicSheetSource, FederationSheetSource>();
         services.AddSingleton<Common.PublicDataCache>();
+        services.AddScoped<Audit.IAuditLog, Audit.AuditLog>();
+        services.AddScoped<Admin.AdminSignInAudit>();
         // Sin infraestructura (algunas pruebas) las consultas leen igual; la de EF Core la sustituye.
         services.TryAddScoped<IReadScope, NoReadScope>();
 

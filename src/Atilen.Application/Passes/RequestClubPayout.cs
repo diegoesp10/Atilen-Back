@@ -1,6 +1,8 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Application.Common;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
@@ -20,6 +22,7 @@ internal sealed class RequestClubPayoutHandler(
     IClubPayoutStore payouts,
     IPassTransactionStore transactions,
     IClubPayoutProvider provider,
+    IAuditLog audit,
     IOptions<PassOptions> options,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -43,6 +46,9 @@ internal sealed class RequestClubPayoutHandler(
         var payout = ClubPayout.Request(account, balance, settings.Currency, currentUser.UserId, club.Name, automatic: false, now);
         payouts.Add(payout);
         transactions.Add(PassTransaction.ForPayout(payout, club.Name, PassLedger.PayoutDescription(payout)));
+        await audit.RecordAsync(
+            AuditAction.PayoutRequested, $"{PassLedger.PayoutDescription(payout)}: {PassLedger.Money(balance, settings.Currency)}", club.Id,
+            $"Cobro {payout.Id}", cancellationToken);
         // La versión de la cuenta hace de cerrojo: si otro cobro del club se ha guardado mientras tanto, este no sale (409).
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

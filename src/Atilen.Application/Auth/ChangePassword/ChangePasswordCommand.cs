@@ -2,8 +2,11 @@ using System.ComponentModel;
 using Atilen.Application.Abstractions.Email;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Application.Auth.PasswordReset;
 using Atilen.Application.Common;
+using Atilen.Domain.Audit;
+using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using FluentValidation;
 
@@ -37,6 +40,8 @@ internal sealed class ChangePasswordHandler(
     ITokenService tokens,
     IAuthSessions sessions,
     IEmailOutbox outbox,
+    IAuditLog audit,
+    IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<ChangePasswordCommand, AuthResponse>
 {
     public async Task<AuthResponse> Handle(ChangePasswordCommand command, CancellationToken cancellationToken)
@@ -56,6 +61,8 @@ internal sealed class ChangePasswordHandler(
         // Al correo llega el aviso, por si quien la ha cambiado no es su dueño (una sesión que se dejó abierta). Sin envío
         // configurado no se manda y el cambio sigue igual.
         outbox.Enqueue(PasswordResetEmails.Changed(email, clock.GetUtcNow(), outbox.WebLink(PasswordResetEmails.ForgotPath), withLink: false));
+        await audit.RecordAsync(AuditAction.PasswordChanged, "Contraseña cambiada desde la cuenta; sesiones cerradas en los demás dispositivos", cancellationToken: cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var (type, profileId) = await AccountResolver.IdentifyAsync(userId, stores.Players, stores.Coaches, stores.Clubs, cancellationToken);
         var stamp = await identity.GetSessionStampAsync(userId, cancellationToken);

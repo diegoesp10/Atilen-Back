@@ -6,6 +6,7 @@ using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Admin;
 using Atilen.Application.Auth;
 using Atilen.Application.Common;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Common.Errors;
 using Atilen.Infrastructure.Identity;
 using Atilen.Infrastructure.Persistence;
@@ -26,6 +27,7 @@ public class AdminMfaTests
     public async Task Without_mfa_the_login_returns_the_token_and_with_it_only_the_challenge()
     {
         var adminId = Guid.NewGuid();
+        var audit = new RecordedAudit();
         bool? pending = null;
         Task<Guid?> ValidateAdmin(bool secondFactorPending)
         {
@@ -41,19 +43,26 @@ public class AdminMfaTests
         var tokens = Stub<ITokenService>((name, _) => new AuthToken("jwt", DateTimeOffset.UnixEpoch));
         var challenge = new AdminMfaChallenge("billete", DateTimeOffset.UnixEpoch, null);
 
-        var plain = await new AdminLoginHandler(identity, tokens, new FakeSecondFactor(false, challenge)).Handle(new AdminLoginCommand(" diego ", "x"), default);
+        var plain = await new AdminLoginHandler(identity, tokens, new FakeSecondFactor(false, challenge), SignIns(audit)).Handle(new AdminLoginCommand(" diego ", "x"), default);
         Assert.Equal(("jwt", "diego", (AdminMfaChallenge?)null), (plain.AccessToken, plain.UserName, plain.Mfa));
         Assert.False(pending);
 
-        var withMfa = await new AdminLoginHandler(identity, tokens, new FakeSecondFactor(true, challenge)).Handle(new AdminLoginCommand("diego", "x"), default);
+        var withMfa = await new AdminLoginHandler(identity, tokens, new FakeSecondFactor(true, challenge), SignIns(audit)).Handle(new AdminLoginCommand("diego", "x"), default);
         Assert.Null(withMfa.AccessToken);
         Assert.Same(challenge, withMfa.Mfa);
         Assert.True(pending);
 
-        var verified = await new AdminVerifyMfaHandler(identity, tokens, new FakeSecondFactor(true, challenge, new VerifiedAdmin(adminId, "diego")))
+        var verified = await new AdminVerifyMfaHandler(identity, tokens, new FakeSecondFactor(true, challenge, new VerifiedAdmin(adminId, "diego")), SignIns(audit))
             .Handle(new AdminVerifyMfaCommand("billete", "123456"), default);
         Assert.Equal(("jwt", "diego"), (verified.AccessToken, verified.UserName));
+
+        // Queda el acceso sin segundo factor y el que lo completa; el que solo pide el código aún no es un acceso.
+        Assert.Equal(
+            [(AuditAction.AdminSignIn, (Guid?)adminId, "Con usuario y contraseña"), (AuditAction.AdminSignIn, adminId, "Con usuario, contraseña y código de la app de autenticación")],
+            audit.Entries.Select(e => (e.Action, e.ActorUserId, e.Summary)));
     }
+
+    private static AdminSignInAudit SignIns(RecordedAudit audit) => new(audit, new NoSaves());
 
     [LocalSqlFact]
     public async Task The_app_is_enrolled_with_the_first_good_code_and_codes_cannot_be_reused_or_guessed()

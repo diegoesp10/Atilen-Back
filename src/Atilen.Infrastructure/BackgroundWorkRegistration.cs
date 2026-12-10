@@ -36,6 +36,7 @@ internal static class BackgroundWorkRegistration
         services.AddHostedService<Atilen.Infrastructure.Passes.PassPayoutsWorker>();
         services.AddHostedService<Atilen.Infrastructure.FootballData.LeagueZonesWorker>();
         services.AddHostedService<Atilen.Infrastructure.Grounds.GroundsWorker>();
+        services.AddHostedService<Atilen.Infrastructure.Privacy.DataRetentionWorker>();
 
         // Cola de avisos de la pasarela (webhooks de Stripe o eventos de la simulada) y el proceso que los aplica.
         services.AddHostedService<PaymentEventWorker>();

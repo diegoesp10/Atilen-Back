@@ -1,7 +1,9 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Application.Common;
 using Atilen.Domain.Alerts;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
@@ -44,6 +46,7 @@ internal sealed class ApprovePassRequestHandler(
     IAlertStore alerts,
     IPerformanceStore performances,
     IClubPayoutAccountStore accounts,
+    IAuditLog audit,
     IOptions<PassOptions> options,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<ApprovePassRequestCommand, ClubPassRequestDto>
@@ -74,6 +77,10 @@ internal sealed class ApprovePassRequestHandler(
         passes.Add(pass);
         await PassRequestAlerts.ResolveAsync(request, alerts, now, cancellationToken);
         await PassRequestAlerts.AnswerAsync(request, pass, club, matches, teams, players, coaches, clubs, alerts, now, cancellationToken);
+        var match = await matches.GetByIdAsync(request.MatchId, cancellationToken);
+        await audit.RecordAsync(
+            AuditAction.PassRequestApproved, await PassAuditText.DescribeAsync(pass, match, teams, cancellationToken), club.Id,
+            $"{PassAuditText.Detail(pass)}, solicitud {request.Id}", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return (await ClubPassRequests.MapAsync(club, [request], matches, teams, videos, passes, prices, settings.Currency, cancellationToken))[0];

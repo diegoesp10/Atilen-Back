@@ -1,6 +1,8 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Domain.Alerts;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
@@ -27,6 +29,7 @@ internal sealed class RejectPassRequestHandler(
     IMatchPassStore passes,
     IMatchPassPriceStore prices,
     IAlertStore alerts,
+    IAuditLog audit,
     IOptions<PassOptions> options,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<RejectPassRequestCommand, ClubPassRequestDto>
@@ -39,6 +42,8 @@ internal sealed class RejectPassRequestHandler(
         request.Reject(now);
         await PassRequestAlerts.ResolveAsync(request, alerts, now, cancellationToken);
         await PassRequestAlerts.AnswerAsync(request, null, club, matches, teams, players, coaches, clubs, alerts, now, cancellationToken);
+        var fixture = await matches.GetByIdAsync(request.MatchId, cancellationToken) is { } match ? await PassSentAlerts.FixtureAsync(match, teams, cancellationToken) : "un partido";
+        await audit.RecordAsync(AuditAction.PassRequestRejected, $"Solicitud de {request.RequesterName} para {fixture}", club.Id, $"Solicitud {request.Id}", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return (await ClubPassRequests.MapAsync(club, [request], matches, teams, videos, passes, prices, options.Value.Currency, cancellationToken))[0];

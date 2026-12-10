@@ -1,10 +1,13 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Admin;
+using Atilen.Application.Audit;
 using Atilen.Application.Auth.Verification;
 using Atilen.Application.Clubs.Invitations;
 using Atilen.Application.Jobs;
 using Atilen.Application.Squads.Injuries;
+using Atilen.Domain.Audit;
 using Atilen.Repository.Admin;
+using Atilen.Repository.Audit;
 
 namespace Atilen.Api.Endpoints;
 
@@ -253,6 +256,13 @@ internal static class AdminEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapGet("/audit", (DateOnly? from, DateOnly? to, AuditAction? action, AuditActorKind? actorKind, Guid? clubId, string? q, int? page, int? pageSize, IAuditRepository audit, CancellationToken ct) =>
+                audit.GetLogAsync(new GetAuditLogQuery(from, to, action, actorKind, clubId, q, page ?? 1, pageSize ?? 50), ct))
+            .WithName("GetAuditLog")
+            .WithSummary("Registro de actividad")
+            .WithDescription("Las acciones delicadas, de la última a la primera: cada cambio del administrador (con su ruta), sus entradas y las fallidas; contraseñas cambiadas o recuperadas; pagos, renovaciones y ampliaciones de las licencias; pases dados, retirados, canjeados y sus solicitudes; precios de los pases y cobros; nombramientos y equipos del club; descargas de datos y bajas. Se acota por días (hora de España), acción, tipo de autor, club y texto (q, en el resumen, el autor o el detalle), en páginas de pageSize (50; como mucho 200). Se guarda 2 años; lo de las bajas, 5. Solo administradores.")
+            .ProducesValidationProblem();
 
         return app;
     }

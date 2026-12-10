@@ -1,11 +1,13 @@
 using System.ComponentModel;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Application.Auth;
 using Atilen.Application.Clubs.Catalog;
 using Atilen.Application.Common;
 using Atilen.Application.Licensing;
 using Atilen.Application.Videos;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using FluentValidation;
@@ -34,6 +36,7 @@ internal sealed class AddClubTeamHandler(
     AccountStores stores,
     ILicenseGate gate,
     ClubLicenseBilling billing,
+    IAuditLog audit,
     IUnitOfWork unitOfWork) : ICommandHandler<AddClubTeamCommand, ClubTeamsChangeDto>
 {
     public async Task<ClubTeamsChangeDto> Handle(AddClubTeamCommand command, CancellationToken cancellationToken)
@@ -52,6 +55,9 @@ internal sealed class AddClubTeamHandler(
 
         club.AddTeam(command.TeamId, stores.Clock.GetUtcNow());
         var charged = await billing.SyncClubTeamsAsync(club, await gate.EnsureForClubAsync(club, cancellationToken), cancellationToken);
+        await audit.RecordAsync(
+            AuditAction.ClubTeamAdded, $"{team.Name} pasa a llevarse desde el club{await billing.ChargedNowTextAsync(charged, cancellationToken)}", club.Id,
+            $"Equipo {team.Id}", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new ClubTeamsChangeDto(await ClubMapper.ToDtoAsync(club, stores, cancellationToken, withFilials: true), charged);
@@ -72,6 +78,7 @@ internal sealed class RemoveClubTeamHandler(
     ILicenseGate gate,
     ClubLicenseBilling billing,
     VideoStorageAlerts storageAlerts,
+    IAuditLog audit,
     IUnitOfWork unitOfWork) : ICommandHandler<RemoveClubTeamCommand, ClubTeamsChangeDto>
 {
     public async Task<ClubTeamsChangeDto> Handle(RemoveClubTeamCommand command, CancellationToken cancellationToken)
@@ -82,6 +89,9 @@ internal sealed class RemoveClubTeamHandler(
         var license = await gate.EnsureForClubAsync(club, cancellationToken);
         var charged = await billing.SyncClubTeamsAsync(club, license, cancellationToken);
         await storageAlerts.SyncAsync(club, license, cancellationToken);
+        var team = (await stores.Teams.GetByIdAsync(command.TeamId, cancellationToken))?.Name ?? "Un equipo";
+        await audit.RecordAsync(
+            AuditAction.ClubTeamRemoved, $"{team} deja de llevarse desde el club; no se paga en la renovación", club.Id, $"Equipo {command.TeamId}", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new ClubTeamsChangeDto(await ClubMapper.ToDtoAsync(club, stores, cancellationToken, withFilials: true), charged);

@@ -37,5 +37,9 @@
   muchas consultas cruzan clubes a propósito (la liga, los pases, los cambios de horario, las valoraciones de árbitros)
   y un filtro global obligaría a saltárselo en todas ellas. A cambio, `tests/Atilen.Api.Tests` prueba todos los
   endpoints con cuentas de otro club y falla si uno nuevo no tiene su prueba ni su motivo para no tenerla.
+- **Registro de actividad** (10-12-2026; [*Datos personales*](datos-personales.md)): las acciones delicadas se guardan
+  en una tabla propia con su plazo (2 años; las bajas, 5), en la misma transacción que el cambio, y las del
+  administrador las anota un middleware a partir del resumen de cada endpoint, para que ninguno nuevo se quede fuera.
+  Sin el cuerpo de las peticiones: el registro dice qué se hizo, no repite los datos.
 - **Infra**: eventos de dominio con outbox (ya hay punto de extensión en `AppDbContext.SaveChangesAsync`) y, con varias
   instancias, contadores del límite de llamadas compartidos (Redis).

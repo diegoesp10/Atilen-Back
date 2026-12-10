@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Application.Common;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Licensing;
@@ -100,9 +102,12 @@ internal sealed class ApplyLicenseEventHandler(
     ILicenseStore licenses,
     ILicensePaymentGateway gateway,
     LicenseCheckoutCompletion completion,
+    IAuditLog audit,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<ApplyLicenseEventCommand, LicenseEventOutcome>
 {
+    private static readonly AuditActor Gateway = AuditActor.System("Pasarela de pago");
+
     public async Task<LicenseEventOutcome> Handle(ApplyLicenseEventCommand command, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
@@ -114,7 +119,7 @@ internal sealed class ApplyLicenseEventHandler(
                     return new LicenseEventOutcome(false, null, "Sesión de pago desconocida");
                 if (payment.IsPaid) return new LicenseEventOutcome(false, payment.LicenseId, "Alta ya confirmada");
                 var license = await completion.CompleteAsync(payment, cancellationToken);
-                return new LicenseEventOutcome(true, payment.LicenseId, $"Suscripción dada de alta ({SubscriptionText(license, payment.AddOns, payment.Interval)})");
+                return new LicenseEventOutcome(true, payment.LicenseId, $"Suscripción dada de alta ({LicenseTexts.Plan(license, payment.AddOns, payment.Interval)})");
             }
 
             case InvoicePaidEvent invoice:
@@ -129,8 +134,10 @@ internal sealed class ApplyLicenseEventHandler(
                 if (invoice.BillingReason == "subscription_create")
                 {
                     license.RecordPaidPeriod(invoice.PeriodEnd, now);
+                    var first = $"Primer cobro: pagado hasta el {invoice.PeriodEnd:dd/MM/yyyy}";
+                    Audit(AuditAction.LicensePaid, license, $"{first} ({Money(invoice.AmountCents, invoice.Currency)})");
                     await unitOfWork.SaveChangesAsync(cancellationToken);
-                    return new LicenseEventOutcome(true, license.Id, $"Primer cobro: pagado hasta el {invoice.PeriodEnd:dd/MM/yyyy}");
+                    return new LicenseEventOutcome(true, license.Id, first);
                 }
 
                 // Técnicos, equipos o espacio de vídeo añadidos a mitad de periodo: su parte proporcional, sin tocar lo pagado
@@ -143,8 +150,10 @@ internal sealed class ApplyLicenseEventHandler(
                         invoice.AmountCents, invoice.AmountCents, invoice.Currency, gateway.Provider, invoice.InvoiceId, now);
                     added.MarkPaid(now);
                     licenses.AddPayment(added);
+                    var midPeriod = $"{MidPeriodText(kind, license)}: {Money(invoice.AmountCents, invoice.Currency)} hasta la renovación";
+                    Audit(AuditAction.LicensePaid, license, midPeriod);
                     await unitOfWork.SaveChangesAsync(cancellationToken);
-                    return new LicenseEventOutcome(true, license.Id, $"{MidPeriodText(kind, license)}: {Money(invoice.AmountCents, invoice.Currency)} hasta la renovación");
+                    return new LicenseEventOutcome(true, license.Id, midPeriod);
                 }
 
                 license.RecordRenewal(invoice.PeriodEnd, now);
@@ -153,8 +162,10 @@ internal sealed class ApplyLicenseEventHandler(
                     invoice.AmountCents, invoice.AmountCents, invoice.Currency, gateway.Provider, invoice.InvoiceId, now);
                 renewal.MarkPaid(now);
                 licenses.AddPayment(renewal);
+                var renewed = $"Renovación cobrada: {Money(invoice.AmountCents, invoice.Currency)}, pagado hasta el {invoice.PeriodEnd:dd/MM/yyyy}";
+                Audit(AuditAction.LicensePaid, license, renewed);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
-                return new LicenseEventOutcome(true, license.Id, $"Renovación cobrada: {Money(invoice.AmountCents, invoice.Currency)}, pagado hasta el {invoice.PeriodEnd:dd/MM/yyyy}");
+                return new LicenseEventOutcome(true, license.Id, renewed);
             }
 
             case InvoicePaymentFailedEvent failed:
@@ -175,9 +186,11 @@ internal sealed class ApplyLicenseEventHandler(
                     failed.AmountCents, failed.AmountCents, failed.Currency, gateway.Provider, reference, now);
                 payment.MarkFailed(failed.Reason);
                 licenses.AddPayment(payment);
-                await unitOfWork.SaveChangesAsync(cancellationToken);
                 var next = failed.NextAttemptAt is { } at ? $"; siguiente intento el {SpainTime.Local(at):dd/MM HH:mm}" : "; sin más intentos";
-                return new LicenseEventOutcome(true, license.Id, $"Cobro rechazado (intento {failed.AttemptCount}): {failed.Reason}{next}");
+                var rejected = $"Cobro rechazado (intento {failed.AttemptCount}, {Money(failed.AmountCents, failed.Currency)}): {failed.Reason}{next}";
+                Audit(AuditAction.LicensePaymentFailed, license, rejected);
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                return new LicenseEventOutcome(true, license.Id, rejected);
             }
 
             case SubscriptionEndedEvent ended:
@@ -186,8 +199,10 @@ internal sealed class ApplyLicenseEventHandler(
                     return new LicenseEventOutcome(false, null, "Suscripción desconocida");
                 if (!license.AutoRenew) return new LicenseEventOutcome(false, license.Id, "La suscripción ya no se renovaba");
                 license.EndSubscription(now);
+                var endedText = $"Suscripción terminada en la pasarela: el acceso acaba el {license.ValidUntil:dd/MM/yyyy}";
+                Audit(AuditAction.LicenseRenewalCancelled, license, endedText);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
-                return new LicenseEventOutcome(true, license.Id, $"Suscripción terminada: el acceso acaba el {license.ValidUntil:dd/MM/yyyy}");
+                return new LicenseEventOutcome(true, license.Id, endedText);
             }
 
             default:
@@ -199,9 +214,6 @@ internal sealed class ApplyLicenseEventHandler(
         (licenseId is { } id ? await licenses.GetByIdAsync(id, cancellationToken) : null)
         ?? await licenses.GetBySubscriptionAsync(subscriptionRef, cancellationToken);
 
-    private static string SubscriptionText(AccountLicense license, LicenseAddOns addOns, BillingInterval interval) =>
-        $"{LicenseTexts.Subscription(license, addOns)}, {(interval == BillingInterval.Yearly ? "anual" : "mensual")}";
-
     private static string MidPeriodText(LicensePaymentKind kind, AccountLicense license) => kind switch
     {
         LicensePaymentKind.StoragePacks => $"Espacio de vídeo ampliado ({LicenseTexts.StoragePacks(license.StoragePacks)} en total)",
@@ -209,8 +221,12 @@ internal sealed class ApplyLicenseEventHandler(
         _ => $"Técnicos añadidos ({LicenseTexts.Staff(license.StaffSeats)} en total)",
     };
 
-    internal static string Money(int cents, string currency) =>
-        $"{cents / 100m:0.00} {(currency == "EUR" ? "€" : currency)}".Replace('.', ',');
+    private static string Money(int cents, string currency) => LicenseTexts.Money(cents, currency);
+
+    // Lo que cambia la licencia por la pasarela (un cobro, un rechazo, el fin de la suscripción), en el registro de actividad
+    // con la pasarela como autora; se guarda con el cambio.
+    private void Audit(AuditAction action, AccountLicense license, string summary) =>
+        audit.Record(action, Gateway, summary, license.ClubId, $"Licencia {license.Id}");
 }
 
 public sealed record SimulateCheckoutPaymentCommand(

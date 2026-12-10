@@ -1,7 +1,9 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Application.Common;
 using Atilen.Domain.Alerts;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
@@ -9,6 +11,7 @@ using Atilen.Domain.Matches;
 using Atilen.Domain.Passes;
 using Atilen.Domain.Performances;
 using Atilen.Domain.Squads;
+using Atilen.Domain.Teams;
 using Atilen.Domain.Videos;
 using Microsoft.Extensions.Options;
 
@@ -27,6 +30,8 @@ internal sealed class RevokeMatchPassHandler(
     IPerformanceStore performances,
     IClubPayoutAccountStore accounts,
     IAlertStore alerts,
+    ITeamStore teams,
+    IAuditLog audit,
     IOptions<PassOptions> options,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<RevokeMatchPassCommand, MatchPassesDto>
@@ -44,6 +49,7 @@ internal sealed class RevokeMatchPassHandler(
         var now = clock.GetUtcNow();
         pass.Revoke(now);
         await PassSentAlerts.ResolveAsync(pass, alerts, now, cancellationToken);
+        await audit.RecordAsync(AuditAction.PassRevoked, await PassAuditText.DescribeAsync(pass, match, teams, cancellationToken), club.Id, PassAuditText.Detail(pass), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await MatchPasses.ListAsync(squad, club, match, true, options.Value, passes, prices, videos, performances, accounts, clock, cancellationToken);

@@ -55,6 +55,9 @@ public static class JobNames
 
     // Prueba de que la última copia se puede restaurar: la restaura en una base aparte, la comprueba y la borra.
     public const string BackupRestoreTest = "backup-restore-test";
+
+    // Lo que ha cumplido su plazo de conservación, borrado (no llama a nada de fuera).
+    public const string DataRetention = "data-retention";
 }
 
 public static class JobRunStatus

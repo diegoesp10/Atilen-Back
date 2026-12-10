@@ -31,6 +31,7 @@ internal sealed class PassScene
     public List<Coach> Coaches { get; } = [];
     public List<Club> OtherClubs { get; } = [];
     public List<Alert> Alerts { get; } = [];
+    public RecordedAudit Audit { get; } = new();
 
     public PassScene()
     {
@@ -56,12 +57,12 @@ internal sealed class PassScene
             Fake<ISquadStore>((nameof(ISquadStore.GetByIdAsync), _ => Task.FromResult<Squad?>(_squad))),
             Requests(request), Matches(), Teams(), Fake<IMatchVideoStore>(), Fake<IMatchPassStore>(), Fake<IMatchPassPriceStore>(), AlertStore(),
             Fake<IPerformanceStore>((nameof(IPerformanceStore.GetBySquadAndMatchAsync), _ => Task.FromResult<IReadOnlyList<PlayerMatchPerformance>>([_line]))),
-            Fake<IClubPayoutAccountStore>(), Options.Create(new PassOptions()), Fake<IUnitOfWork>(), TimeProvider.System)
+            Fake<IClubPayoutAccountStore>(), Audit, Options.Create(new PassOptions()), Fake<IUnitOfWork>(), TimeProvider.System)
         .Handle(new ApprovePassRequestCommand(request.Id, sheet, false, false, 0), default);
 
     public Task Reject(MatchPassRequest request) => new RejectPassRequestHandler(
             _manager, Clubs(), PlayerStore(), CoachStore(), Requests(request), Matches(), Teams(), Fake<IMatchVideoStore>(),
-            Fake<IMatchPassStore>(), Fake<IMatchPassPriceStore>(), AlertStore(), Options.Create(new PassOptions()), Fake<IUnitOfWork>(),
+            Fake<IMatchPassStore>(), Fake<IMatchPassPriceStore>(), AlertStore(), Audit, Options.Create(new PassOptions()), Fake<IUnitOfWork>(),
             TimeProvider.System)
         .Handle(new RejectPassRequestCommand(request.Id), default);
 

@@ -11,6 +11,13 @@ public static class SpainTime
 
     public static DateTimeOffset Local(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, Zone);
 
+    // El primer instante de ese día en España (las 00:00 de aquí, en UTC): para acotar por días lo guardado en UTC.
+    public static DateTimeOffset StartOfDay(DateOnly day)
+    {
+        var local = day.ToDateTime(TimeOnly.MinValue);
+        return new DateTimeOffset(local, Zone.GetUtcOffset(local));
+    }
+
     private static TimeZoneInfo Resolve()
     {
         foreach (var id in new[] { "Europe/Madrid", "Romance Standard Time" })

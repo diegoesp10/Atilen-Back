@@ -1,7 +1,9 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Application.Common;
 using Atilen.Domain.Alerts;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
@@ -62,6 +64,7 @@ internal sealed class CreateMatchPassHandler(
     IPerformanceStore performances,
     IClubPayoutAccountStore accounts,
     IAlertStore alerts,
+    IAuditLog audit,
     IOptions<PassOptions> options,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<CreateMatchPassCommand, MatchPassDto>
@@ -104,6 +107,7 @@ internal sealed class CreateMatchPassHandler(
             alerts.Add(PassSentAlerts.For(pass, recipient, giver, await PassSentAlerts.FixtureAsync(match, teams, cancellationToken), now));
         }
 
+        await audit.RecordAsync(AuditAction.PassGiven, await PassAuditText.DescribeAsync(pass, match, teams, cancellationToken), club.Id, PassAuditText.Detail(pass), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return PassContext.ToDto(pass, now);

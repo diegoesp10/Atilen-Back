@@ -2,9 +2,11 @@ using System.ComponentModel;
 using System.Globalization;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Application.Auth;
 using Atilen.Application.Common;
 using Atilen.Application.Licensing;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
@@ -41,6 +43,7 @@ internal sealed class CreateAppointmentHandler(
     AccountStores stores,
     LicenseDescriber licenses,
     ILicensingCatalog licensing,
+    IAuditLog audit,
     IUnitOfWork unitOfWork) : ICommandHandler<CreateAppointmentCommand, AppointmentDto>
 {
     private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
@@ -75,6 +78,9 @@ internal sealed class CreateAppointmentHandler(
             club.Id, command.TeamId, season.Id, command.CoachName, command.Email, command.Role, today, validUntil, stores.Clock.GetUtcNow());
 
         stores.Appointments.Add(appointment);
+        await audit.RecordAsync(
+            AuditAction.AppointmentCreated, await AppointmentAuditText.DescribeAsync(appointment, stores.Teams, cancellationToken), club.Id,
+            AppointmentAuditText.Detail(appointment), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await ClubMapper.ToDtoAsync(appointment, stores, today, cancellationToken);
@@ -98,6 +104,7 @@ internal sealed class RevokeAppointmentValidator : AbstractValidator<RevokeAppoi
 internal sealed class RevokeAppointmentHandler(
     ICurrentUser currentUser,
     AccountStores stores,
+    IAuditLog audit,
     IUnitOfWork unitOfWork) : ICommandHandler<RevokeAppointmentCommand, AppointmentDto>
 {
     public async Task<AppointmentDto> Handle(RevokeAppointmentCommand command, CancellationToken cancellationToken)
@@ -115,6 +122,9 @@ internal sealed class RevokeAppointmentHandler(
             squad.RemoveStaff(coachId, now);
         }
 
+        await audit.RecordAsync(
+            AuditAction.AppointmentEnded, await AppointmentAuditText.DescribeAsync(appointment, stores.Teams, cancellationToken), club.Id,
+            AppointmentAuditText.Detail(appointment), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await ClubMapper.ToDtoAsync(appointment, stores, SquadAccess.Today(stores.Clock), cancellationToken);
@@ -145,6 +155,7 @@ internal sealed class UpdateAppointmentValidator : AbstractValidator<UpdateAppoi
 internal sealed class UpdateAppointmentHandler(
     ICurrentUser currentUser,
     AccountStores stores,
+    IAuditLog audit,
     IUnitOfWork unitOfWork) : ICommandHandler<UpdateAppointmentCommand, AppointmentDto>
 {
     public async Task<AppointmentDto> Handle(UpdateAppointmentCommand command, CancellationToken cancellationToken)
@@ -165,6 +176,9 @@ internal sealed class UpdateAppointmentHandler(
             squad.SetStaffValidity(coachId, command.ValidUntil);
         }
 
+        await audit.RecordAsync(
+            AuditAction.AppointmentChanged, await AppointmentAuditText.DescribeAsync(appointment, stores.Teams, cancellationToken), club.Id,
+            AppointmentAuditText.Detail(appointment), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await ClubMapper.ToDtoAsync(appointment, stores, SquadAccess.Today(stores.Clock), cancellationToken);

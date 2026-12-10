@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Application.Common;
 using Atilen.Application.Videos;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
 using Atilen.Domain.Licensing;
@@ -44,6 +46,10 @@ internal sealed class ClubLicenseBilling(ILicensePaymentGateway gateway, ILicens
 
     // Tras vincular o quitar un equipo: la licencia paga los equipos de más del club (el primero va con ella) y, al quitar
     // uno, sus ampliaciones de espacio dejan de pagarse en la renovación.
+    // «, 1,25 € cobrados ahora», para el registro de actividad; nada si no se ha cobrado.
+    public async Task<string> ChargedNowTextAsync(int cents, CancellationToken cancellationToken) =>
+        cents > 0 ? LicenseTexts.ChargedNow(cents, (await catalog.GetAsync(cancellationToken)).Currency) : "";
+
     public async Task<int> SyncClubTeamsAsync(Club club, AccountLicense license, CancellationToken cancellationToken)
     {
         var charged = await ChangeAsync(license, LicenseItem.Team, club.BilledTeams, cancellationToken);
@@ -69,16 +75,23 @@ internal sealed class ChangeStaffSeatsHandler(
     ClubLicenseBilling billing,
     LicenseDescriber describer,
     ILicensingCatalog catalog,
+    IAuditLog audit,
     IUnitOfWork unitOfWork) : ICommandHandler<ChangeStaffSeatsCommand, ClubLicenseChangeDto>
 {
     public async Task<ClubLicenseChangeDto> Handle(ChangeStaffSeatsCommand command, CancellationToken cancellationToken)
     {
         var (club, license) = await accounts.CurrentClubAsync(cancellationToken);
-        (await catalog.GetAsync(cancellationToken)).EnsureStaffSeatsAllowed(command.StaffSeats);
+        var settings = await catalog.GetAsync(cancellationToken);
+        settings.EnsureStaffSeatsAllowed(command.StaffSeats);
         if (command.StaffSeats < license.StaffSeats)
             await describer.EnsureStaffFitsAsync(club, command.StaffSeats, cancellationToken);
 
+        var before = license.StaffSeats;
         var charged = await billing.ChangeAsync(license, LicenseItem.StaffSeat, command.StaffSeats, cancellationToken);
+        await audit.RecordAsync(
+            AuditAction.LicenseAddOnsChanged,
+            $"Licencias de técnico: de {before} a {command.StaffSeats}{LicenseTexts.ChargedNow(charged, settings.Currency)}",
+            club.Id, $"Licencia {license.Id}", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new ClubLicenseChangeDto(await describer.DescribeAsync(license, cancellationToken), charged);
     }
@@ -107,6 +120,7 @@ internal sealed class ChangeTeamStoragePacksHandler(
     ClubVideoSpace videoSpace,
     VideoStorageAlerts storageAlerts,
     ILicensingCatalog catalog,
+    IAuditLog audit,
     IUnitOfWork unitOfWork) : ICommandHandler<ChangeTeamStoragePacksCommand, ClubLicenseChangeDto>
 {
     public async Task<ClubLicenseChangeDto> Handle(ChangeTeamStoragePacksCommand command, CancellationToken cancellationToken)
@@ -117,8 +131,13 @@ internal sealed class ChangeTeamStoragePacksHandler(
         if (command.StoragePacks < club.Team(command.TeamId).StoragePacks)
             await videoSpace.EnsureTeamFitsAsync(club, license, settings, command.TeamId, command.StoragePacks, cancellationToken);
 
+        var before = club.Team(command.TeamId).StoragePacks;
         club.SetTeamStoragePacks(command.TeamId, command.StoragePacks);
         var charged = await billing.ChangeAsync(license, LicenseItem.StoragePack, club.StoragePacks, cancellationToken);
+        await audit.RecordAsync(
+            AuditAction.LicenseAddOnsChanged,
+            $"Espacio de vídeo de un equipo: de {LicenseTexts.StoragePacks(before)} a {LicenseTexts.StoragePacks(command.StoragePacks)}{LicenseTexts.ChargedNow(charged, settings.Currency)}",
+            club.Id, $"Licencia {license.Id}, equipo {command.TeamId}", cancellationToken);
         // Con otro espacio, los avisos de poco espacio del equipo se recalculan: al ampliar se resuelven y al reducir pueden volver.
         await storageAlerts.SyncAsync(club, await videoSpace.DescribeTeamAsync(club, license, command.TeamId, cancellationToken), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

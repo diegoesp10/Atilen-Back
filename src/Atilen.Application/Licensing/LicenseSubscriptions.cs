@@ -1,4 +1,6 @@
+using Atilen.Application.Audit;
 using Atilen.Application.Common;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Licensing;
@@ -13,6 +15,7 @@ internal sealed class LicenseSubscriptions(
     LicenseDescriber describer,
     ILicensingCatalog catalog,
     Alerts.LicenseAlertSync alertSync,
+    IAuditLog audit,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
@@ -39,6 +42,11 @@ internal sealed class LicenseSubscriptions(
             license, LicensePaymentKind.Subscription, interval, addOns, deferUntil is null ? periodPrice : 0,
             periodPrice, o.Currency, gateway.Provider, session.SessionId, clock.GetUtcNow());
         licenses.AddPayment(payment);
+        var first = deferUntil is { } until ? $"; el primer cobro, al acabar lo que ya tiene ({until:dd/MM/yyyy})" : "";
+        await audit.RecordAsync(
+            AuditAction.LicenseCheckoutStarted,
+            $"Licencia {LicenseTexts.Plan(license, addOns, interval)}: {LicenseTexts.Money(periodPrice, o.Currency)} cada periodo{first}",
+            license.ClubId, $"Licencia {license.Id}, pago {session.SessionId}", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await describer.DescribeAsync(payment, license, session.Url, cancellationToken);
@@ -49,6 +57,9 @@ internal sealed class LicenseSubscriptions(
         license.ChangeRenewal(interval, SquadAccess.Today(clock), clock.GetUtcNow());
         if (license.SubscriptionRef is { } subscription)
             await gateway.ChangeRenewalAsync(subscription, license.Item, interval, license.RenewalAddOns, cancellationToken);
+        await audit.RecordAsync(
+            AuditAction.LicenseRenewalChanged, $"La licencia {LicenseTexts.Plan(license, license.RenewalAddOns, interval)} se renovará así",
+            license.ClubId, $"Licencia {license.Id}", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
@@ -59,6 +70,9 @@ internal sealed class LicenseSubscriptions(
             await gateway.CancelRenewalAsync(subscription, cancellationToken);
         // Si ya está dentro del plazo de aviso, lo ve enseguida en su campanita.
         await alertSync.SyncAsync(license, null, cancellationToken);
+        await audit.RecordAsync(
+            AuditAction.LicenseRenewalCancelled, $"La licencia deja de renovarse: vale hasta el {license.ValidUntil:dd/MM/yyyy}",
+            license.ClubId, $"Licencia {license.Id}", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
@@ -69,6 +83,7 @@ internal sealed class LicenseSubscriptions(
             await gateway.ResumeRenewalAsync(subscription, cancellationToken);
         // Vuelve a renovarse: los avisos de caducidad ya no aplican.
         await alertSync.SyncAsync(license, null, cancellationToken);
+        await audit.RecordAsync(AuditAction.LicenseRenewalResumed, "La licencia vuelve a renovarse", license.ClubId, $"Licencia {license.Id}", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }

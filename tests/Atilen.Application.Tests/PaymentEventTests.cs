@@ -122,6 +122,7 @@ public class PaymentEventTests
         store.Proxy(),
         new MockGateway(),
         null!,
+        new RecordedAudit(),
         Stub<Atilen.Domain.Common.IUnitOfWork>((_, _) => Task.FromResult(1)),
         new FakeTimeProvider(Now));
 

@@ -2,8 +2,11 @@ using System.ComponentModel;
 using Atilen.Application.Abstractions.Email;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Application.Common;
 using Atilen.Application.Presence;
+using Atilen.Domain.Audit;
+using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
@@ -98,6 +101,8 @@ internal sealed class ResetPasswordHandler(
     IAuthSessions sessions,
     PresenceBoard presence,
     IEmailOutbox outbox,
+    IAuditLog audit,
+    IUnitOfWork unitOfWork,
     TimeProvider clock,
     ILogger<ResetPasswordHandler> logger) : ICommandHandler<ResetPasswordCommand, bool>
 {
@@ -110,6 +115,8 @@ internal sealed class ResetPasswordHandler(
         logger.LogInformation("Contraseña nueva puesta con el enlace del correo en la cuenta {UserId}: sesiones cerradas", done.UserId);
 
         outbox.Enqueue(PasswordResetEmails.Changed(done.Email, clock.GetUtcNow(), outbox.WebLink(PasswordResetEmails.ForgotPath), withLink: true));
+        await audit.RecordForAccountAsync(done.UserId, AuditAction.PasswordReset, "Contraseña nueva con el enlace del correo; sesiones cerradas", cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return true;
     }
 }

@@ -1,6 +1,7 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Auth.PasswordReset;
 using Atilen.Application.Presence;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Common.Errors;
 using Atilen.Infrastructure.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,7 +28,8 @@ public class NewPasswordTests
         var presence = new PresenceBoard(clock);
         presence.Touch("sesion-1", userId, AccountType.Player, "pelayo@example.com", "/", "Chrome", null);
         var outbox = new FakeOutbox();
-        var handler = new ResetPasswordHandler(identity, sessions, presence, outbox, clock, NullLogger<ResetPasswordHandler>.Instance);
+        var audit = new RecordedAudit(clock);
+        var handler = new ResetPasswordHandler(identity, sessions, presence, outbox, audit, new NoSaves(), clock, NullLogger<ResetPasswordHandler>.Instance);
 
         Assert.True(await handler.Handle(new ResetPasswordCommand("token", "Nube#Cobre83Ri", "Nube#Cobre83Ri"), default));
 
@@ -39,6 +41,8 @@ public class NewPasswordTests
         Assert.Equal("Tu contraseña de Atilen ha cambiado", notice.Subject);
         Assert.Contains("2 de diciembre a las 11:00", notice.Text);
         Assert.Contains("https://atilen.test/recuperar-contrasena", notice.Text);
+        var entry = Assert.Single(audit.Entries);
+        Assert.Equal((AuditAction.PasswordReset, (Guid?)userId), (entry.Action, entry.ActorUserId));
     }
 
     [Fact]

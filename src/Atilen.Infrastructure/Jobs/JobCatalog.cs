@@ -176,6 +176,12 @@ internal static class JobCatalog
                 TimeSpan.FromMinutes(15),
                 restoreTest,
                 restoreTest ? new WeeklySlot(copies.RestoreTest.Day, TimeOnly.Parse(copies.RestoreTest.At, CultureInfo.InvariantCulture), SpainTime.Zone) : null),
+            new(JobNames.DataRetention,
+                "Plazos de conservación",
+                "Borra lo que ha cumplido su plazo según la política de privacidad: el registro de actividad, a los 2 años (el de las bajas, a los 5). Lee la base de este entorno, sin peticiones a ninguna web.",
+                TimeSpan.FromDays(1),
+                TimeSpan.FromMinutes(3),
+                true),
         ];
         return definitions;
     }

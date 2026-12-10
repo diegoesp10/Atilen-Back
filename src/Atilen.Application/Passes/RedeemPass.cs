@@ -1,9 +1,11 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Abstractions.Videos;
+using Atilen.Application.Audit;
 using Atilen.Application.Common;
 using Atilen.Application.Licensing;
 using Atilen.Domain.Alerts;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Coaches;
 using Atilen.Domain.Common;
@@ -43,6 +45,7 @@ internal sealed class RedeemPassHandler(
     ILicenseGate licenses,
     IPaymentGateway payments,
     IAlertStore alerts,
+    IAuditLog audit,
     IOptions<PassOptions> options,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<RedeemPassCommand, MyPassDto>
@@ -79,6 +82,7 @@ internal sealed class RedeemPassHandler(
 
         // El aviso de «te han mandado un pase» se cierra con el canje: si es de pago, solo cuando el cobro sale.
         if (pass.IsFree) await PassSentAlerts.ResolveAsync(pass, alerts, now, cancellationToken);
+        await audit.RecordAsync(AuditAction.PassRedeemed, await PassAuditText.DescribeAsync(pass, match, teams, cancellationToken), pass.ClubId, PassAuditText.Detail(pass), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         if (!pass.IsFree)

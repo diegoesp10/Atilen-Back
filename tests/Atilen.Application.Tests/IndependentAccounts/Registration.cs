@@ -51,7 +51,7 @@ internal sealed class Registration
         return new RegisterHandler(
             identity,
             stores,
-            new AppointmentRedemption(appointments, squads, teams, licenses),
+            new AppointmentRedemption(appointments, squads, teams, licenses, new RecordedAudit()),
             Fake<IClubInvitationStore>(),
             Options.Create(new RegistrationOptions()),
             Fake<IUnitOfWork>((nameof(IUnitOfWork.SaveChangesAsync), _ => Task.FromResult(++Saves))),

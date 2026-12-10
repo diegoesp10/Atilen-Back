@@ -713,6 +713,11 @@ Content-Type: application/json
 ### Árbitros: ver una jugada adjunta (pública, sin token: 302 a un enlace firmado y corto); su portada, …/poster
 GET {{mediaUrl}}/media/referee-clips/{{refereeClipId}}/stream
 
+### Administrador: registro de actividad (from y to en días de España; action, p. ej. AdminChange o PassGiven; actorKind:
+### Admin, Club, Coach, Player o System; q busca en el resumen, el autor y el detalle)
+GET {{baseUrl}}/api/admin/audit?from=2026-12-01&page=1&pageSize=50
+Authorization: Bearer {{adminToken}}
+
 ### Administrador: jugadas adjuntas a las notas (filter: All, Flagged, Hidden o Visible; search en explicación, árbitro y equipo)
 GET {{baseUrl}}/api/admin/moderation/referee-clips?filter=All
 Authorization: Bearer {{adminToken}}

@@ -81,6 +81,7 @@ administración); el resto de rutas está en la referencia de `/docs`.
 - [Copias de seguridad](docs/copias-de-seguridad.md): qué se copia, cifrado, retención, prueba semanal de restauración y cómo restaurar
 - [Configuración y secretos](docs/configuracion.md): dónde está la configuración de cada entorno, los datos reales compartidos y las claves
 - [Migraciones y tests](docs/migraciones-y-tests.md): cómo se crean y prueban las migraciones y qué cubren los tests
+- [Datos personales y registro de actividad](docs/datos-personales.md): qué acciones delicadas se anotan, el visor del administrador y los plazos de conservación
 - [Aislamiento entre clubes](docs/aislamiento-entre-clubes.md): la batería que prueba cada endpoint con cuentas de otro club y obliga a cubrir los nuevos
 - [Errores](docs/errores.md): códigos de error y sus mensajes en base de datos
 - [Correo](docs/correo.md): correos transaccionales y su configuración

@@ -302,7 +302,7 @@ public class PlayerInvitationTests
             var stores = new AccountStores(Players, Coaches, Clubs, appointments, Squads, Teams, Competitions, licenses, TimeProvider.System, new NoSeasons());
             var invitations = Stub<Atilen.Domain.Clubs.IClubInvitationStore>((_, _) => Task.FromResult<Atilen.Domain.Clubs.ClubInvitation?>(null));
             var registration = Microsoft.Extensions.Options.Options.Create(new Atilen.Application.Clubs.Invitations.RegistrationOptions { ClubInviteRequired = clubInviteRequired });
-            return new RegisterHandler(identity, stores, new AppointmentRedemption(appointments, Squads, Teams, licenses), invitations, registration, Unit, tokens, new TestAuthSessions(),
+            return new RegisterHandler(identity, stores, new AppointmentRedemption(appointments, Squads, Teams, licenses, new RecordedAudit()), invitations, registration, Unit, tokens, new TestAuthSessions(),
                 NoVerificationEmail.Sender(stores));
         }
         public JoinSquadAsPlayerHandler Join() => new(PlayerUser, Players, Squads, Teams, Competitions, Licenses(), Unit);

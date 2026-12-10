@@ -1,6 +1,7 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Passes;
 using Atilen.Domain.Alerts;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
 using Atilen.Domain.Passes;
@@ -86,6 +87,11 @@ public class SentPassTests
 
         Assert.Equal(MatchPassStatus.Revoked, passes.Passes.Single(p => p.Id == sent.Id).Status);
         Assert.True(Assert.Single(f.Alerts).IsResolved);
+        // Dar el pase y retirarlo quedan en el registro de actividad del club, con el partido y para quién era.
+        Assert.Equal([AuditAction.PassGiven, AuditAction.PassRevoked], f.Audit.Entries.Select(e => e.Action));
+        Assert.All(f.Audit.Entries, e => Assert.Equal((Guid?)f.Club.Id, e.ClubId));
+        Assert.Contains($"para {f.Scout.DisplayName}", f.Audit.Entries[1].Summary);
+        Assert.Contains("CD Vallobín - Real Titánico", f.Audit.Entries[1].Summary);
     }
 
     [Fact]

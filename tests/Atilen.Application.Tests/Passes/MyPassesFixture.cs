@@ -1,5 +1,6 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Videos;
+using Atilen.Application.Audit;
 using Atilen.Application.Licensing;
 using Atilen.Application.Passes;
 using Atilen.Domain.Alerts;
@@ -37,6 +38,7 @@ internal sealed class MyPassesFixture
     public Squad RivalSquad { get; }
     public Guid CoachId { get; }
     public Guid OtherCoachId { get; }
+    public RecordedAudit Audit { get; } = new();
     public User CoachUser { get; }
     public User AssistantUser { get; }
     public User ClubUser { get; }
@@ -335,6 +337,7 @@ internal sealed class MyPassesFixture
             }),
             [typeof(IOptions<PassOptions>)] = Options.Create(new PassOptions()),
             [typeof(TimeProvider)] = TimeProvider.System,
+            [typeof(IAuditLog)] = Audit,
         };
 
         var constructor = typeof(THandler).GetConstructors().Single();

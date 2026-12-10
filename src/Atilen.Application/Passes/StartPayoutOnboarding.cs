@@ -1,6 +1,8 @@
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Application.Common;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
@@ -18,6 +20,7 @@ internal sealed class StartPayoutOnboardingHandler(
     IClubStore clubs,
     IClubPayoutAccountStore accounts,
     IClubPayoutProvider provider,
+    IAuditLog audit,
     IOptions<PassOptions> options,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<StartPayoutOnboardingCommand, PayoutOnboardingDto>
@@ -32,11 +35,16 @@ internal sealed class StartPayoutOnboardingHandler(
         var link = await provider.StartOnboardingAsync(club.Id, account?.ProviderAccountId, PassLedger.ReturnPath, cancellationToken);
 
         var now = clock.GetUtcNow();
+        var opened = account is null;
         if (account is null)
         {
             account = ClubPayoutAccount.Open(club.Id, provider.Name, link.AccountId, now);
             accounts.Add(account);
         }
+        await audit.RecordAsync(
+            AuditAction.PayoutAccountStarted,
+            opened ? "Empieza a dar de alta la cuenta de cobro en la pasarela" : "Vuelve a la pasarela para completar o cambiar la cuenta de cobro",
+            club.Id, $"Cuenta {account.ProviderAccountId} ({provider.Name})", cancellationToken);
 
         var state = await provider.GetAccountAsync(account.ProviderAccountId, cancellationToken);
         account.Update(state.Status, state.BankLast4, now);

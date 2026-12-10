@@ -1,4 +1,6 @@
+using Atilen.Application.Audit;
 using Atilen.Application.Common;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
@@ -13,6 +15,7 @@ internal sealed class LicenseCheckoutCompletion(
     IClubStore clubs,
     ILicensePaymentGateway gateway,
     Alerts.LicenseAlertSync alertSync,
+    IAuditLog audit,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
@@ -36,6 +39,10 @@ internal sealed class LicenseCheckoutCompletion(
             license.RecordPaidPeriod(result.PeriodEnd ?? license.NextPeriodEnd(payment.Interval, today), now);
         payment.MarkPaid(now);
         await alertSync.SyncAsync(license, null, cancellationToken);
+        var charged = payment.AmountCents > 0 ? $"{LicenseTexts.Money(payment.AmountCents, payment.Currency)} cobrados" : "sin cobro hasta que acabe lo que ya tenía";
+        await audit.RecordAsync(
+            AuditAction.LicensePaid, $"Suscripción {LicenseTexts.Plan(license, payment.AddOns, payment.Interval)} dada de alta: {charged}",
+            license.ClubId, $"Licencia {license.Id}, pago {payment.SessionId}", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return license;
     }

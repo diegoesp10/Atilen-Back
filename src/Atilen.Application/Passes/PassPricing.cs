@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Audit;
 using Atilen.Application.Common;
 using Atilen.Application.Matches;
+using Atilen.Domain.Audit;
 using Atilen.Domain.Clubs;
 using Atilen.Domain.Common;
 using Atilen.Domain.Common.Errors;
@@ -164,6 +166,7 @@ internal sealed class SetClubPassPricesHandler(
     IMatchVideoStore videos,
     IMatchPassPriceStore prices,
     IClubPayoutAccountStore accounts,
+    IAuditLog audit,
     IOptions<PassOptions> options,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<SetClubPassPricesCommand, ClubPassPricesDto>
@@ -173,6 +176,11 @@ internal sealed class SetClubPassPricesHandler(
         var club = await Resolvers.CurrentClubAsync(currentUser, clubs, cancellationToken);
         await PassSelling.EnsurePricesAllowedAsync(club.Id, [command.SheetPriceCents, command.VideoPriceCents], accounts, cancellationToken);
         club.SetPassPrices(command.SheetPriceCents, command.VideoPriceCents);
+        var currency = options.Value.Currency;
+        await audit.RecordAsync(
+            AuditAction.PassPricesChanged,
+            $"Precios de los pases del club: acta interna {PassPriceText.Of(command.SheetPriceCents, currency)}, vídeo {PassPriceText.Of(command.VideoPriceCents, currency)}",
+            club.Id, cancellationToken: cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await ClubPassPrices.BuildAsync(club, squads, matches, teams, performances, videos, prices, accounts, options.Value, clock, cancellationToken);
@@ -189,6 +197,8 @@ internal sealed class SetMatchPassPriceHandler(
     IMatchVideoStore videos,
     IMatchPassPriceStore prices,
     IClubPayoutAccountStore accounts,
+    IAuditLog audit,
+    IOptions<PassOptions> options,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<SetMatchPassPriceCommand, MatchPassPriceDto>
 {
@@ -212,6 +222,12 @@ internal sealed class SetMatchPassPriceHandler(
         }
         custom.Set(command.SheetPriceCents, command.VideoPriceCents, now);
         if (custom.IsEmpty) prices.Remove(custom);
+        var currency = options.Value.Currency;
+        var fixture = await PassSentAlerts.FixtureAsync(match, teams, cancellationToken);
+        var priceText = custom.IsEmpty
+            ? "vuelve a los precios del club"
+            : $"acta interna {PassPriceText.OrClub(command.SheetPriceCents, currency)}, vídeo {PassPriceText.OrClub(command.VideoPriceCents, currency)}";
+        await audit.RecordAsync(AuditAction.PassPricesChanged, $"Precio de los pases de {fixture}: {priceText}", club.Id, $"Plantilla {squad.Id}, partido {match.Id}", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var hasSheet = (await performances.GetBySquadAndMatchAsync(squad.Id, match.Id, cancellationToken)).Count > 0;
