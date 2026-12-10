@@ -128,7 +128,7 @@ internal static class WorldSeeder
         return world;
     }
 
-    private static readonly Dictionary<string, string> ClubNames = new()
+    internal static readonly Dictionary<string, string> ClubNames = new()
     {
         ["A"] = "CD Alameda",
         ["B"] = "CD Bosque",

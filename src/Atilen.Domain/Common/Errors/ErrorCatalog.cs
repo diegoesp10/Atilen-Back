@@ -112,6 +112,7 @@ public static class ErrorCatalog
         (ErrorCode.CookieInvalid, "Categoría o almacenamiento de cookie no válidos."),
         (ErrorCode.CookieVisitorInvalid, "Identificador de visitante no válido."),
         (ErrorCode.CookieNotFound, "La cookie '{0}' no existe."),
+        (ErrorCode.PrivacyExportTooSoon, "Acabas de descargar tus datos. Puedes volver a hacerlo dentro de {0} minutos."),
         (ErrorCode.LeagueCompetitionRequired, "Indica la competición (competitionId) o vincúlate a una plantilla para ver la suya."),
         (ErrorCode.MatchdayNotFound, "La jornada {0} no existe."),
         (ErrorCode.MatchNotFound, "El partido '{0}' no existe."),

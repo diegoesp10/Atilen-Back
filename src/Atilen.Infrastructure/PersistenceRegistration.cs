@@ -120,5 +120,6 @@ internal static class PersistenceRegistration
         services.AddScoped<Atilen.Application.Privacy.IAnalyticsReports, Privacy.AnalyticsReports>();
         services.AddScoped<Atilen.Domain.Audit.IAuditStore, Audit.AuditStore>();
         services.AddScoped<Atilen.Application.Audit.IAuditReports, Audit.AuditReports>();
+        services.AddScoped<Atilen.Application.Privacy.Export.IPersonalDataReports, Privacy.PersonalDataReports>();
     }
 }

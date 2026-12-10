@@ -41,5 +41,10 @@
   en una tabla propia con su plazo (2 años; las bajas, 5), en la misma transacción que el cambio, y las del
   administrador las anota un middleware a partir del resumen de cada endpoint, para que ninguno nuevo se quede fuera.
   Sin el cuerpo de las peticiones: el registro dice qué se hizo, no repite los datos.
+- **Descargar mis datos** (10-12-2026; [*Datos personales*](datos-personales.md)): un ZIP con un JSON legible por
+  máquina, los ficheros propios (foto y documentos) y un LEEME en español, en vez de un PDF: sirve a la vez para leerlo y
+  para llevárselo a otro servicio. Los vídeos van como lista para que la descarga no pese gigas; se descargan uno a uno
+  en la web. Se genera al momento (sin cola ni correo) porque cabe en pocos segundos; si algún día no, pasaría a un
+  trabajo con aviso al terminar.
 - **Infra**: eventos de dominio con outbox (ya hay punto de extensión en `AppDbContext.SaveChangesAsync`) y, con varias
   instancias, contadores del límite de llamadas compartidos (Redis).

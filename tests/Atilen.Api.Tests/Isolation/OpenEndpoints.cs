@@ -34,6 +34,7 @@ internal static class OpenEndpoints
         ["ResetPassword"] = "Credencial: el código del correo para cambiar la contraseña",
         ["GetMyAccount"] = Mine,
         ["GetPasswordStatus"] = Mine,
+        ["ExportMyData"] = "Propio: los datos de la cuenta que llama, sacados del token (lo prueba Each_account_downloads_only_its_own_data)",
         ["ChangePassword"] = "Propio: pide la contraseña actual",
         ["GetInvite"] = "Credencial: el código de invitación a una plantilla",
         ["GetClubInvitation"] = "Credencial: el código de invitación de un club",

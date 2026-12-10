@@ -116,6 +116,7 @@ public static class ErrorCode
     public const string CookieInvalid = "cookie.invalid";
     public const string CookieVisitorInvalid = "cookie.visitor_invalid";
     public const string CookieNotFound = "cookie.not_found";
+    public const string PrivacyExportTooSoon = "privacy.export_too_soon";
     public const string LeagueCompetitionRequired = "league.competition_required";
     public const string MatchdayNotFound = "matchday.not_found";
     public const string MatchNotFound = "match.not_found";

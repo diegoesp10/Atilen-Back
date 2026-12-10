@@ -1241,6 +1241,12 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Code = "privacy.export_too_soon",
+                            Language = "es",
+                            Message = "Acabas de descargar tus datos. Puedes volver a hacerlo dentro de {0} minutos."
+                        },
+                        new
+                        {
                             Code = "league.competition_required",
                             Language = "es",
                             Message = "Indica la competición (competitionId) o vincúlate a una plantilla para ver la suya."

@@ -1,8 +1,35 @@
 # Datos personales y registro de actividad
 
-Lo que la plataforma hace con los datos personales por su cuenta, aparte de cada función: el registro de actividad, que
-deja constancia de las acciones delicadas, y los plazos de conservación, que borran lo que ya no hace falta guardar. Lo
-que se le cuenta al usuario está en la política de privacidad del frontal (`views/legal/PrivacyView.vue`, apartado 11).
+Lo que la plataforma hace con los datos personales por su cuenta, aparte de cada función: la descarga de los datos de
+cada cuenta, el registro de actividad, que deja constancia de las acciones delicadas, y los plazos de conservación, que
+borran lo que ya no hace falta guardar. Lo que se le cuenta al usuario está en la política de privacidad del frontal
+(`views/legal/PrivacyView.vue`: los derechos en el apartado 10 y el registro en el 11).
+
+## Descargar mis datos
+
+`GET /api/auth/data` (`ExportMyDataCommand`, en `Application/Privacy/Export`) da a cada cuenta una copia de lo que Atilen
+guarda de ella (derechos de acceso y portabilidad, artículos 15 y 20 del RGPD). Es un comando y no una consulta porque
+anota la descarga en el registro de actividad. La cuenta sale del token: no hay forma de pedir la de otro.
+
+- **Qué se lee** (`Infrastructure/Privacy/PersonalDataReports*.cs`): la cuenta; el perfil (jugador, técnico o club); sus
+  plantillas (la ficha del jugador, o el puesto del técnico) con lo que el club anotó de él; sus lesiones, titulaciones,
+  nombramientos y equipos del club; la licencia y sus pagos; los pases dados, canjeados, pedidos y comprados, y los
+  cobros del club; seguimientos, ejercicios, sesiones planificadas, jugadas destacadas y la lista de sus vídeos; avisos,
+  sesiones abiertas, dispositivos de las notificaciones, consentimientos de cookies y lo que hizo según el registro de
+  actividad. Cada sección se lee sin seguimiento y apunta los identificadores que necesita; los nombres (equipos,
+  clubes, temporadas, partidos, fichas) se resuelven después de una vez (`PersonalDataLabels`), sin una consulta por
+  fila.
+- **Qué no sale**: contraseñas y sus huellas, la `SecurityStamp`, los tokens de las sesiones (de cada una, solo cuándo
+  se abrió, se usó y se cerró), las claves de los almacenes y los datos de otras personas: de la plantilla sale su
+  propio puesto, no los compañeros, y de un pase del club, solo el nombre de quien lo canjeó, como en la propia web.
+  Los vídeos van como lista, sin el fichero: se ven y se descargan en Atilen.
+- **El ZIP** (`PersonalDataArchive`): `datos.json` (JSON indentado, los enumerados como texto en inglés, las fechas en
+  ISO 8601 UTC), los ficheros en `ficheros/` (la foto y los documentos de titulaciones y lesiones, con su nombre limpio
+  y numerado; el campo `file` del JSON dice cuál es) y `LEEME.txt`, que explica cada parte y lista los ficheros que ya
+  no estaban en el almacén. Se escribe en un fichero temporal que se borra al cerrarse, no en memoria, y se envía con
+  `Cache-Control: no-store`.
+- **Límite**: una descarga cada 5 minutos y 5 al día por cuenta (`DataExportLimiter`, sobre `PerAccountLimiter`, el
+  mismo que los correos de la cuenta); si no, 409 `privacy.export_too_soon` con los minutos que faltan.
 
 ## Registro de actividad
 
@@ -14,7 +41,7 @@ se guarda el cuerpo de ninguna petición: ni contraseñas ni lo que se escribe e
 | Grupo | Acciones |
 |---|---|
 | Administración | Cada escritura de `/api/admin/*` que sale bien (en la API y en el servicio de vídeo); sus accesos, también los fallidos y los del segundo paso |
-| Cuentas | Cambio de contraseña desde la cuenta y con el enlace del correo |
+| Cuentas | Cambio de contraseña desde la cuenta y con el enlace del correo; descarga de sus datos |
 | Licencias | Inicio del pago, alta confirmada, cobros (primero, renovación, ampliaciones a mitad de periodo) y cobros rechazados, cambios de la renovación, cancelarla y reanudarla, técnicos y espacio de vídeo |
 | Pases y cobros | Pase dado, retirado y canjeado; solicitudes aceptadas y rechazadas; precios del club y de un partido; cobro del saldo y alta de la cuenta de cobro |
 | Club | Nombramiento de un técnico (alta, cambio de validez, fin y canje del código, también al registrarse con él) y equipos que el club añade o quita |
@@ -54,6 +81,12 @@ del registro cuyo `RetainUntil` ya pasó y deja en el historial de /jobs cuánta
 
 ## Pruebas
 
+- `tests/Atilen.Application.Tests/Privacy/ExportMyDataTests.cs`: el contenido del ZIP (datos, ficheros y LEEME), el
+  fichero que ya no está, que las claves del almacén no llegan al JSON, el administrador, el límite y los nombres de los
+  ficheros dentro del ZIP.
+- `tests/Atilen.Api.Tests/Isolation/TenantIsolationTests.cs`, `Each_account_downloads_only_its_own_data` (SQL Server
+  local): cada cuenta de los dos clubes descarga su correo, su perfil y los nombres de su club, sin rastro de las del
+  otro; sin sesión, 401.
 - `tests/Atilen.Application.Tests/Audit/AuditLogTests.cs`: los plazos, el recorte de los textos, quién sale como autor,
   que solo el administrador deja cambios de administración, los días en hora de España y la purga.
 - `tests/Atilen.Application.Tests/Audit/AuditReportsSqlTests.cs` (SQL Server local): filtros, búsqueda literal y purga.

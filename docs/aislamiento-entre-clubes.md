@@ -8,7 +8,7 @@ endpoints con cuentas de otro club.
 
 ## Qué se prueba
 
-`TenantIsolationTests` tiene tres pruebas:
+`TenantIsolationTests` tiene cuatro pruebas:
 
 - **`Every_endpoint_is_admin_only_open_or_probed`**: recorre los endpoints que atiende la API (`EndpointDataSource`) y
   falla si alguno no está en uno de estos tres sitios:
@@ -23,6 +23,9 @@ endpoints con cuentas de otro club.
 - **`Admin_endpoints_refuse_every_other_account`**: cada endpoint de administración responde 401 sin sesión y 403 al
   club, al técnico y al jugador de B.
 - **`No_account_of_another_club_reaches_what_is_not_its_own`**: pasa todas las pruebas de `Isolation/Probes`.
+- **`Each_account_downloads_only_its_own_data`**: «Descargar mis datos» (`GET /api/auth/data`) es *Propio*, pero lleva
+  todo lo de la cuenta, así que se abre el ZIP: el club, el técnico y el jugador de B, y el jugador de A, reciben su
+  correo, su perfil y el nombre de su club, y ningún correo de las cuentas del otro club; sin sesión, 401.
 
 ## El mundo de la prueba
 
