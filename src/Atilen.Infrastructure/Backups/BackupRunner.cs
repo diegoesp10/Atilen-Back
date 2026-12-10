@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -22,7 +21,6 @@ internal sealed class BackupRunner(
     public const string FilesArchive = "ficheros.tar";
     public const string Encrypted = ".cifrado";
 
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
 
     public async Task<BackupReport> RunAsync(Action<string> step, CancellationToken cancellationToken)
     {
@@ -114,19 +112,15 @@ internal sealed class BackupRunner(
         };
         var parts = new List<string>
         {
-            $"Copia {tier}: {manifest.Databases.Count} {(manifest.Databases.Count == 1 ? "base" : "bases")} ({string.Join(", ", manifest.Databases.Select(d => $"{d.Name} {Size(d.BackupBytes)}"))})",
+            $"Copia {tier}: {manifest.Databases.Count} {(manifest.Databases.Count == 1 ? "base" : "bases")} ({string.Join(", ", manifest.Databases.Select(d => $"{d.Name} {BackupText.Size(d.BackupBytes)}"))})",
         };
-        if (manifest.Files is { } files) parts.Add(string.Create(Spanish, $"{files.Count:N0} ficheros ({Size(files.Bytes)})"));
-        parts.Add($"{Size(manifest.StoredBytes)} cifrado en {store.Description}");
+        if (manifest.Files is { } files) parts.Add($"{BackupText.Count(files.Count)} ficheros ({BackupText.Size(files.Bytes)})");
+        parts.Add($"{BackupText.Size(manifest.StoredBytes)} cifrado en {store.Description}");
         if (!store.OffSite) parts.Add("en este mismo equipo: no sirve si se pierde el equipo");
         if (pruned > 0) parts.Add($"{pruned} {(pruned == 1 ? "copia caducada borrada" : "copias caducadas borradas")}");
-        parts.Add(Duration(elapsed));
+        parts.Add(BackupText.Duration(elapsed));
         return string.Join("; ", parts);
     }
-
-    internal static string Duration(TimeSpan elapsed) => elapsed < TimeSpan.FromMinutes(1)
-        ? $"{Math.Max(1, (int)Math.Round(elapsed.TotalSeconds))} s"
-        : $"{(int)Math.Round(elapsed.TotalMinutes, MidpointRounding.AwayFromZero)} min";
 
     private void TryDeleteDirectory(string path)
     {
@@ -151,13 +145,6 @@ internal sealed class BackupRunner(
             logger.LogWarning(ex, "No se pudo borrar {Path}", path);
         }
     }
-
-    internal static string Size(long bytes) => bytes switch
-    {
-        >= 1L << 30 => string.Create(Spanish, $"{bytes / (double)(1L << 30):0.0} GB"),
-        >= 1L << 20 => string.Create(Spanish, $"{bytes / (double)(1L << 20):0} MB"),
-        _ => string.Create(Spanish, $"{Math.Max(1, bytes / 1024)} KB"),
-    };
 }
 
 // Una copia o una prueba de restauración a la vez en este proceso: las dos cargan el mismo SQL Server y la misma carpeta.

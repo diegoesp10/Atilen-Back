@@ -71,9 +71,9 @@ internal sealed class BackupRestorer(
 
             var tables = manifest.Databases.Sum(d => d.Tables.Count);
             var rows = manifest.Databases.Sum(d => d.Tables.Values.Sum());
-            var summary = $"Copia del {Spanish(run.At)} restaurada y comprobada desde {store.Description}: " +
-                $"{manifest.Databases.Count} {(manifest.Databases.Count == 1 ? "base" : "bases")} ({tables} tablas, {rows:N0} filas)" +
-                (manifest.Files is { } f ? $" y {f.Count} ficheros" : "");
+            var summary = $"Copia del {BackupText.Date(run.At)} restaurada y comprobada desde {store.Description}: " +
+                $"{manifest.Databases.Count} {(manifest.Databases.Count == 1 ? "base" : "bases")} ({BackupText.Count(tables)} tablas, {BackupText.Count(rows)} filas)" +
+                (manifest.Files is { } f ? $" y {BackupText.Count(f.Count)} ficheros" : "");
             logger.LogInformation("Prueba de restauración de {Folder} correcta", run.Folder);
             return new BackupReport(summary, warnings);
         }
@@ -118,9 +118,9 @@ internal sealed class BackupRestorer(
                 var tar = await DecryptAsync(folder, archive.File, cancellationToken);
                 var extracted = await BackupFileArchive.ExtractAsync(tar, targets.Sources, cancellationToken);
                 warnings.AddRange(extracted.Skipped.Select(s => $"Fichero sin carpeta en esta configuración: {s}"));
-                filesNote = $" y {extracted.Files} ficheros";
+                filesNote = $" y {BackupText.Count(extracted.Files)} ficheros";
             }
-            return new BackupReport($"Copia del {Spanish(run.At)} restaurada: {string.Join(", ", restored)}{filesNote}", warnings);
+            return new BackupReport($"Copia del {BackupText.Date(run.At)} restaurada: {string.Join(", ", restored)}{filesNote}", warnings);
         }
         finally
         {
@@ -191,8 +191,6 @@ internal sealed class BackupRestorer(
         return problems;
     }
 
-    private static string Spanish(DateTimeOffset at) =>
-        Atilen.Domain.Common.SpainTime.Local(at).ToString("d MMM yyyy, H:mm", System.Globalization.CultureInfo.GetCultureInfo("es-ES"));
 
     private void TryDeleteDirectory(string path)
     {
