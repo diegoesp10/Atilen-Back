@@ -123,6 +123,27 @@ public class PasswordTests
         Assert.Equal(ErrorCode.AuthLockedOut, stillLocked.Code);
     }
 
+    // Identity fecha el bloqueo con la hora del sistema, no con el TimeProvider de la app: el paso del tiempo se simula
+    // llevando al pasado el fin del bloqueo.
+    [LocalSqlFact]
+    public async Task The_lock_lasts_its_time_and_then_the_right_password_enters_with_the_failures_forgotten()
+    {
+        const string email = "fin-bloqueo@example.com";
+        await using var fixture = await IdentityFixture.CreateAsync();
+        var identity = fixture.Identity;
+        var userId = await fixture.RegisterAsync(email, Strong);
+
+        for (var i = 0; i < PasswordPolicy.MaxFailedAttempts; i++)
+            await Record.ExceptionAsync(() => identity.ValidateCredentialsAsync(email, "Mala-Clave-" + i, default));
+        var user = await fixture.Users.FindByEmailAsync(email);
+        Assert.InRange(user!.LockoutEnd!.Value - DateTimeOffset.UtcNow, PasswordPolicy.LockoutDuration - TimeSpan.FromMinutes(1), PasswordPolicy.LockoutDuration);
+
+        await fixture.Users.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddSeconds(-1));
+        Assert.Null(await identity.ValidateCredentialsAsync(email, "Mala-Clave-otra", default));
+        Assert.Equal(userId, await identity.ValidateCredentialsAsync(email, Strong, default));
+        Assert.Equal(0, (await fixture.Users.FindByIdAsync(userId.ToString()))!.AccessFailedCount);
+    }
+
     [LocalSqlFact]
     public async Task Without_lockout_failed_logins_are_not_counted_and_the_right_password_still_enters()
     {

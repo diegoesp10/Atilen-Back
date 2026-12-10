@@ -12,11 +12,11 @@
   abrirla hacia fuera (la visibilidad, dar y revocar pases) se reserva al primer entrenador y al club
   (`Squad.CanGrantAccess`). Si hiciera falta, el siguiente paso sería repartir por rol el resto (lesiones al fisio,
   vídeos al analista...).
-- **Pagos y vídeo**: activar Stripe en las licencias (el código está, pero todos los entornos usan la pasarela
-  simulada); una pasarela real para el cobro de los pases y los cobros de los clubes, en lugar de `FakePaymentGateway`
-  y `SimulatedPayoutProvider`; el bucket de R2 de publicación (hoy solo el de pruebas, con una carpeta por entorno;
-  al crearlo, aplicarle sus reglas con `.\infra\r2\Set-R2Lifecycle.ps1 -Bucket atilen-videos`) y la retransmisión en
-  directo.
+- **Pagos y vídeo**: probar de punta a punta Stripe en las licencias (Production ya usa Stripe desde el 05-12-2026;
+  Development, FakeDatos y Pilot, la simulada); una pasarela real para el cobro de los pases y los cobros de los clubes
+  (Stripe Connect), en lugar de `FakePaymentGateway` y `SimulatedPayoutProvider`; el bucket de R2 de publicación (hoy
+  solo el de pruebas, con una carpeta por entorno; al crearlo, aplicarle sus reglas con
+  `.\infra\r2\Set-R2Lifecycle.ps1 -Bucket atilen-videos`) y la retransmisión en directo.
 - **Estadísticas**: importar las estadísticas oficiales por jugador que publica SportsPress en los eventos jugados.
   La comparativa en la liga (`GetLeagueComparisonQuery`) usa las mismas plantillas que las medias del panel del
   jugador: la suya y las abiertas a solicitudes, y de esas solo nombra a quien ha hecho público su perfil. Los pesos de la nota están en `PerformanceRating` y se pueden afinar
