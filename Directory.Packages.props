@@ -7,14 +7,18 @@
   -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Las versiones de aquí mandan también sobre las dependencias de otros paquetes: así se fija una que llega por debajo
+         con un aviso de seguridad (Microsoft.Bcl.Cryptography, por Microsoft.Data.SqlClient). -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <!-- Los paquetes de .NET 10 van todos en la misma versión. -->
-    <DotNetPackagesVersion>10.0.15</DotNetPackagesVersion>
+    <DotNetPackagesVersion>10.0.16</DotNetPackagesVersion>
   </PropertyGroup>
 
   <ItemGroup Label=".NET 10">
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="$(DotNetPackagesVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(DotNetPackagesVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="$(DotNetPackagesVersion)" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="$(DotNetPackagesVersion)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(DotNetPackagesVersion)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="$(DotNetPackagesVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="$(DotNetPackagesVersion)" />
