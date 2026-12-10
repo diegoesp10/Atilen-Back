@@ -10,6 +10,7 @@ namespace Atilen.Api.Endpoints;
 
 internal static class AdminEndpoints
 {
+    #region Admin
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/admin/login", (AdminLoginCommand command, IAdminRepository admin, CancellationToken ct) => admin.LoginAsync(command, ct))
@@ -104,10 +105,10 @@ internal static class AdminEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapDelete("/jobs/runs/{runId:guid}", async (Guid runId, IAdminRepository admin, CancellationToken ct) =>
-            {
-                await admin.DeleteJobRunAsync(runId, ct);
-                return Results.NoContent();
-            })
+        {
+            await admin.DeleteJobRunAsync(runId, ct);
+            return Results.NoContent();
+        })
             .WithName("DeleteJobRun")
             .WithSummary("Borrar una ejecución del historial")
             .WithDescription("Se borra con sus errores; las llamadas que hizo siguen en el registro de llamadas. 404 si ya no está y 409 si sigue en marcha. Solo administradores.")
@@ -255,6 +256,10 @@ internal static class AdminEndpoints
 
         return app;
     }
+
+
+    #endregion
+
 }
 
 internal sealed record SimulateLicenseEventRequest(Atilen.Application.Licensing.SimulatedLicenseEvent Event);
