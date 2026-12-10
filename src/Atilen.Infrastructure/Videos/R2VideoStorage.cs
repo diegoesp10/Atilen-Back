@@ -2,11 +2,11 @@ using System.Buffers;
 using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
-using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Amazon.S3.Transfer;
 using Atilen.Application.Abstractions.Videos;
+using Atilen.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -31,13 +31,11 @@ internal sealed partial class R2VideoStorage : IVideoStorage, IDisposable
         _r2 = storage.Value.R2;
         _videos = videos;
         _logger = logger;
-        var credentials = new BasicAWSCredentials(_r2.AccessKeyId.Trim(), _r2.SecretAccessKey.Trim());
-        var endpoint = _r2.Endpoint();
-        _https = endpoint.Scheme == Uri.UriSchemeHttps;
+        _https = _r2.Endpoint().Scheme == Uri.UriSchemeHttps;
         _prefix = _r2.KeyPrefix() ?? "";
-        _client = new AmazonS3Client(credentials, Config(endpoint));
+        _client = R2Clients.Create(_r2);
         // Firmar no hace ninguna petición: con otra dirección para el navegador (solo en pruebas) basta otro cliente.
-        _signer = new AmazonS3Client(credentials, Config(_r2.PublicEndpoint()));
+        _signer = R2Clients.Create(_r2, _r2.PublicEndpoint());
     }
 
     private string Bucket => _r2.Bucket.Trim();
@@ -205,19 +203,6 @@ internal sealed partial class R2VideoStorage : IVideoStorage, IDisposable
     private string WorkRoot => Path.GetFullPath(_videos.Value.Directory);
 
     private long PublishPartSize => (long)Math.Clamp(_r2.PublishPartSizeMb, 5, 512) * 1024 * 1024;
-
-    private static AmazonS3Config Config(Uri endpoint) => new()
-    {
-        ServiceURL = endpoint.ToString(),
-        // R2 firma con la región «auto»; las direcciones con el bucket en la ruta valen en R2 y en cualquier servidor S3.
-        AuthenticationRegion = "auto",
-        ForcePathStyle = true,
-        // Las sumas de comprobación que el SDK añade por defecto desde 2025 no las admiten todos los servidores S3: solo
-        // cuando la operación las exige.
-        RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
-        ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
-        Timeout = TimeSpan.FromMinutes(5),
-    };
 
     private string NewKey(VideoObjectName name) => _prefix + VideoKeys.New(name);
 

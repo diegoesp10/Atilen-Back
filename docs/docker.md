@@ -102,6 +102,12 @@ conviene que la API de Visual Studio lance también los scrapeos de actas.
 - Las claves de las notificaciones push (VAPID) las genera el script la primera vez en el `.env` del entorno, si
   faltan (publicación las trae en `.env.production`), y `compose.yaml` las pasa a la API con `TT_PUBLIC_URL` como
   contacto: ver [*Notificaciones push*](notificaciones-push.md).
+- Copias de seguridad: en piloto y publicación (y con `TT_BACKUP_ENABLED=true` en desarrollo con `-Database Local` y
+  datos falsos) el script añade `compose.backups.yaml`, que monta en `/backups` de la API la carpeta de las copias del
+  equipo (`C:\AtilenCopias\<Entorno>`, o `TT_BACKUP_DIRECTORY`), le da permiso a la cuenta del SQL Server de Windows,
+  genera la clave de cifrado la primera vez (publicación la trae en `.env.production`, como el token del bucket de
+  las copias, sin el que no arranca) y elige R2 o la carpeta según haya token. Con `-WithDatabase`, el SQL Server del
+  contenedor ve esa carpeta en `/var/opt/mssql/backup`. Ver [*Copias de seguridad*](copias-de-seguridad.md).
 - La primera vez, el script copia al volumen los escudos y fotos de `src/Atilen.Api/data` (nunca entran en la
   imagen). La base de desarrollo empieza vacía: la sincronización con futbolasturiano.es la llena sola al arrancar.
 

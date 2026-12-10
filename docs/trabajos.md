@@ -20,6 +20,8 @@ Todo lo que se hace solo son trabajos (la lista, en `Infrastructure/Jobs/JobCata
 | `license-renewals` | 1 día | Solo con la pasarela simulada: cobra (sin cobro real) las renovaciones que tocan |
 | `pass-payouts` | 5 min | Cobros de los clubes (ver [*Licencias, pases y cobros*](licencias-pases-y-cobros.md)) |
 | `real-data` | `RealData:CopyMinutes` (5 min) | Trae a la base del entorno lo nuevo de la base de datos reales |
+| `backup` | `Backup:IntervalHours` (6 h; a la hora si falla) | Copia de seguridad cifrada de las bases y los ficheros, en R2 o en otra carpeta; solo con `Backup:Enabled` (piloto y publicación). Ver [*Copias de seguridad*](copias-de-seguridad.md) |
+| `backup-restore-test` | Semanal (`Backup:RestoreTest`: domingos a las 5:00, hora de España) | Restaura la última copia en una base aparte, la comprueba y lo borra todo; avisa por correo si falla |
 | `video-transcode`, `video-analysis` | Externos | La compresión la ejecuta el servicio de vídeo y el análisis el trabajador de análisis desde el equipo con la GPU (el servicio abre y cierra su ejecución): una por vídeo comprimido o analizado; aquí solo se enseña su historial (sin horario ni lanzamiento a mano) |
 
 Los que descargan de webs (`football-data`, `official-sheets`, `weekly-sheets`, `match-officials`, `league-zones`,

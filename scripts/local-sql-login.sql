@@ -7,6 +7,9 @@
 USE [master];
 IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'atilen_app')
     CREATE LOGIN [atilen_app] WITH PASSWORD = N'CAMBIA-ESTA-CONTRASEÑA', CHECK_POLICY = ON, DEFAULT_DATABASE = [Atilen];
+-- Copias de seguridad (docs/copias-de-seguridad.md): la prueba de restauración crea una base aparte, la comprueba y la
+-- borra (copiar las bases ya lo puede db_owner).
+GRANT CREATE ANY DATABASE TO [atilen_app];
 GO
 USE [Atilen];
 IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'atilen_app')

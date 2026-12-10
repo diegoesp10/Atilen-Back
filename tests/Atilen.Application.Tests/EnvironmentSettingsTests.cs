@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Atilen.Application.Jobs;
 using Atilen.Application.Licensing;
 using Atilen.Application.Passes;
+using Atilen.Infrastructure.Backups;
 using Atilen.Infrastructure.Email;
 using Atilen.Infrastructure.FootballData;
 using Atilen.Infrastructure.Jobs;
@@ -291,6 +292,47 @@ public class EnvironmentSettingsTests
     public void Only_production_turns_off_the_simulated_pass_payments(string environment, bool simulated) =>
         Assert.Equal(simulated, Load(environment).GetSection(PassOptions.SectionName).Get<PassOptions>()!.SimulatedPayments);
 
+    // Copias de seguridad: en publicación y en el piloto, que ya tiene datos de clubes de verdad (con la base de datos
+    // reales); en desarrollo y datos falsos, solo si se encienden con TT_BACKUP_ENABLED en su .env. Los secretos nunca
+    // van en el repositorio.
+    [Theory]
+    [InlineData("Development", false)]
+    [InlineData("FakeDatos", false)]
+    [InlineData("Pilot", true)]
+    [InlineData("Production", true)]
+    public void Pilot_and_production_back_up_their_data(string environment, bool enabled)
+    {
+        var configuration = Load(environment);
+        var backup = Backup(configuration);
+        var scheduler = Scheduler(configuration);
+
+        Assert.Equal(enabled, backup.Enabled);
+        Assert.Equal(enabled, backup.IncludeRealData);
+        Assert.Equal(enabled, scheduler.Get(JobNames.Backup).Enabled);
+        Assert.Equal(enabled, scheduler.Get(JobNames.BackupRestoreTest).Enabled);
+        Assert.Equal(["data"], backup.Files);
+        Assert.Equal(["data/videos"], backup.ExcludeFiles);
+        Assert.Equal("", backup.EncryptionKey + backup.Store.R2.AccessKeyId + backup.Store.R2.SecretAccessKey);
+        if (!enabled) return;
+
+        Assert.Equal(TimeSpan.FromHours(6), scheduler.Get(JobNames.Backup).Interval);
+        Assert.Equal("Los domingo a las 5:00", scheduler.Get(JobNames.BackupRestoreTest).Weekly!.Describe());
+    }
+
+    [Fact]
+    public void Production_keeps_its_copies_in_the_eu_backups_bucket()
+    {
+        var backup = Backup(Load("Production"));
+
+        Assert.Equal(BackupOptions.R2Store, backup.Store.Provider);
+        Assert.Equal("atilen-copias", backup.Store.R2.Bucket);
+        Assert.Equal("eu", backup.Store.R2.Jurisdiction);
+        Assert.Equal("", backup.Store.R2.KeyPrefix());
+        // Las carpetas, la clave de cifrado y la del bucket llegan por compose.backups.yaml y .env.production: sin ellas
+        // no arranca.
+        Assert.NotNull(backup.Problem(production: true));
+    }
+
     private const string Api = "Atilen.Api";
     private const string VideoService = "Atilen.Videos";
     private const string AnalysisWorker = "Atilen.AnalysisWorker";
@@ -322,5 +364,9 @@ public class EnvironmentSettingsTests
         configuration.GetSection(FootballDataOptions.SectionName).Get<FootballDataOptions>()!,
         configuration.GetSection(OfficialSheetOptions.SectionName).Get<OfficialSheetOptions>()!,
         configuration.GetValue<bool>("RealData:Ingest"),
-        configuration.GetSection(LicensingOptions.SectionName).Get<LicensingOptions>()!);
+        configuration.GetSection(LicensingOptions.SectionName).Get<LicensingOptions>()!,
+        Backup(configuration));
+
+    private static BackupOptions Backup(IConfiguration configuration) =>
+        configuration.GetSection(BackupOptions.SectionName).Get<BackupOptions>()!;
 }

@@ -5,6 +5,7 @@
 #                                                                          fichero, sin tocar nada.
 #   .\infra\r2\Set-R2Lifecycle.ps1 -Bucket atilen-videos-pruebas           Las aplica (pide confirmación) y comprueba
 #                                                                          que el bucket ha quedado igual que el fichero.
+#   .\infra\r2\Set-R2Lifecycle.ps1 -Bucket atilen-copias                   Las del bucket de las copias de seguridad.
 # Necesita un token de la API de Cloudflare con el permiso «Workers R2 Storage Write» (para -WhatIf basta «Read») en
 # CLOUDFLARE_API_TOKEN; si no está, lo pide sin enseñarlo, y no se guarda en ningún sitio. No vale la clave S3 del servicio
 # de vídeo, y así tiene que seguir: esa solo lee y escribe archivos, nunca la configuración del bucket.
@@ -29,8 +30,11 @@ $desiredJson = [IO.File]::ReadAllText($rulesFile, [Text.Encoding]::UTF8)
 $desired = @(($desiredJson | ConvertFrom-Json).rules)
 
 # La app es la única que borra vídeos: con una regla que borrara archivos, la base y el espacio de cada club contarían
-# vídeos que ya no están.
-if ($desired | Where-Object { $_.deleteObjectsTransition }) {
+# vídeos que ya no están. Solo el bucket de las copias de seguridad (Backup:Store:R2:Bucket de la API) borra por reglas:
+# cada copia, cuando pasa su tiempo (docs/copias-de-seguridad.md).
+$apiSettings = (Resolve-Path (Join-Path $PSScriptRoot '..\..\src\Atilen.Api\appsettings.json')).Path
+$backupBucket = ([IO.File]::ReadAllText($apiSettings, [Text.Encoding]::UTF8) | ConvertFrom-Json).Backup.Store.R2.Bucket
+if ($Bucket -ne $backupBucket -and ($desired | Where-Object { $_.deleteObjectsTransition })) {
     throw "$Bucket.lifecycle.json tiene una regla que borra archivos, y los vídeos solo los borra la app."
 }
 

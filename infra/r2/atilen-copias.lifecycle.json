@@ -1,0 +1,28 @@
+{
+  "rules": [
+    {
+      "id": "subidas-sin-terminar",
+      "enabled": true,
+      "conditions": { "prefix": "" },
+      "abortMultipartUploadsTransition": { "condition": { "type": "Age", "maxAge": 86400 } }
+    },
+    {
+      "id": "recientes-7-dias",
+      "enabled": true,
+      "conditions": { "prefix": "recientes/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 604800 } }
+    },
+    {
+      "id": "semanales-8-semanas",
+      "enabled": true,
+      "conditions": { "prefix": "semanales/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 4838400 } }
+    },
+    {
+      "id": "mensuales-13-meses",
+      "enabled": true,
+      "conditions": { "prefix": "mensuales/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 34560000 } }
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 using Atilen.Application.Abstractions.Videos;
+using Atilen.Infrastructure.Storage;
 using Microsoft.Extensions.Options;
 
 namespace Atilen.Infrastructure.Videos;
@@ -19,17 +20,9 @@ public sealed class VideoStorageOptions
     public string? Problem(int chunkSizeMb)
     {
         var r2 = R2;
-        if (string.IsNullOrWhiteSpace(r2.ServiceUrl) && string.IsNullOrWhiteSpace(r2.AccountId))
-            return "falta Videos:Storage:R2:AccountId, el id de la cuenta de Cloudflare";
-        if (!string.IsNullOrWhiteSpace(r2.ServiceUrl) && !Uri.TryCreate(r2.ServiceUrl.Trim(), UriKind.Absolute, out _))
-            return "Videos:Storage:R2:ServiceUrl no es una dirección válida";
+        if (r2.Problem("Videos:Storage:R2") is { } problem) return problem;
         if (!string.IsNullOrWhiteSpace(r2.PublicServiceUrl) && !Uri.TryCreate(r2.PublicServiceUrl.Trim(), UriKind.Absolute, out _))
             return "Videos:Storage:R2:PublicServiceUrl no es una dirección válida";
-        if (string.IsNullOrWhiteSpace(r2.Bucket)) return "falta Videos:Storage:R2:Bucket, el nombre del bucket";
-        if (r2.KeyPrefix() is null)
-            return "Videos:Storage:R2:Prefix solo admite minúsculas, números y guiones, con «/» entre carpetas (por ejemplo «fakedatos»)";
-        if (string.IsNullOrWhiteSpace(r2.AccessKeyId) || string.IsNullOrWhiteSpace(r2.SecretAccessKey))
-            return "faltan Videos:Storage:R2:AccessKeyId y SecretAccessKey, la clave de acceso al bucket (user-secrets o variables de entorno)";
         // R2, como S3, pide que cada parte de una subida por partes mida al menos 5 MiB (menos la última): cada trozo de la
         // subida es una parte.
         if (chunkSizeMb < 5) return "con R2, Videos:ChunkSizeMb tiene que ser de 5 o más (cada trozo es una parte de la subida a R2)";
@@ -46,30 +39,11 @@ internal sealed class VideoStorageOptionsValidator(IOptions<VideoOptions> videos
             : ValidateOptionsResult.Success;
 }
 
-public sealed class R2StorageOptions
+// El bucket de los vídeos, con lo que solo les toca a ellos: los enlaces firmados y la subida por partes.
+public sealed class R2StorageOptions : R2BucketOptions
 {
-    // Id de la cuenta de Cloudflare: la dirección del bucket es https://<cuenta>[.<jurisdicción>].r2.cloudflarestorage.com.
-    public string AccountId { get; set; } = "";
-
-    // "eu" para un bucket creado con la jurisdicción de la Unión Europea (los datos no salen de la UE); vacío si no tiene.
-    // Se elige al crear el bucket y no se puede cambiar.
-    public string Jurisdiction { get; set; } = "eu";
-
-    public string Bucket { get; set; } = "";
-
-    // Carpeta del entorno dentro del bucket (development, fakedatos, pilot): varios entornos pueden compartir uno sin
-    // verse. Cada entorno solo lee, lista y borra lo de su carpeta, así que la revisión del almacén de uno nunca toma los
-    // vídeos de otro por sobrantes. Vacío: todo el bucket es de este entorno (producción, con su propio bucket).
-    public string Prefix { get; set; } = "";
-
-    public string AccessKeyId { get; set; } = "";
-
-    public string SecretAccessKey { get; set; } = "";
-
-    // Solo para probar con otro servidor compatible con S3: la dirección con la que el servicio llega a él y, si el
-    // navegador lo ve con otra (otro equipo, otro puerto), la que va en los enlaces firmados.
-    public string ServiceUrl { get; set; } = "";
-
+    // Si el navegador ve el servidor de pruebas con otra dirección (otro equipo, otro puerto), la que va en los enlaces
+    // firmados.
     public string PublicServiceUrl { get; set; } = "";
 
     // Lo que vale el enlace firmado con el que el navegador ve o descarga un vídeo directamente desde R2: tiene que cubrir un
@@ -79,22 +53,5 @@ public sealed class R2StorageOptions
     // Partes en que se sube a R2 el vídeo comprimido.
     public int PublishPartSizeMb { get; set; } = 64;
 
-    public Uri Endpoint()
-    {
-        if (!string.IsNullOrWhiteSpace(ServiceUrl)) return new Uri(ServiceUrl.Trim());
-        var jurisdiction = string.IsNullOrWhiteSpace(Jurisdiction) ? "" : $".{Jurisdiction.Trim().ToLowerInvariant()}";
-        return new Uri($"https://{AccountId.Trim()}{jurisdiction}.r2.cloudflarestorage.com");
-    }
-
     public Uri PublicEndpoint() => string.IsNullOrWhiteSpace(PublicServiceUrl) ? Endpoint() : new Uri(PublicServiceUrl.Trim());
-
-    // Lo que va delante de cada clave («fakedatos/»); "" sin carpeta y null si Prefix no vale.
-    public string? KeyPrefix()
-    {
-        var prefix = (Prefix ?? "").Trim().Trim('/');
-        if (prefix.Length == 0) return "";
-        return prefix.Length <= 60 && VideoKeys.IsSafe(prefix) && prefix.Split('/').All(part => part.All(c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'z' or '-'))
-            ? prefix + "/"
-            : null;
-    }
 }

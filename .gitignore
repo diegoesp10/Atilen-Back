@@ -40,3 +40,6 @@ data/
 
 # Salidas de entrenamiento de Ultralytics (pesos y conjuntos de datos locales)
 runs/
+
+# --- Copias de seguridad (compose.production.yaml, carpeta por defecto de TT_BACKUP_MOUNT) ---
+/copias/

@@ -4,6 +4,7 @@ using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Auth;
 using Atilen.Application.Auth.PasswordReset;
 using Atilen.Application.Auth.Verification;
+using Atilen.Application.Backups;
 using Atilen.Application.Reschedules;
 using FluentValidation;
 
@@ -67,6 +68,8 @@ internal static class EmailSamples
         ("Contraseña nueva", Sample(PasswordResetEmails.Link(to, link($"{PasswordResetEmails.ResetPath}#prueba"), PasswordPolicy.ResetLinkLifetime))),
         ("Contraseña cambiada", Sample(PasswordResetEmails.Changed(to, now, link(PasswordResetEmails.ForgotPath), withLink: true))),
         ("Cambio de horario a la federación", Sample(RescheduleEmails.Sample(to, now))),
+        ("Copia de seguridad fallida (al administrador)", Sample(BackupEmails.Failed(to, BackupFailureKind.Backup, now,
+            ["atilen_Piloto: no se ha podido hacer la copia (el disco del servidor está lleno)."], link(NotifyBackupFailureHandler.JobsPath)))),
     ];
 
     private static EmailMessage Sample(EmailMessage message) => message with { Subject = "Prueba · " + message.Subject };

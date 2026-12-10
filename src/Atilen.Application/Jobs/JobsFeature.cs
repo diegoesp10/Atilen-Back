@@ -49,6 +49,12 @@ public static class JobNames
 
     // También del servicio de vídeo: una ejecución por vídeo analizado con Atilen.Analisis.
     public const string VideoAnalysis = "video-analysis";
+
+    // Copia de seguridad cifrada de las bases y los ficheros, fuera del servidor (docs/copias-de-seguridad.md).
+    public const string Backup = "backup";
+
+    // Prueba de que la última copia se puede restaurar: la restaura en una base aparte, la comprueba y la borra.
+    public const string BackupRestoreTest = "backup-restore-test";
 }
 
 public static class JobRunStatus

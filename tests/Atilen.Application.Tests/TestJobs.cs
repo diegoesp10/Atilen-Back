@@ -1,5 +1,6 @@
 using Atilen.Application.Jobs;
 using Atilen.Application.Licensing;
+using Atilen.Infrastructure.Backups;
 using Atilen.Infrastructure.FootballData;
 using Atilen.Infrastructure.Jobs;
 using Atilen.Infrastructure.OfficialSheets.Asturfutbol;
@@ -20,13 +21,15 @@ internal static class TestJobs
         FootballDataOptions football,
         OfficialSheetOptions sheets,
         bool ingest = true,
-        LicensingOptions? licensing = null) => new(
+        LicensingOptions? licensing = null,
+        BackupOptions? backup = null) => new(
         Options.Create(football),
         Options.Create(sheets),
         Options.Create(licensing ?? new LicensingOptions()),
         Options.Create(new RealDataOptions { Ingest = ingest }),
         Options.Create(new Atilen.Application.Abstractions.Videos.VideoAnalysisOptions()),
         Options.Create(new Atilen.Infrastructure.Grounds.GroundOptions()),
+        Options.Create(backup ?? new BackupOptions()),
         new Lease(ingest, ingest),
         new TestEnvironment(),
         scopes,
@@ -42,6 +45,7 @@ internal static class TestJobs
         Options.Create(new RealDataOptions { Ingest = true }),
         Options.Create(new Atilen.Application.Abstractions.Videos.VideoAnalysisOptions()),
         Options.Create(new Atilen.Infrastructure.Grounds.GroundOptions()),
+        Options.Create(new BackupOptions()),
         new Lease(true, false),
         new TestEnvironment(),
         scopes,

@@ -78,6 +78,7 @@ administración); el resto de rutas está en la referencia de `/docs`.
 - [Trabajos en segundo plano](docs/trabajos.md): el planificador, cada trabajo y la página /jobs
 - [Vídeos de partido](docs/videos.md): subida, compresión, reproducción, espacio y el análisis con el Ojeador
 - [Docker](docs/docker.md): imágenes, compose de cada entorno y Start-Docker.ps1
+- [Copias de seguridad](docs/copias-de-seguridad.md): qué se copia, cifrado, retención, prueba semanal de restauración y cómo restaurar
 - [Configuración y secretos](docs/configuracion.md): dónde está la configuración de cada entorno, los datos reales compartidos y las claves
 - [Migraciones y tests](docs/migraciones-y-tests.md): cómo se crean y prueban las migraciones y qué cubren los tests
 - [Errores](docs/errores.md): códigos de error y sus mensajes en base de datos

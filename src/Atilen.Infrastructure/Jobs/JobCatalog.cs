@@ -1,5 +1,8 @@
+using System.Globalization;
 using Atilen.Application.Jobs;
 using Atilen.Application.Licensing;
+using Atilen.Domain.Common;
+using Atilen.Infrastructure.Backups;
 using Atilen.Infrastructure.FootballData;
 using Atilen.Infrastructure.FootballData.FutbolAsturiano;
 using Atilen.Infrastructure.OfficialSheets.Asturfutbol;
@@ -17,12 +20,15 @@ internal static class JobCatalog
         IOptions<RealDataOptions> realData,
         IOptions<Atilen.Application.Abstractions.Videos.VideoAnalysisOptions> analysis,
         IOptions<Atilen.Infrastructure.Grounds.GroundOptions> grounds,
+        IOptions<BackupOptions> backup,
         IRealDataLease lease)
     {
         var footballMinutes = football.Value.SyncIntervalMinutes;
         var sheetMinutes = sheets.Value.BackgroundScanMinutes;
         var ingest = lease.CanIngest;
         var weeklyDays = sheets.Value.WeeklyQueueDays;
+        var copies = backup.Value;
+        var restoreTest = copies.Enabled && copies.RestoreTest.Enabled;
         JobDefinition[] definitions =
         [
             new(JobNames.FootballData,
@@ -157,7 +163,23 @@ internal static class JobCatalog
                 TimeSpan.Zero,
                 analysis.Value.Enabled,
                 External: true),
+            new(JobNames.Backup,
+                "Copia de seguridad",
+                $"Copia completa de la base del entorno{(copies.IncludeRealData ? " y la de datos reales" : "")} y de los ficheros (escudos, fotos, documentos y claves), comprimida y cifrada, en {BackupStoreLabel(copies.Store)}. Se guardan las de los últimos 7 días, una por semana durante 8 semanas y una por mes durante 13 meses; si falla, se reintenta a la hora y avisa por correo.",
+                copies.Enabled ? copies.Interval : null,
+                TimeSpan.FromMinutes(2),
+                copies.Enabled),
+            new(JobNames.BackupRestoreTest,
+                "Prueba de restauración de la copia",
+                "Baja la última copia del almacén, la restaura en una base aparte (<base>_PruebaCopia), la comprueba con DBCC CHECKDB y frente a su índice (tablas, filas y última migración), cuenta los ficheros y lo borra todo al acabar. Si falla, avisa por correo.",
+                restoreTest ? TimeSpan.FromDays(7) : null,
+                TimeSpan.FromMinutes(15),
+                restoreTest,
+                restoreTest ? new WeeklySlot(copies.RestoreTest.Day, TimeOnly.Parse(copies.RestoreTest.At, CultureInfo.InvariantCulture), SpainTime.Zone) : null),
         ];
         return definitions;
     }
+
+    private static string BackupStoreLabel(BackupStoreOptions store) =>
+        store.Provider == BackupOptions.R2Store ? $"Cloudflare R2 (bucket {store.R2.Bucket}, UE)" : $"la carpeta {store.Folder}";
 }

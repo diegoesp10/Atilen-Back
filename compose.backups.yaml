@@ -1,0 +1,25 @@
+# Copias de seguridad (docs/copias-de-seguridad.md): Start-Docker.ps1 añade este fichero en Pilot y Production, y en
+# Development (con -Database Local) y FakeDatos si su .env lleva TT_BACKUP_ENABLED=true. Cada pocas horas la API copia
+# su base (y la de datos reales en Pilot y Production) y sus ficheros, lo comprime, lo cifra con TT_BACKUP_KEY y lo
+# guarda en R2 (bucket atilen-copias, en la UE) o en otra carpeta; cada domingo prueba que la última copia se restaura.
+# La carpeta de las copias (TT_BACKUP_MOUNT, en el equipo) se monta en /backups: SQL Server escribe y lee ahí los .bak
+# (en su ruta, TT_BACKUP_SQL_DIRECTORY) y la API los cifra y los sube. Al acabar cada copia se queda vacía.
+services:
+  api:
+    environment:
+      Backup__Enabled: "true"
+      Backup__WorkDirectory: /backups
+      Backup__SqlDirectory: "${TT_BACKUP_SQL_DIRECTORY:?Falta TT_BACKUP_SQL_DIRECTORY: arranca con Start-Docker.ps1}"
+      # Clave de cifrado de las copias (32 bytes en base64). Sin ella no se puede leer ninguna: guárdala también fuera del
+      # equipo, en el gestor de contraseñas.
+      Backup__EncryptionKey: "${TT_BACKUP_KEY:?Falta TT_BACKUP_KEY: arranca con Start-Docker.ps1 (la genera la primera vez)}"
+      # A quién se avisa por correo si una copia o su prueba fallan (vacío: solo queda en /jobs).
+      Backup__AlertEmail: "${TT_BACKUP_ALERT_EMAIL:-}"
+      # r2 con la clave del token del bucket de las copias (TT_BACKUP_R2_*); si no, folder (/backups/almacen, en el mismo
+      # equipo: no sirve si se pierde el equipo). Publicación solo arranca con r2.
+      Backup__Store__Provider: "${TT_BACKUP_STORE:-folder}"
+      Backup__Store__Folder: /backups/almacen
+      Backup__Store__R2__AccessKeyId: "${TT_BACKUP_R2_ACCESS_KEY_ID:-}"
+      Backup__Store__R2__SecretAccessKey: "${TT_BACKUP_R2_SECRET_ACCESS_KEY:-}"
+    volumes:
+      - "${TT_BACKUP_MOUNT:?Falta TT_BACKUP_MOUNT: arranca con Start-Docker.ps1}:/backups"

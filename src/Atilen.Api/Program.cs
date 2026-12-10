@@ -3,14 +3,22 @@ using Atilen.Api.Extensions;
 using Atilen.Application;
 using Atilen.Hosting;
 using Atilen.Infrastructure;
+using Atilen.Infrastructure.Backups;
 using Atilen.Infrastructure.Identity;
 using Atilen.Repository;
 
-var builder = WebApplication.CreateBuilder(args);
+// «copias listar | probar | restaurar …»: las copias de seguridad desde la línea de órdenes, con la configuración del
+// entorno y sin arrancar la API (docs/copias-de-seguridad.md).
+if (BackupCommandLine.Handles(args))
+{
+    var tools = CreateBuilder([]);
+    tools.Logging.SetMinimumLevel(LogLevel.Warning);
+    tools.Services.AddBackupTools(tools.Configuration);
+    await using var cli = tools.Build();
+    return await BackupCommandLine.RunAsync(cli.Services, args, Console.Out);
+}
 
-// .NET solo lee los user-secrets en Development; FakeDatos usa los mismos (la contraseña del administrador).
-if (builder.Environment.IsEnvironment(HostEnvironmentExtensions.FakeDatos))
-    builder.Configuration.AddUserSecrets<Program>(optional: true);
+var builder = CreateBuilder(args);
 
 builder.Services
     .AddApplication()
@@ -75,3 +83,14 @@ app.MapAtilenEndpoints();
 app.MapHealthChecks("/api/health").ExcludeFromDescription();
 
 app.Run();
+return 0;
+
+static WebApplicationBuilder CreateBuilder(string[] args)
+{
+    var builder = WebApplication.CreateBuilder(args);
+
+    // .NET solo lee los user-secrets en Development; FakeDatos usa los mismos (la contraseña del administrador).
+    if (builder.Environment.IsEnvironment(HostEnvironmentExtensions.FakeDatos))
+        builder.Configuration.AddUserSecrets<Program>(optional: true);
+    return builder;
+}

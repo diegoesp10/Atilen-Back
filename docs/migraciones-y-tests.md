@@ -14,7 +14,10 @@ dotnet test                       # tests/Atilen.Domain.Tests y tests/Atilen.App
 
 GitHub Actions pasa los mismos tests en cada push y en cada pull request (`.github/workflows/tests.yml`: restaurar,
 compilar en Release y `dotnet test`). Los tests de SQL Server se quedan omitidos allí, como en cualquier máquina sin
-`TT_RUN_LOCAL_SQL_TESTS=1`; si algo falla, los resultados `.trx` quedan como artefacto de la ejecución.
+`TT_RUN_LOCAL_SQL_TESTS=1`; si algo falla, los resultados `.trx` quedan como artefacto de la ejecución. Las de las
+copias de seguridad (`tests/Atilen.Application.Tests/Backups`) prueban el cifrado, la retención y las reglas del
+bucket, el archivo de ficheros y la configuración; `BackupSqlTests`, con SQL Server local, el ciclo entero en una base
+y unas carpetas solo suyas (da permiso a la cuenta de servicio de SQL Server en la carpeta temporal con `icacls`).
 
 **Versiones de los paquetes**: todas en `Directory.Packages.props` (gestión central de NuGet) y fijas; los `.csproj`
 solo dicen qué paquete usan, sin versión. Los de .NET 10 comparten `DotNetPackagesVersion`. Nada de versiones flotantes
@@ -29,7 +32,9 @@ Studio los DLL de su `bin` quedan bloqueados: los dos contextos tienen fábrica 
 `--startup-project src/Atilen.Infrastructure` sin compilar la API ni parar el depurador (la cadena sale de
 `ConnectionStrings__Default` / `ConnectionStrings__RealData` o, sin ellas, de las bases locales de desarrollo).
 
-Las migraciones son de SQL Server (`InitialCreate` recrea todo el esquema desde cero). Para empezar de cero basta con
+Las migraciones son de SQL Server (`InitialCreate` recrea todo el esquema desde cero). Las dos `SimpleRecovery` pasan
+cada base a recuperación SIMPLE y recogen una vez su registro (ver [*Copias de seguridad*](copias-de-seguridad.md#modo-de-recuperación)):
+`ALTER DATABASE` no admite transacción, así que van con `suppressTransaction`. Para empezar de cero basta con
 borrar la base de datos: al arrancar se vuelve a crear, migrar y sincronizar. Los tests del analizador de vídeo van
 aparte, con Python: `uv run pytest` en `src/Atilen.Analisis`.
 

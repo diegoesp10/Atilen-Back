@@ -2,6 +2,8 @@
 # src/Atilen.Api/appsettings.{Entorno}.json (y src/Atilen.Videos/appsettings.{Entorno}.json); los compose y
 # los .env solo llevan lo de Docker y los secretos.
 # Todos los entornos comparten la base de datos reales, atilen_DatosReales, en el mismo SQL Server que su base.
+# Piloto y publicación hacen copias de seguridad (compose.backups.yaml, docs/copias-de-seguridad.md); desarrollo
+# (-Database Local) y datos falsos, solo con TT_BACKUP_ENABLED=true en su .env.
 #   -Environment Development  (por defecto) API en Development; genera .env.development la primera vez y, si no
 #                             está ahí, toma la contraseña de /jobs de los user-secrets del proyecto.
 #   -Database Local           solo en Development: el SQL Server de Windows del equipo (la base de Visual Studio) con
@@ -237,6 +239,53 @@ if ($Environment -in 'Pilot', 'FakeDatos') {
     $env:TT_REAL_DB_CONNECTION = "Server=host.docker.internal,1433;Database=atilen_DatosReales;User Id=atilen_app;Password=$localPassword;TrustServerCertificate=True;Encrypt=True"
     if (docker ps -q --filter 'name=^atilen-db$') { Invoke-Native { docker stop atilen-db | Out-Null } 'No se pudo parar atilen-db.' }
     Write-Host "Base de datos ${databaseLabel}: $ownDatabase (SQL Server de Windows del equipo)" -ForegroundColor Cyan
+}
+
+# Copias de seguridad (compose.backups.yaml; docs/copias-de-seguridad.md): siempre en piloto y publicación; en desarrollo
+# (con -Database Local) y datos falsos, si su .env lleva TT_BACKUP_ENABLED=true. La carpeta de las copias es de este
+# equipo (TT_BACKUP_DIRECTORY; por defecto C:\AtilenCopias\<Entorno>): ahí escribe SQL Server los .bak y la API los cifra
+# y los sube. La clave de cifrado se genera la primera vez (salvo en publicación, que la trae su .env).
+$backups = $Environment -in 'Pilot', 'Production' -or $settings['TT_BACKUP_ENABLED'] -eq 'true'
+if ($backups -and $Environment -eq 'Development' -and $Database -ne 'Local') {
+    Write-Host 'Copias de seguridad: solo con -Database Local (el SQL Server del contenedor no ve la carpeta de las copias).' -ForegroundColor Yellow
+    $backups = $false
+}
+if ($backups) {
+    if (-not $settings['TT_BACKUP_KEY']) {
+        if ($Environment -eq 'Production') { throw "Falta TT_BACKUP_KEY en ${envFile}: la clave de cifrado de las copias (32 bytes en base64; mira .env.example)." }
+        $keyBytes = New-Object byte[] 32
+        [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($keyBytes)
+        $settings['TT_BACKUP_KEY'] = [Convert]::ToBase64String($keyBytes)
+        Add-Content -LiteralPath $envFile -Value "TT_BACKUP_KEY=$($settings['TT_BACKUP_KEY'])" -Encoding ascii
+        Write-Host "Añadida a $envFile la clave de cifrado de las copias (TT_BACKUP_KEY). Guárdala también fuera de este equipo, en el gestor de contraseñas: sin ella no se puede leer ninguna copia." -ForegroundColor Yellow
+    }
+    $hasR2 = [bool]($settings['TT_BACKUP_R2_ACCESS_KEY_ID'] -and $settings['TT_BACKUP_R2_SECRET_ACCESS_KEY'])
+    if ($Environment -eq 'Production' -and -not $hasR2) {
+        throw "Faltan TT_BACKUP_R2_ACCESS_KEY_ID y TT_BACKUP_R2_SECRET_ACCESS_KEY en ${envFile}: en publicación las copias van al bucket atilen-copias de R2 (mira .env.example)."
+    }
+    $env:TT_BACKUP_STORE = if ($hasR2) { 'r2' } else { 'folder' }
+    $backupFolder = if ($settings['TT_BACKUP_DIRECTORY']) { $settings['TT_BACKUP_DIRECTORY'] } else { "C:\AtilenCopias\$Environment" }
+    New-Item -ItemType Directory -Force -Path $backupFolder | Out-Null
+    $env:TT_BACKUP_MOUNT = $backupFolder
+    if ($Environment -eq 'Production') {
+        # Con el perfil "database", el SQL Server del contenedor la ve en /var/opt/mssql/backup; con uno externo, en la ruta
+        # que tenga allí (TT_BACKUP_SQL_DIRECTORY del .env).
+        $env:TT_BACKUP_SQL_DIRECTORY = if ($WithDatabase) { '/var/opt/mssql/backup' } else { $settings['TT_BACKUP_SQL_DIRECTORY'] }
+        if (-not $env:TT_BACKUP_SQL_DIRECTORY) { throw "Falta TT_BACKUP_SQL_DIRECTORY en ${envFile}: la carpeta de las copias vista por el SQL Server externo." }
+    } else {
+        # El SQL Server de Windows del equipo escribe y lee los .bak con su cuenta de servicio.
+        $env:TT_BACKUP_SQL_DIRECTORY = $backupFolder
+        $ErrorActionPreference = 'Continue'
+        icacls $backupFolder /grant 'NT SERVICE\MSSQLSERVER:(OI)(CI)M' 2>$null | Out-Null
+        $granted = $LASTEXITCODE -eq 0
+        $ErrorActionPreference = 'Stop'
+        if (-not $granted) {
+            Write-Host "Copias de seguridad: no se ha podido dar permiso a SQL Server (NT SERVICE\MSSQLSERVER) en $backupFolder; dáselo a mano o las copias fallarán." -ForegroundColor Yellow
+        }
+    }
+    $compose += @('-f', 'compose.backups.yaml')
+    $where = if ($hasR2) { 'R2 (bucket atilen-copias, UE)' } else { "$backupFolder\almacen, en este mismo equipo (para guardarlas fuera, TT_BACKUP_R2_* en $envFile)" }
+    Write-Host "Copias de seguridad: cada 6 h en $where" -ForegroundColor Cyan
 }
 
 # Una imagen detrás de otra: a la vez, los dos «dotnet publish» y los contenedores en marcha agotan la memoria de la

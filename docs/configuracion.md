@@ -103,6 +103,10 @@ dotnet user-secrets set "Jwt:Key" "una-clave-larga-y-aleatoria" --project src/At
   de la sesión llegue a `/api/auth` desde otro puerto.
 - `Email:*` (el correo: carpeta de pruebas o SMTP) y `DataProtection:KeysDirectory` (las claves que firman el enlace de
   la contraseña nueva): ver [*Correo*](correo.md).
+- `Backup:*` (las copias de seguridad: cada cuánto, las carpetas, qué ficheros, la prueba semanal y el almacén) y
+  `ConnectionStrings:Backup` (opcional, un login aparte para copiar y restaurar): ver [*Copias de seguridad*](copias-de-seguridad.md).
+  Encendidas en Pilot y Production; mal configuradas la API no arranca, y Production no arranca sin ellas ni fuera de
+  R2. La clave de cifrado (`TT_BACKUP_KEY`) y la del bucket (`TT_BACKUP_R2_*`) son secretos del `.env`.
 - `WebPush:*`: las claves VAPID y el contacto (secretos: ver [*Notificaciones push*](notificaciones-push.md)), `TimeToLiveHours` (24) y
   `MaxAgeHours` (12). `AllowedHosts` (los servicios push admitidos) está en `PushOptions`: lo que se ponga en la
   configuración se añade a esa lista.

@@ -25,5 +25,12 @@
   detección de reutilización, `AuthSessions` en Infrastructure/Identity); la huella de la contraseña (`sst`) sigue
   cortando al momento los tokens de antes de cambiarla. La contraseña olvidada se recupera con un enlace al correo
   ([*Correo*](correo.md)).
+- **Copias de seguridad** (10-12-2026; [*Copias de seguridad*](copias-de-seguridad.md)): completas cada 6 h, cifradas
+  por la propia API y guardadas fuera del servidor (bucket `atilen-copias` de R2, en la UE), con una prueba de
+  restauración automática cada semana. Las bases pasan a recuperación SIMPLE: sin copias del registro de transacciones,
+  lo más que se perdería son esas 6 h, a cambio de no tener que vigilar el registro (con FULL crecía sin parar).
+  Production no arranca sin ellas. Falta crear el bucket y su token, aplicarle sus reglas
+  (`.\infra\r2\Set-R2Lifecycle.ps1 -Bucket atilen-copias`) y el bloqueo de objetos, y que un monitor externo vigile
+  `/api/health`.
 - **Infra**: eventos de dominio con outbox (ya hay punto de extensión en `AppDbContext.SaveChangesAsync`) y, con varias
   instancias, contadores del límite de llamadas compartidos (Redis).

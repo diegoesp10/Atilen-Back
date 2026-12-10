@@ -50,6 +50,9 @@ services:
     mem_limit: "${TT_SQL_CONTAINER_MEMORY:-2560m}"
     volumes:
       - sql-data:/var/opt/mssql
+      # La carpeta de las copias de seguridad (compose.backups.yaml): aquí escribe y lee SQL Server los .bak, que la API
+      # ve en /backups.
+      - "${TT_BACKUP_MOUNT:-./copias}:/var/opt/mssql/backup"
     networks:
       - atilen
     healthcheck:

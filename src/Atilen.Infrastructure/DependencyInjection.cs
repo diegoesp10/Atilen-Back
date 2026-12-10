@@ -1,4 +1,5 @@
 using Atilen.Application.Licensing;
+using Atilen.Infrastructure.Backups;
 using Atilen.Infrastructure.Licensing;
 using Atilen.Infrastructure.Persistence;
 using Atilen.Infrastructure.RealData;
@@ -26,6 +27,10 @@ public static class DependencyInjection
     {
         services.AddInfrastructureCore(configuration);
         services.AddBackgroundWork();
+
+        // Copias de seguridad de las bases y los ficheros, su prueba semanal de restauración y su estado en /api/health.
+        // Mal configuradas no arranca, y en Production son obligatorias (docs/copias-de-seguridad.md).
+        services.AddBackups(configuration);
 
         // Solo en la API, la única que cobra licencias: con la pasarela mal configurada no arranca (mejor eso que descubrirlo
         // con el primer pago o con los avisos de Stripe rechazados), y en Production solo con Stripe en modo real.

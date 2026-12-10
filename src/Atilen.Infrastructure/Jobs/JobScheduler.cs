@@ -36,6 +36,7 @@ internal sealed class JobScheduler
         IOptions<RealDataOptions> realData,
         IOptions<Atilen.Application.Abstractions.Videos.VideoAnalysisOptions> analysis,
         IOptions<Atilen.Infrastructure.Grounds.GroundOptions> grounds,
+        IOptions<Atilen.Infrastructure.Backups.BackupOptions> backup,
         IRealDataLease lease,
         IHostEnvironment environment,
         IServiceScopeFactory scopes,
@@ -50,7 +51,7 @@ internal sealed class JobScheduler
         _clock = clock;
         _logger = logger;
 
-        var definitions = JobCatalog.Build(football, sheets, licensing, realData, analysis, grounds, lease);
+        var definitions = JobCatalog.Build(football, sheets, licensing, realData, analysis, grounds, backup, lease);
         _slots = definitions.ToDictionary(d => d.Name, d => new Slot(d));
     }
 
