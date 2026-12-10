@@ -239,8 +239,12 @@ if ($Environment -in 'Pilot', 'FakeDatos') {
     Write-Host "Base de datos ${databaseLabel}: $ownDatabase (SQL Server de Windows del equipo)" -ForegroundColor Cyan
 }
 
+# Una imagen detrás de otra: a la vez, los dos «dotnet publish» y los contenedores en marcha agotan la memoria de la
+# máquina de WSL de Docker Desktop (6 GB en .wslconfig) y el montaje se queda colgado (10-12-2026).
 if (-not $SkipBuild) {
-    Invoke-Native { docker @compose build api videos } 'No se pudieron construir las imágenes de la API y del servicio de vídeo.'
+    foreach ($image in @{ Service = 'api'; Label = 'la API' }, @{ Service = 'videos'; Label = 'el servicio de vídeo' }) {
+        Invoke-Native { docker @compose build $image.Service } "No se pudo construir la imagen de $($image.Label)."
+    }
 }
 
 # Copia al volumen los escudos y fotos guardados en local cuando el volumen está vacío (o con -ReplaceData). La

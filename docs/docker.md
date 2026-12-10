@@ -31,6 +31,10 @@ En Development y FakeDatos, si el equipo tiene GPU de NVIDIA (`nvidia-smi`) y `u
 analicen sin más pasos. En Pilot y Production no: el trabajador va en el equipo con la GPU, con su propia clave (ver
 [*El trabajador en otro equipo*](videos.md#el-trabajador-en-otro-equipo)).
 
+El script construye las dos imágenes una detrás de otra, primero la API y después el servicio de vídeo. A la vez, los
+dos `dotnet publish` y los contenedores en marcha agotan la memoria de la máquina de WSL de Docker Desktop (6 GB en
+`.wslconfig`): el 10-12-2026 el montaje se quedó colgado con el motor sin responder.
+
 Desde el repositorio del frontal, su `Start-Docker.ps1` arranca también la API (mismo entorno) si no está en marcha.
 
 **Docker Desktop cerrado o caído**: si Docker no responde, los dos `Start-Docker.ps1` lo abren con
