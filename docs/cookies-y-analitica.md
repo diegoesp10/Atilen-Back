@@ -12,4 +12,5 @@
 - En `CookieDefinitions` están también el service worker de la web (necesario) y la suscripción a las notificaciones
   push (de preferencias, solo si se activan), con los tipos de almacenamiento `ServiceWorker` y `PushSubscription`: ver
   [*Notificaciones push*](notificaciones-push.md). El acta interna en el móvil (`tt.sheet.*`: lo apuntado sin enviar y
-  la copia para abrirla sin conexión) es necesaria: sin ella se perdería lo escrito sin cobertura.
+  la copia para abrirla sin conexión) es necesaria: sin ella se perdería lo escrito sin cobertura. Las tarjetas plegadas
+  del panel principal (`tt.panel.*`, en este navegador) son de preferencias: solo se guarda la que está plegada.

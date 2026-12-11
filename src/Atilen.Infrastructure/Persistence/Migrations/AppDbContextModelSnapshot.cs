@@ -8583,6 +8583,17 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("01a16f00-0000-7000-8000-000000000123"),
+                            Category = "Preferences",
+                            Duration = "Permanente, hasta que la borres",
+                            Name = "tt.panel.*",
+                            Provider = "Atilen",
+                            Purpose = "Qué tarjetas de tu panel principal tienes plegadas.",
+                            SortOrder = 90,
+                            Storage = "LocalStorage"
+                        },
+                        new
+                        {
                             Id = new Guid("01a16f00-0000-7000-8000-000000000118"),
                             Category = "Necessary",
                             Duration = "30 días sin entrar con «Mantener la sesión iniciada»; si no, al cerrar el navegador",
