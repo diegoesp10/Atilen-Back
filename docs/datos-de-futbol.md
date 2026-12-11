@@ -71,6 +71,22 @@ Qué descarga cada pasada está en la tabla `FootballSyncSettings` (editable en 
 - A mano (`POST /api/admin/football-sync/run`): jornada en curso, unas fechas (hasta 366 días) o temporada completa,
   de todas las ligas o de las elegidas, con o sin plantillas. Cada ejecución guarda su alcance en `JobRuns`.
 
+**Si la web cambia y se lee mal, no se toca lo guardado.** La descarga solo da de alta y actualiza (nunca borra), pero
+una página que se lee mal podría dejar datos malos o pasar por buena sin traer nada. `Sync/SyncGuards.cs` comprueba,
+antes de escribir, lo que delata que se está leyendo mal; entonces deja la liga como estaba, la ejecución termina con
+errores y el administrador recibe el aviso (ver *Avisos al administrador* en [*Trabajos*](trabajos.md)):
+
+- ninguna liga en la web habiendo ligas guardadas (la ejecución falla);
+- una liga sin partidos cuando había partidos guardados en lo que se pide (la temporada o las fechas de la jornada);
+- más de la mitad de los partidos con equipos que no están en la liga (unos pocos se saltan, como siempre);
+- la clasificación vacía habiendo filas guardadas, o la mayoría de los equipos (con 3 o más comparables) con menos
+  partidos jugados que lo guardado: los partidos y lo demás de esa liga se guardan, la clasificación se queda.
+
+Lo mismo en los demás trabajos que leen estas webs: `league-zones` no borra las plazas de una liga si la web deja de
+marcar puestos y avisa si no puede leer ninguna liga; `committee-sanctions` no aplica una página que no trae ninguna
+reunión, menos de la mitad de las guardadas o ninguna sanción habiéndolas (borraría las que faltan); y las actas con
+goles en el resultado y ningún suceso no se dan por buenas a la semana (ver abajo).
+
 ## Temporadas
 
 La temporada de la app (`SeasonYears`, p. ej. 2026/2027) es el dato padre: cada liga tiene su temporada (`Seasons.SeasonYearId`)
@@ -157,7 +173,10 @@ con sus estadísticas, ni campos, ni escudos, porque bloquea la IP si se le pide
 - Cuándo se consulta (`SyncOfficialSheetCommand`, `OfficialSheetRefresh`): solo si faltan datos de un partido jugado.
   Las actas pendientes se comprueban como mucho una vez al día y las **provisionales** (alineaciones sin goles,
   cambios ni tarjetas porque el árbitro aún no ha cerrado el acta) cada 6 horas; a los 7 días del partido se dan por
-  buenas tal como estén (un 0-0 sin cambios ni tarjetas existe). Una vez cerrada, se conserva sin volver a buscar
+  buenas tal como estén (un 0-0 sin cambios ni tarjetas existe), salvo si el resultado tiene goles y el acta ningún
+  suceso: o el árbitro no la ha cerrado o la página ha cambiado y no se leen, así que se sigue mirando hasta los 30
+  días (`OfficialSheetRefresh.EmptyLimit`). Si en una pasada salen 3 o más así, la ejecución termina con errores y
+  avisa al administrador. Una vez cerrada, se conserva sin volver a buscar
   correcciones externas. `refresh` y `force` se aceptan por compatibilidad, pero no saltan SQL ni los límites. El
   worker planifica leyendo SQL cada 60 minutos, con lotes de hasta 60 partidos, y descarga progresivamente dentro del
   presupuesto de cada web. `Unavailable` indica que no se localiza el partido (liga sin correspondencia, nombres muy

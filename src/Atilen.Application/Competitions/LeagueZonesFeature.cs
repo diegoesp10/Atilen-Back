@@ -21,7 +21,8 @@ public sealed record LeagueZoneDto(
 
 public sealed record SyncLeagueZonesCommand : ICommand<LeagueZonesSynced>;
 
-public sealed record LeagueZonesSynced(int Leagues, int Updated, int Failed);
+// Errors: lo que delata que la web ha cambiado (deja la ejecución con errores y avisa al administrador).
+public sealed record LeagueZonesSynced(int Leagues, int Updated, int Failed, IReadOnlyList<string> Errors);
 
 // Plazas de la clasificación de cada liga del proveedor en su temporada en curso (una página por liga). Solo se escribe si
 // algo ha cambiado; si la web no responde, se queda lo que había.
@@ -43,6 +44,7 @@ internal sealed class SyncLeagueZonesHandler(
             .ToList();
 
         var (updated, failed, done) = (0, 0, 0);
+        var errors = new List<string>();
         foreach (var competition in leagues)
         {
             progress.Step(Job, competition.Name, done++, leagues.Count);
@@ -57,6 +59,15 @@ internal sealed class SyncLeagueZonesHandler(
             var season = competition.CurrentSeason!;
             var stored = (await zones.GetBySeasonAsync(season.Id, cancellationToken)).ToDictionary(z => z.Position);
             var wanted = published.GroupBy(z => z.Position).Select(g => g.First()).ToDictionary(z => z.Position);
+            // Una liga no deja de tener plazas a mitad de temporada: si la web ya no marca ninguna, se está leyendo mal.
+            if (wanted.Count == 0 && stored.Count > 0)
+            {
+                failed++;
+                var problem = $"{competition.Name}: la web no marca ningún puesto y había {stored.Count} guardados; no se ha tocado nada; puede que la web haya cambiado";
+                errors.Add(problem);
+                progress.Event(Job, problem, JobEventTone.Warning);
+                continue;
+            }
             if (stored.Count == wanted.Count && stored.Values.All(z => wanted.TryGetValue(z.Position, out var data) && z.Matches(data)))
             {
                 progress.Event(Job, $"{competition.Name}: sin cambios · {Describe(wanted.Values)}");
@@ -75,7 +86,10 @@ internal sealed class SyncLeagueZonesHandler(
 
         if (updated > 0) await unitOfWork.SaveChangesAsync(cancellationToken);
         progress.Step(Job, null, leagues.Count, leagues.Count);
-        return new LeagueZonesSynced(leagues.Count, updated, failed);
+        // Una liga que no se puede leer puede ser pasajero; ninguna, no.
+        if (leagues.Count > 1 && failed == leagues.Count && errors.Count == 0)
+            errors.Add($"No se ha podido leer la clasificación de ninguna de las {leagues.Count} ligas; se quedan las plazas que había; puede que la web haya cambiado");
+        return new LeagueZonesSynced(leagues.Count, updated, failed, errors);
     }
 
     // «Ascenso directo 1.º-3.º · Descenso 15.º-20.º», en el orden de la clasificación.

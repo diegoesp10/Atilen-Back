@@ -36,6 +36,10 @@ internal static class OfficialSheetRefresh
     // Pasado este tiempo desde el inicio se da por buena tal como esté (un 0-0 sin cambios ni tarjetas existe).
     public static readonly TimeSpan ProvisionalLimit = TimeSpan.FromDays(7);
 
+    // Salvo si el resultado tiene goles y el acta ningún suceso: o el árbitro no la ha cerrado o la página ha cambiado y
+    // no se leen. Se sigue mirando hasta este plazo (lo que se lea bien después no se pierde) y entonces se da por buena.
+    public static readonly TimeSpan EmptyLimit = TimeSpan.FromDays(30);
+
     public static bool IsPlayed(Match match, DateTimeOffset now) =>
         match.Status == MatchStatus.Played
         || (match.Status is MatchStatus.Scheduled or MatchStatus.InProgress && match.KickoffAt + TimeSpan.FromHours(2) <= now);
@@ -62,11 +66,13 @@ internal static class OfficialSheetRefresh
     public static bool IsClosed(OfficialSheetData data, Match match, DateTimeOffset now)
     {
         if (data.Lines.Count == 0) return false;
-        if (now - match.KickoffAt >= ProvisionalLimit) return true;
 
+        var age = now - match.KickoffAt;
         var goals = data.Events.Count(e => e.Type is OfficialEventType.Goal or OfficialEventType.PenaltyGoal or OfficialEventType.OwnGoal);
         var scored = match.Score is { } score && score.Home + score.Away > 0;
-        return HasEvents(data) && (goals > 0 || !scored);
+        if (HasEvents(data) && (goals > 0 || !scored)) return true;
+        if (age >= EmptyLimit) return true;
+        return age >= ProvisionalLimit && !(scored && !HasEvents(data));
     }
 
     // Algún gol, cambio o tarjeta: la federación solo los publica cuando el árbitro ha cerrado el acta. Las tarjetas sin
@@ -195,7 +201,8 @@ public sealed record PlanOfficialSheetSyncCommand(int Max) : ICommand<IReadOnlyL
 
 // FederationAllowed: el partido es de un equipo con plantilla en la app y, si las otras webs no tienen el acta, se
 // puede pedir a la federación. WasProvisional: lo guardado era un acta sin cerrar por el árbitro.
-public sealed record PlannedSheet(Guid MatchId, bool FederationAllowed, bool WasProvisional = false);
+// Overdue: provisional pasada la semana (goles en el resultado y ningún suceso en el acta: ver OfficialSheetRefresh.EmptyLimit).
+public sealed record PlannedSheet(Guid MatchId, bool FederationAllowed, bool WasProvisional = false, bool Overdue = false);
 
 // Planificar solo lee SQL: partidos jugados sin acta o pendientes desde hace al menos un día. Primero los de equipos
 // con plantilla en la app y después todos los demás, de los más recientes a los más antiguos. Los demás solo se buscan
@@ -248,8 +255,11 @@ internal sealed class PlanOfficialSheetSyncHandler(
             .OrderByDescending(d => d.Ours)
             .ThenByDescending(d => d.Match.KickoffAt)
             .Take(command.Max)
-            .Select(d => new PlannedSheet(d.Match.Id, d.Ours,
-                stored.TryGetValue(d.Match.Id, out var sheet) && sheet.Status == OfficialSheetStatus.Provisional))
+            .Select(d =>
+            {
+                var provisional = stored.TryGetValue(d.Match.Id, out var sheet) && sheet.Status == OfficialSheetStatus.Provisional;
+                return new PlannedSheet(d.Match.Id, d.Ours, provisional, provisional && now - d.Match.KickoffAt >= OfficialSheetRefresh.ProvisionalLimit);
+            })
             .ToList();
     }
 }

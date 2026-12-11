@@ -31,6 +31,9 @@ internal sealed class OfficialSheetSyncWorker(
     TimeProvider clock,
     ILogger<OfficialSheetSyncWorker> logger) : BackgroundService
 {
+    // Actas con goles y sin sucesos pasada la semana en una misma pasada a partir de las que se avisa al administrador.
+    private const int OverdueAlert = 3;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var settings = options.Value;
@@ -241,6 +244,7 @@ internal sealed class OfficialSheetSyncWorker(
         var done = 0;
         var open = 0;
         var closed = 0;
+        var empty = 0;
         var errors = new List<string>();
         foreach (var item in due)
         {
@@ -253,6 +257,11 @@ internal sealed class OfficialSheetSyncWorker(
             {
                 errors.Add(error);
                 progress.Event(JobNames.OfficialSheets, error, JobEventTone.Warning, matchId: item.MatchId);
+            }
+            else if (sheet?.Status == OfficialSheetAvailability.Provisional && item.Overdue)
+            {
+                empty++;
+                await ReportAsync(item.MatchId, "Más de una semana con goles en el resultado y ningún suceso en el acta: se vuelve a pedir en 6 horas", JobEventTone.Warning, cancellationToken);
             }
             else if (sheet?.Status == OfficialSheetAvailability.Provisional)
             {
@@ -273,6 +282,11 @@ internal sealed class OfficialSheetSyncWorker(
         var summary = $"{due.Count} actas pendientes, {done} partidos consultados, {done - errors.Count} sin error";
         if (open > 0) summary += $", {open} sin cerrar por el árbitro";
         if (closed > 0) summary += closed == 1 ? ", 1 cerrada por el árbitro" : $", {closed} cerradas por el árbitro";
+        // Una sola puede ser un acta que el árbitro no cerró; varias a la vez, que la página de actas ha cambiado.
+        if (empty >= OverdueAlert)
+            errors.Add($"{empty} actas con goles en el resultado y ningún suceso más de una semana después del partido: puede que la página de actas haya cambiado y no se lean los goles, cambios y tarjetas");
+        else if (empty > 0)
+            summary += empty == 1 ? ", 1 con goles y sin sucesos pasada la semana" : $", {empty} con goles y sin sucesos pasada la semana";
         return new JobOutcome(summary, errors);
     }
 

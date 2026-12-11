@@ -53,6 +53,6 @@ internal sealed class LeagueZonesWorker(
         var result = await handler.Handle(new SyncLeagueZonesCommand(), cancellationToken);
         var summary = $"{result.Updated} de {result.Leagues} {(result.Leagues == 1 ? "liga" : "ligas")} con plazas nuevas o cambiadas" +
             (result.Failed > 0 ? $"; {result.Failed} sin poder leer" : string.Empty);
-        return new JobOutcome(summary, []);
+        return new JobOutcome(summary, result.Errors);
     }
 }

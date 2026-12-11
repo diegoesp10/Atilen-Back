@@ -63,13 +63,19 @@ internal sealed class SyncSeasonHandler(
             throw;
         }
 
+        var stored = (await competitions.GetAllAsync(cancellationToken))
+            .Where(c => c.ExternalRef?.Provider == providerName && (scope.CompetitionIds.Count == 0 || scope.CompetitionIds.Contains(c.Id)))
+            .ToList();
         if (scope.CompetitionIds.Count > 0)
         {
-            var wanted = (await competitions.GetAllAsync(cancellationToken))
-                .Where(c => scope.CompetitionIds.Contains(c.Id) && c.ExternalRef?.Provider == providerName)
-                .Select(c => c.ExternalRef!.ExternalId)
-                .ToHashSet();
+            var wanted = stored.Select(c => c.ExternalRef!.ExternalId).ToHashSet();
             snapshots = snapshots.Where(s => wanted.Contains(s.ExternalId)).ToList();
+        }
+        if (SyncGuards.NoCompetitions(snapshots.Count, stored.Count) is { } empty)
+        {
+            progress.Start("datos", 0);
+            progress.Finish("sin ligas: " + empty, [empty]);
+            throw new SyncGuardException(empty);
         }
         progress.Start("datos", snapshots.Count);
         progress.Describe(scope.Describe(), snapshots.Select(s => s.Name).ToList());
@@ -92,7 +98,7 @@ internal sealed class SyncSeasonHandler(
 
             try
             {
-                var counts = await SyncCompetitionAsync(snapshot, providerName, teamsByExternalId, YearOf(snapshot, years), scope, now, cancellationToken);
+                var counts = await SyncCompetitionAsync(snapshot, providerName, teamsByExternalId, YearOf(snapshot, years), scope, now, errors, cancellationToken);
                 progress.League(snapshot.Name, l => l with { Stage = "Guardando" });
                 await unitOfWork.SaveChangesAsync(cancellationToken);
                 // Cada liga trae sus partidos, clasificación y fichas: ya guardados, no hace falta seguirlos en las
@@ -112,6 +118,12 @@ internal sealed class SyncSeasonHandler(
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (SyncGuardException ex)
+            {
+                logger.LogWarning("{Competition} sin tocar: {Reason}", snapshot.Name, ex.Message);
+                errors.Add($"{snapshot.Name}: {ex.Message}");
+                progress.League(snapshot.Name, l => l with { Status = SyncLeagueStatus.Failed, Stage = null, Error = ex.Message });
             }
             catch (Exception ex)
             {
@@ -152,6 +164,7 @@ internal sealed class SyncSeasonHandler(
         SeasonYear year,
         SyncScope scope,
         DateTimeOffset now,
+        List<string> errors,
         CancellationToken cancellationToken)
     {
         // 1. Competición y temporada
@@ -197,6 +210,8 @@ internal sealed class SyncSeasonHandler(
             .ToList();
 
         var matchSnapshots = await provider.GetMatchesAsync(snapshot.ExternalId, known, scope.Window, cancellationToken);
+        var asked = scope.Window is { } window ? known.Count(m => window.Contains(SpainTime.Today(m.KickoffAt))) : known.Count;
+        if (SyncGuards.NoMatches(matchSnapshots.Count, asked) is { } noMatches) throw new SyncGuardException(noMatches);
         var league = snapshot.Name;
         progress.League(league, l => l with
         {
@@ -236,6 +251,8 @@ internal sealed class SyncSeasonHandler(
         }
 
         // 4. Partidos
+        var unknown = matchSnapshots.Count(m => !teamsByExternalId.ContainsKey(m.HomeTeamExternalId) || !teamsByExternalId.ContainsKey(m.AwayTeamExternalId));
+        if (SyncGuards.UnknownTeams(unknown, matchSnapshots.Count) is { } strangers) throw new SyncGuardException(strangers);
         progress.League(league, l => l with { Stage = "Partidos", Teams = teamSnapshots.Count });
         var syncedMatches = 0;
         foreach (var ms in matchSnapshots)
@@ -271,6 +288,17 @@ internal sealed class SyncSeasonHandler(
         progress.League(league, l => l with { Stage = "Clasificación" });
         var standingSnapshots = await provider.GetStandingsAsync(snapshot.ExternalId, cancellationToken);
         var standingsByTeam = (await standings.GetBySeasonAsync(season.Id, cancellationToken)).ToDictionary(s => s.TeamId);
+        var compared = standingSnapshots
+            .Where(ss => teamsByExternalId.TryGetValue(ss.TeamExternalId, out var t) && standingsByTeam.ContainsKey(t.Id))
+            .Select(ss => (standingsByTeam[teamsByExternalId[ss.TeamExternalId].Id].Played, ss.Played))
+            .ToList();
+        // Los partidos ya están: la clasificación que no cuadra se deja como estaba y la liga sigue (plantillas).
+        if (SyncGuards.Standings(standingSnapshots.Count, compared, standingsByTeam.Count) is { } badTable)
+        {
+            errors.Add($"{league}: {badTable}");
+            progress.Event(SyncEventKind.Standings, league, $"Clasificación sin tocar: {badTable}");
+            standingSnapshots = [];
+        }
 
         var syncedStandings = 0;
         foreach (var ss in standingSnapshots)

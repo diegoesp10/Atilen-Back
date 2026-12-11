@@ -73,11 +73,21 @@ public class ProvisionalSheetTests
     }
 
     [Fact]
-    public void A_sheet_still_open_a_week_later_is_taken_as_it_is()
+    public void A_scoreless_sheet_still_open_a_week_later_is_taken_as_it_is()
     {
-        var (_, match) = VallobinFresneda();
+        var (_, match) = VallobinFresneda(0, 0);
         Assert.False(OfficialSheetRefresh.IsClosed(NotClosed, match, Kickoff + OfficialSheetRefresh.ProvisionalLimit - TimeSpan.FromMinutes(1)));
         Assert.True(OfficialSheetRefresh.IsClosed(NotClosed, match, Kickoff + OfficialSheetRefresh.ProvisionalLimit));
+    }
+
+    [Fact]
+    public void With_goals_and_no_events_the_sheet_keeps_being_checked_for_a_month()
+    {
+        // Si la página de actas cambia y no se leen los sucesos, darla por buena a la semana los perdería para siempre.
+        var (_, match) = VallobinFresneda();
+        Assert.False(OfficialSheetRefresh.IsClosed(NotClosed, match, Kickoff + OfficialSheetRefresh.ProvisionalLimit));
+        Assert.False(OfficialSheetRefresh.IsClosed(NotClosed, match, Kickoff + OfficialSheetRefresh.EmptyLimit - TimeSpan.FromMinutes(1)));
+        Assert.True(OfficialSheetRefresh.IsClosed(NotClosed, match, Kickoff + OfficialSheetRefresh.EmptyLimit));
     }
 
     // ------------------------------------------------------------------ guardado y refresco

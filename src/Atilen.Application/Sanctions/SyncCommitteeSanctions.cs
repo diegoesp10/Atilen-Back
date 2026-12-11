@@ -76,6 +76,17 @@ internal sealed class SyncCommitteeSanctionsHandler(
             }
             done++;
 
+            var stored = meetings is null ? [] : await store.GetStoredBySeasonAsync(season.Id, cancellationToken);
+            if (meetings is not null && Implausible(stored, meetings) is { } problem)
+            {
+                // La página ha cambiado y se está leyendo mal: lo guardado se queda y se avisa.
+                Touch(checks, season.Id, null, now);
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                errors.Add($"{label}: {problem}");
+                progress.Event(Job, $"{label}: {problem}", JobEventTone.Warning);
+                continue;
+            }
+
             if (meetings is null || meetings.Count == 0)
             {
                 // Sin página o sin nada publicado: se conserva lo guardado y se apunta la consulta para no repetirla enseguida.
@@ -85,7 +96,7 @@ internal sealed class SyncCommitteeSanctionsHandler(
                 continue;
             }
 
-            var (newOnes, changedOnes, removedOnes) = await ApplyAsync(season.Id, meetings, now, cancellationToken);
+            var (newOnes, changedOnes, removedOnes) = Apply(season.Id, stored, meetings, now);
             var published = meetings.Max(m => m.Matchday);
             Touch(checks, season.Id, published, now);
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -104,11 +115,24 @@ internal sealed class SyncCommitteeSanctionsHandler(
         return new CommitteeSanctionsSynced(groups.Count, done, added, changed, removed, errors);
     }
 
+    // La página trae siempre la temporada entera: si de pronto no trae ninguna reunión, menos de la mitad de las guardadas
+    // o ninguna sanción habiéndolas, se está leyendo mal (no se toca nada). null si cuadra.
+    internal static string? Implausible(IReadOnlyCollection<CommitteeResolution> stored, IReadOnlyList<CommitteeMeetingData> meetings)
+    {
+        const string untouched = "no se ha tocado nada; puede que la página haya cambiado";
+        var count = meetings.Select(m => (m.Committee, m.MeetingOn, m.Matchday)).Distinct().Count();
+        if (count == 0 && stored.Count > 0) return $"la página no trae ninguna reunión y había {stored.Count} guardadas; {untouched}";
+        if (stored.Count >= 4 && count * 2 < stored.Count) return $"la página trae {count} reuniones y había {stored.Count} guardadas; {untouched}";
+        if (count > 0 && stored.Any(r => r.Sanctions.Count > 0) && meetings.All(m => m.Sanctions.Count == 0))
+            return $"la página no trae ninguna sanción y había guardadas; {untouched}";
+        return null;
+    }
+
     // Cada reunión-jornada de la página se guarda tal cual: las que ya estaban se actualizan si cambian y las que ya no
     // salen se borran (la página trae siempre la temporada entera).
-    private async Task<(int Added, int Changed, int Removed)> ApplyAsync(Guid seasonId, IReadOnlyList<CommitteeMeetingData> meetings, DateTimeOffset now, CancellationToken cancellationToken)
+    private (int Added, int Changed, int Removed) Apply(Guid seasonId, IReadOnlyList<CommitteeResolution> resolutions, IReadOnlyList<CommitteeMeetingData> meetings, DateTimeOffset now)
     {
-        var stored = (await store.GetStoredBySeasonAsync(seasonId, cancellationToken)).ToDictionary(r => (r.Committee, r.MeetingOn, r.Matchday));
+        var stored = resolutions.ToDictionary(r => (r.Committee, r.MeetingOn, r.Matchday));
         var seen = new HashSet<(string, DateOnly, int)>();
         int added = 0, changed = 0, removed = 0;
         foreach (var meeting in meetings)

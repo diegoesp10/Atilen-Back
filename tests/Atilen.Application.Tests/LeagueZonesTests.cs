@@ -57,14 +57,14 @@ public class LeagueZonesTests
         var progress = new JobProgress(TimeProvider.System);
         var handler = new SyncLeagueZonesHandler(provider, competitions, store, progress, unitOfWork, TimeProvider.System);
 
-        Assert.Equal(new LeagueZonesSynced(1, 1, 0), await handler.Handle(new SyncLeagueZonesCommand(), default));
+        Assert.Equal((1, 1, 0), Counts(await handler.Handle(new SyncLeagueZonesCommand(), default)));
         // Lo que se ve en directo en la administración.
         var live = progress.Snapshot(JobNames.LeagueZones);
         Assert.Equal("1ª AsturFútbol: plazas nuevas · Ascenso directo 1.º · Descenso 20.º", live.Feed[0].Text);
         Assert.Equal((1, 1), (live.Done, live.Total));
         Assert.Equal([(1, LeagueZoneKind.DirectPromotion), (20, LeagueZoneKind.Relegation)], store.Zones.Select(z => (z.Position, z.Kind)));
 
-        Assert.Equal(new LeagueZonesSynced(1, 0, 0), await handler.Handle(new SyncLeagueZonesCommand(), default));
+        Assert.Equal((1, 0, 0), Counts(await handler.Handle(new SyncLeagueZonesCommand(), default)));
         Assert.Equal(1, unitOfWork.Saves);
 
         provider.Zones = [new(1, "Ascenso directo", "#fdfd96"), new(2, "Promoción de ascenso", "#ffb347")];
@@ -72,9 +72,31 @@ public class LeagueZonesTests
         Assert.Equal([(1, LeagueZoneKind.DirectPromotion), (2, LeagueZoneKind.PromotionPlayoff)], store.Zones.OrderBy(z => z.Position).Select(z => (z.Position, z.Kind)));
 
         provider.Zones = null;
-        Assert.Equal(new LeagueZonesSynced(1, 0, 1), await handler.Handle(new SyncLeagueZonesCommand(), default));
+        Assert.Equal((1, 0, 1), Counts(await handler.Handle(new SyncLeagueZonesCommand(), default)));
         Assert.Equal(2, store.Zones.Count);
     }
+
+    [Fact]
+    public async Task A_table_without_marked_places_keeps_the_stored_ones_and_reports_it()
+    {
+        var competition = Competition.Create("1ª AsturFútbol", "1ª AsturFútbol", CompetitionLevel.Regional, 1, null, "Asturias", ExternalRef.Create("futbolasturiano", "100"));
+        var season = competition.AddSeason("2026/2027", new DateOnly(2026, 8, 1), new DateOnly(2027, 6, 30), null);
+        competition.MarkCurrent(season.Id);
+        var provider = new FakeProvider { Zones = [new(1, "Ascenso directo", "#fdfd96"), new(20, "Descenso", "#cb010a")] };
+        var store = new InMemorySeasonZoneStore();
+        var competitions = Stub<ICompetitionStore>((_, _) => Task.FromResult<IReadOnlyList<Competition>>([competition]));
+        var handler = new SyncLeagueZonesHandler(provider, competitions, store, new JobProgress(TimeProvider.System), new CountingUnitOfWork(), TimeProvider.System);
+        await handler.Handle(new SyncLeagueZonesCommand(), default);
+
+        provider.Zones = [];
+        var result = await handler.Handle(new SyncLeagueZonesCommand(), default);
+
+        Assert.Equal((1, 0, 1), Counts(result));
+        Assert.Equal("1ª AsturFútbol: la web no marca ningún puesto y había 2 guardados; no se ha tocado nada; puede que la web haya cambiado", Assert.Single(result.Errors));
+        Assert.Equal(2, store.Zones.Count);
+    }
+
+    private static (int, int, int) Counts(LeagueZonesSynced result) => (result.Leagues, result.Updated, result.Failed);
 
     private sealed class FakeProvider : IFootballDataProvider
     {
