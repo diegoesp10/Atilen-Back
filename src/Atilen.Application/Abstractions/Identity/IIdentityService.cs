@@ -32,6 +32,11 @@ public interface IIdentityService
     // Cada fallo cuenta para el bloqueo temporal; con la cuenta bloqueada lanza auth.locked_out.
     Task<Guid?> ValidateCredentialsAsync(string email, string password, CancellationToken cancellationToken);
 
+    // Entrar sin contraseña (con una passkey ya comprobada): el email de la cuenta, o null si no es una que entre así (alta
+    // sin terminar o el administrador). Con la cuenta bloqueada lanza auth.locked_out, como el login; si entra, borra los
+    // fallos de contraseña que llevara.
+    Task<string?> AllowPasswordlessSignInAsync(Guid userId, CancellationToken cancellationToken);
+
     // Solo usuarios con el rol Admin; cada fallo cuenta para el bloqueo temporal de Identity. Con el segundo paso
     // pendiente (MFA), una contraseña buena no borra los fallos: así no se puede probar códigos sin fin.
     Task<Guid?> ValidateAdminAsync(string userName, string password, bool secondFactorPending, CancellationToken cancellationToken);

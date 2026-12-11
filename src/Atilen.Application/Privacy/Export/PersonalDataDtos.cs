@@ -33,6 +33,7 @@ public sealed record PersonalData(
     IReadOnlyList<ExportedAlert> Alerts,
     IReadOnlyList<ExportedSession> Sessions,
     IReadOnlyList<ExportedPushDevice> PushDevices,
+    IReadOnlyList<ExportedPasskey> Passkeys,
     IReadOnlyList<ExportedCookieConsent> CookieConsents,
     IReadOnlyList<ExportedActivity> Activity);
 
@@ -229,6 +230,10 @@ public sealed record ExportedSession(
     string? ClosedBecause);
 
 public sealed record ExportedPushDevice(string Label, DateTimeOffset CreatedAt, DateTimeOffset? LastPushAt);
+
+// Solo su nombre, cuándo se dio de alta y si está sincronizada: la clave pública no dice nada de nadie y lo biométrico nunca
+// sale del dispositivo.
+public sealed record ExportedPasskey(string Name, DateTimeOffset CreatedAt, bool Synced);
 
 public sealed record ExportedCookieConsent(bool Analytics, string Action, string PolicyVersion, DateTimeOffset CreatedAt);
 

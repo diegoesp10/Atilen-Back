@@ -101,6 +101,11 @@ dotnet user-secrets set "Jwt:Key" "una-clave-larga-y-aleatoria" --project src/At
   `RefreshMaxDays` (90, tope de cualquier sesión), `RefreshGraceSeconds` (30, margen del token de renovación anterior)
   y `MaxSessionsPerUser` (10). Las sesiones están en la tabla `AuthSessions` con la huella (SHA-256) del token, nunca
   el token; lo cerrado o caducado hace más de una semana se borra al abrir otra.
+- `Passkeys:ServerDomain` (`TT_PASSKEYS_DOMAIN`): el dominio en el que valen las passkeys de «Entrar con huella o cara»
+  (el RP ID de WebAuthn), solo el nombre (`atilen.com`, sin `https://` ni puerto; si no, la API no arranca). Vacío, el
+  de cada petición: `localhost` o el túnel en desarrollo y datos falsos. En publicación, el de la web, para que valgan
+  con y sin `www` aunque la API esté en otro subdominio. Cambiarlo deja sin valor las ya dadas de alta (se entra con la
+  contraseña y se añaden otra vez). Nunca una IP: los navegadores no lo admiten.
 - `Cors:AllowedOrigins` incluye el frontend de Vite (`http://localhost:5173`); admite credenciales para que la cookie
   de la sesión llegue a `/api/auth` desde otro puerto.
 - `Email:*` (el correo: carpeta de pruebas o SMTP) y `DataProtection:KeysDirectory` (las claves que firman el enlace de

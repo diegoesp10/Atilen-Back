@@ -990,6 +990,42 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Code = "auth.passkey_invalid",
+                            Language = "es",
+                            Message = "No hemos podido entrar con la huella o la cara de este dispositivo. Vuelve a intentarlo o entra con tu email y tu contraseña."
+                        },
+                        new
+                        {
+                            Code = "auth.passkey_expired",
+                            Language = "es",
+                            Message = "Ha pasado demasiado tiempo desde que lo pediste: vuelve a intentarlo."
+                        },
+                        new
+                        {
+                            Code = "auth.passkey_rejected",
+                            Language = "es",
+                            Message = "No hemos podido guardar este dispositivo para entrar con huella o cara. Vuelve a intentarlo."
+                        },
+                        new
+                        {
+                            Code = "auth.passkey_limit",
+                            Language = "es",
+                            Message = "Ya tienes {0} dispositivos para entrar con huella o cara, el máximo: quita alguno para añadir otro."
+                        },
+                        new
+                        {
+                            Code = "auth.passkey_not_found",
+                            Language = "es",
+                            Message = "Ese dispositivo ya no está entre los que pueden entrar en tu cuenta con huella o cara."
+                        },
+                        new
+                        {
+                            Code = "auth.passkey_too_many",
+                            Language = "es",
+                            Message = "Demasiados intentos seguidos de entrar con huella o cara. Vuelve a intentarlo dentro de {0} minutos."
+                        },
+                        new
+                        {
                             Code = "email.unavailable",
                             Language = "es",
                             Message = "Ahora mismo no podemos enviar correos. Vuelve a intentarlo más tarde."
@@ -11380,6 +11416,22 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserLogins", (string)null);
                 });
 
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserPasskey<System.Guid>", b =>
+                {
+                    b.Property<byte[]>("CredentialId")
+                        .HasMaxLength(1024)
+                        .HasColumnType("varbinary(1024)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("CredentialId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AspNetUserPasskeys", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -13131,6 +13183,57 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserPasskey<System.Guid>", b =>
+                {
+                    b.HasOne("Atilen.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsOne("Microsoft.AspNetCore.Identity.IdentityPasskeyData", "Data", b1 =>
+                        {
+                            b1.Property<byte[]>("IdentityUserPasskeyCredentialId");
+
+                            b1.Property<byte[]>("AttestationObject")
+                                .IsRequired();
+
+                            b1.Property<byte[]>("ClientDataJson")
+                                .IsRequired();
+
+                            b1.Property<DateTimeOffset>("CreatedAt");
+
+                            b1.Property<bool>("IsBackedUp");
+
+                            b1.Property<bool>("IsBackupEligible");
+
+                            b1.Property<bool>("IsUserVerified");
+
+                            b1.Property<string>("Name");
+
+                            b1.Property<byte[]>("PublicKey")
+                                .IsRequired();
+
+                            b1.Property<long>("SignCount");
+
+                            b1.PrimitiveCollection<string>("Transports");
+
+                            b1.HasKey("IdentityUserPasskeyCredentialId");
+
+                            b1.ToTable("AspNetUserPasskeys");
+
+                            b1
+                                .ToJson("Data")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("IdentityUserPasskeyCredentialId");
+                        });
+
+                    b.Navigation("Data")
                         .IsRequired();
                 });
 

@@ -5,6 +5,7 @@ public static class EndpointExtensions
     public static IEndpointRouteBuilder MapAtilenEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapAuthEndpoints();
+        app.MapPasskeyEndpoints();
         app.MapMyDataEndpoints();
         app.MapClubEndpoints();
         app.MapAlertEndpoints();

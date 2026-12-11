@@ -13,12 +13,14 @@ namespace Atilen.Hosting;
 
 // Lo que puede pedir cada dirección IP en los formularios públicos, aparte del límite general (Throttling): para
 // recuperar la contraseña, 5 enlaces cada 15 minutos y 20 comprobaciones del enlace o intentos de poner la contraseña
-// (lo que llega a una misma cuenta lo limita aparte PasswordResetLimiter); para pedir el piloto, 3 solicitudes por hora.
+// (lo que llega a una misma cuenta lo limita aparte PasswordResetLimiter); para entrar con huella o cara, 60 pasos cada 15
+// minutos (cada visita a «Entrar» pide un reto, y entrar, otro paso); para pedir el piloto, 3 solicitudes por hora.
 // Detrás del proxy la IP es la del visitante (UseForwardedHeaders).
 public static class PublicRateLimits
 {
     public const string Forgot = "password-forgot";
     public const string Reset = "password-reset";
+    public const string Passkey = "passkey-sign-in";
     public const string PilotRequest = "pilot-request";
 
     private sealed record Rule(int Permits, TimeSpan Window, string TooMany);
@@ -27,6 +29,7 @@ public static class PublicRateLimits
     {
         [Forgot] = new(5, TimeSpan.FromMinutes(15), ErrorCode.AuthResetTooMany),
         [Reset] = new(20, TimeSpan.FromMinutes(15), ErrorCode.AuthResetTooMany),
+        [Passkey] = new(60, TimeSpan.FromMinutes(15), ErrorCode.AuthPasskeyTooMany),
         [PilotRequest] = new(3, TimeSpan.FromHours(1), ErrorCode.PilotRequestTooMany),
     };
 

@@ -54,6 +54,13 @@ Studio los DLL de su `bin` quedan bloqueados: los dos contextos tienen fábrica 
 `--startup-project src/Atilen.Infrastructure` sin compilar la API ni parar el depurador (la cadena sale de
 `ConnectionStrings__Default` / `ConnectionStrings__RealData` o, sin ellas, de las bases locales de desarrollo).
 
+**El esquema de Identity** depende de `IdentityOptions.Stores.SchemaVersion` (la versión 3 trae `AspNetUserPasskeys`),
+que Identity lee del contenedor de la aplicación al montar el modelo. Los `AppDbContext` creados sin él (las pruebas,
+`AppDbContextFactory`) usan las mismas opciones a través de `Persistence/IdentitySchema.cs` (`OnConfiguring`); si no, su
+modelo saldría sin la tabla de las passkeys y la siguiente migración la quitaría. Al pasar a la versión 3, Identity
+también acorta columnas de los tokens y los inicios de sesión externos: `IdentityColumnsConfiguration` las deja como
+estaban (las de los tokens son clave primaria).
+
 Las migraciones son de SQL Server (`InitialCreate` recrea todo el esquema desde cero). Las dos `SimpleRecovery` pasan
 cada base a recuperación SIMPLE y recogen una vez su registro (ver [*Copias de seguridad*](copias-de-seguridad.md#modo-de-recuperación)):
 `ALTER DATABASE` no admite transacción, así que van con `suppressTransaction`. Para empezar de cero basta con

@@ -15,11 +15,13 @@ anota la descarga en el registro de actividad. La cuenta sale del token: no hay 
   plantillas (la ficha del jugador, o el puesto del técnico) con lo que el club anotó de él; sus lesiones, titulaciones,
   nombramientos y equipos del club; la licencia y sus pagos; los pases dados, canjeados, pedidos y comprados, y los
   cobros del club; seguimientos, ejercicios, sesiones planificadas, jugadas destacadas y la lista de sus vídeos; avisos,
-  sesiones abiertas, dispositivos de las notificaciones, consentimientos de cookies y lo que hizo según el registro de
+  sesiones abiertas, dispositivos de las notificaciones y para entrar con huella o cara (su nombre, cuándo se dieron de
+  alta y si están sincronizados), consentimientos de cookies y lo que hizo según el registro de
   actividad. Cada sección se lee sin seguimiento y apunta los identificadores que necesita; los nombres (equipos,
   clubes, temporadas, partidos, fichas) se resuelven después de una vez (`PersonalDataLabels`), sin una consulta por
   fila.
-- **Qué no sale**: contraseñas y sus huellas, la `SecurityStamp`, los tokens de las sesiones (de cada una, solo cuándo
+- **Qué no sale**: contraseñas y sus huellas, la `SecurityStamp`, la clave pública y el contador de las passkeys (nada
+  biométrico: eso no llega nunca a Atilen), los tokens de las sesiones (de cada una, solo cuándo
   se abrió, se usó y se cerró), las claves de los almacenes y los datos de otras personas: de la plantilla sale su
   propio puesto, no los compañeros, y de un pase del club, solo el nombre de quien lo canjeó, como en la propia web.
   Los vídeos van como lista, sin el fichero: se ven y se descargan en Atilen.
@@ -80,7 +82,7 @@ se guarda el cuerpo de ninguna petición: ni contraseñas ni lo que se escribe e
 | Grupo | Acciones |
 |---|---|
 | Administración | Cada escritura de `/api/admin/*` que sale bien (en la API y en el servicio de vídeo); sus accesos, también los fallidos y los del segundo paso |
-| Cuentas | Cambio de contraseña desde la cuenta y con el enlace del correo; descarga de sus datos; baja pedida, cancelada y cumplida |
+| Cuentas | Cambio de contraseña desde la cuenta y con el enlace del correo; dispositivos para entrar con huella o cara añadidos y quitados; descarga de sus datos; baja pedida, cancelada y cumplida |
 | Licencias | Inicio del pago, alta confirmada, cobros (primero, renovación, ampliaciones a mitad de periodo) y cobros rechazados, cambios de la renovación, cancelarla y reanudarla, técnicos y espacio de vídeo |
 | Pases y cobros | Pase dado, retirado y canjeado; solicitudes aceptadas y rechazadas; precios del club y de un partido; cobro del saldo y alta de la cuenta de cobro |
 | Club | Nombramiento de un técnico (alta, cambio de validez, fin y canje del código, también al registrarse con él) y equipos que el club añade o quita |

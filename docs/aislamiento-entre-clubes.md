@@ -29,6 +29,10 @@ endpoints con cuentas de otro club.
 - «Darme de baja» (`POST /api/auth/deletion`) es *Propio* y cancelarla (`POST /api/auth/deletion/cancel`) es *Público*,
   con el email y la contraseña como el login; los dos se prueban de punta a punta en `Privacy/AccountDeletionTests.cs`
   con un club propio, porque una baja dejaría sin cuenta al mundo compartido de esta batería.
+- Los dispositivos para entrar con huella o cara (`/api/auth/passkeys`) son *Propio*: el de la ruta se busca solo entre
+  los de la cuenta y el reto del alta es de quien lo pidió. Lo prueba `Auth/PasskeyTests.cs` con un dispositivo hecho a
+  mano (`Support/SoftwareAuthenticator.cs`): otra cuenta no lo ve, no le cambia el nombre ni lo quita, y no puede usar
+  el reto de otra.
 
 ## El mundo de la prueba
 

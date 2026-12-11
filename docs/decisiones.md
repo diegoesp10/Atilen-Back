@@ -57,6 +57,19 @@
   se cierra con sus plantillas, que nadie ve, por si vuelve; el nombre queda libre (índice único filtrado a los abiertos)
   y la plantilla se reabre cuando alguien reclama el equipo. Un club con saldo de los pases tiene que cobrarlo antes,
   para no dejar dinero sin dueño.
+- **Entrar con huella o cara** (11-12-2026; [*Endpoints*](endpoints.md)): passkeys de WebAuthn con lo que trae
+  ASP.NET Core Identity 10 (`PasskeyHandler` y la tabla `AspNetUserPasskeys` del esquema 3), sin librerías de fuera ni
+  reconocimiento propio con la cámara: la huella y la cara las comprueba el dispositivo y nunca salen de él, así que
+  Atilen no trata datos biométricos (artículo 9 del RGPD); guarda la clave pública, el contador de firmas y si está
+  sincronizada. Es opcional y la contraseña sigue valiendo siempre (es la forma de recuperar la cuenta). No se usan los
+  métodos de `SignInManager`, que guardan el reto en una cookie de autenticación: la API va con JWT, así que el reto se
+  queda en el servidor (`PasskeyChallenges`, en memoria, de un solo uso, 5 minutos y atado a la cuenta en el alta), como
+  los tickets de vídeo. Darla de alta pide la contraseña (quien la tenga entrará sin ella: una sesión olvidada abierta
+  no basta) y avisa por correo; entrar con ella respeta el bloqueo por intentos y la baja pendiente, como la
+  contraseña, y deja fuera al administrador, que tiene su segundo paso. Se exige que el dispositivo verifique a la persona
+  y que la passkey quede guardada en él (`required`): así se entra sin escribir el email. El dominio (`Passkeys:ServerDomain`)
+  es el de cada petición mientras no se configure; en una IP no hay passkeys, por eso el frontal no las ofrece en
+  `http://127.0.0.1:8180`. Una sola instancia: con varias, los retos pasarían a una caché compartida.
 - **Descargar mis datos** (10-12-2026; [*Datos personales*](datos-personales.md)): un ZIP con un JSON legible por
   máquina, los ficheros propios (foto y documentos) y un LEEME en español, en vez de un PDF: sirve a la vez para leerlo y
   para llevárselo a otro servicio. Los vídeos van como lista para que la descarga no pese gigas; se descargan uno a uno

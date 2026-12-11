@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace Atilen.Infrastructure.Persistence;
 
@@ -89,6 +90,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Domain.Follows.Follow> Follows => Set<Domain.Follows.Follow>();
     public DbSet<Domain.Trainings.MatchCallUp> MatchCallUps => Set<Domain.Trainings.MatchCallUp>();
     public DbSet<Domain.Trainings.TrialPlayer> TrialPlayers => Set<Domain.Trainings.TrialPlayer>();
+
+    // Identity decide su esquema (con la tabla de las passkeys desde la versión 3) con IdentityOptions.Stores.SchemaVersion,
+    // que lee del contenedor de la aplicación al montar el modelo. Los contextos creados sin él (dotnet-ef con
+    // AppDbContextFactory, las pruebas) usan uno con esas mismas opciones: si no, el modelo saldría sin passkeys y la
+    // siguiente migración quitaría la tabla.
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        base.OnConfiguring(optionsBuilder);
+        if (optionsBuilder.Options.FindExtension<CoreOptionsExtension>()?.ApplicationServiceProvider is null)
+            optionsBuilder.UseApplicationServiceProvider(IdentitySchema.Services);
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

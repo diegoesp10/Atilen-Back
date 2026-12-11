@@ -22,6 +22,8 @@ public static class AuditTexts
         [AuditAction.DeletionRequested] = ("Baja pedida", Account),
         [AuditAction.DeletionCancelled] = ("Baja cancelada", Account),
         [AuditAction.AccountDeleted] = ("Cuenta borrada", Account),
+        [AuditAction.PasskeyAdded] = ("Huella o cara añadida", Account),
+        [AuditAction.PasskeyRemoved] = ("Huella o cara quitada", Account),
         [AuditAction.LicenseCheckoutStarted] = ("Pago de licencia empezado", Licenses),
         [AuditAction.LicensePaid] = ("Licencia pagada", Licenses),
         [AuditAction.LicensePaymentFailed] = ("Cobro de licencia fallido", Licenses),

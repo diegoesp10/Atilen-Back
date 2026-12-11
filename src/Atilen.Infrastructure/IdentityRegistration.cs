@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Infrastructure;
 
@@ -56,5 +58,18 @@ internal static class IdentityRegistration
         services.AddScoped<IAccountEmails, AccountEmails>();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddScoped<IAuthSessions, AuthSessions>();
+
+        // Entrar con huella o cara (passkeys de WebAuthn). AddIdentityCore no registra el PasskeyHandler (va con
+        // AddSignInManager, que aquí no se usa).
+        services.AddOptions<PasskeyOptions>()
+            .Bind(configuration.GetSection(PasskeyOptions.SectionName))
+            .Validate(o => o.IsValid, "Passkeys:ServerDomain debe ser solo el dominio de la web (atilen.com), sin https:// ni puerto, o quedar vacío.")
+            .ValidateOnStart();
+        services.AddOptions<IdentityPasskeyOptions>()
+            .Configure<IOptions<PasskeyOptions>>((options, settings) => IdentitySetup.ConfigurePasskeys(options, settings.Value));
+        services.AddHttpContextAccessor();
+        services.TryAddScoped<IPasskeyHandler<ApplicationUser>, PasskeyHandler<ApplicationUser>>();
+        services.AddSingleton<PasskeyChallenges>();
+        services.AddScoped<IPasskeys, Passkeys>();
     }
 }

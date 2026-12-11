@@ -132,6 +132,7 @@ internal sealed class PersonalDataArchive(
             .AppendLine("- alerts: tus avisos.")
             .AppendLine("- sessions: los inicios de sesión de la cuenta.")
             .AppendLine("- pushDevices: los dispositivos con las notificaciones activadas.")
+            .AppendLine("- passkeys: los dispositivos con los que entras con huella o cara (su nombre y cuándo los diste de alta; tu huella y tu cara nunca salen de ellos).")
             .AppendLine("- cookieConsents: lo que elegiste sobre las cookies con la sesión iniciada.")
             .AppendLine("- activity: lo que has hecho y queda en el registro de actividad (cambios de contraseña, pagos, pases...).")
             .AppendLine()

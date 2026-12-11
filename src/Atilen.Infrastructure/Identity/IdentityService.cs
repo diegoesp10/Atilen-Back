@@ -91,6 +91,17 @@ internal sealed class IdentityService(
         return user.Id;
     }
 
+    public async Task<string?> AllowPasswordlessSignInAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null || user.ConfirmedAt is null || string.IsNullOrEmpty(user.Email)) return null;
+        if (await userManager.IsInRoleAsync(user, AuthClaims.AdminRole)) return null;
+
+        if (await LockedMinutesAsync(user) is { } locked) throw new InvalidCredentialsException(ErrorCode.AuthLockedOut, locked);
+        await userManager.ResetAccessFailedCountAsync(user);
+        return user.Email;
+    }
+
     public async Task<Guid?> ValidateAdminAsync(string userName, string password, bool secondFactorPending, CancellationToken cancellationToken)
     {
         var user = await userManager.FindByNameAsync(userName);

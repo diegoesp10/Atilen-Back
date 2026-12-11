@@ -407,6 +407,40 @@ Content-Type: application/json
 POST {{baseUrl}}/api/auth/verification
 Authorization: Bearer {{token}}
 
+# --- Entrar con huella o cara (passkeys) ---
+# Las firmas las hace el navegador (navigator.credentials): desde aquí solo se ven las opciones y la lista. El recorrido
+# entero lo prueba Atilen.Api.Tests (Auth/PasskeyTests) con un dispositivo hecho a mano.
+@passkeyId = PEGA_AQUI_EL_ID_DE_LA_LISTA
+
+### Empezar a entrar con huella o cara (sin sesión): reto de 5 minutos y opciones para navigator.credentials.get()
+POST {{baseUrl}}/api/auth/passkeys/sign-in/options
+
+### Mis dispositivos para entrar con huella o cara
+GET {{baseUrl}}/api/auth/passkeys
+Authorization: Bearer {{token}}
+
+### Empezar a dar de alta este dispositivo: con la contraseña, reto y opciones para navigator.credentials.create()
+POST {{baseUrl}}/api/auth/passkeys/registration/options
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "password": "{{password}}"
+}
+
+### Cambiar el nombre de un dispositivo
+PUT {{baseUrl}}/api/auth/passkeys/{{passkeyId}}/name
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "iPhone"
+}
+
+### Quitar un dispositivo (204): deja de entrar con huella o cara; con la contraseña sigue pudiendo
+DELETE {{baseUrl}}/api/auth/passkeys/{{passkeyId}}
+Authorization: Bearer {{token}}
+
 ### Mi cuenta (jugador con su plantilla / técnico con sus plantillas)
 GET {{baseUrl}}/api/auth/me
 Authorization: Bearer {{token}}

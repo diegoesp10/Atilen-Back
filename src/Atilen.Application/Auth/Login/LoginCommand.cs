@@ -2,9 +2,6 @@ using System.ComponentModel;
 using Atilen.Application.Abstractions.Identity;
 using Atilen.Application.Abstractions.Messaging;
 using Atilen.Application.Common;
-using Atilen.Application.Privacy.Deletion;
-using Atilen.Domain.Common.Errors;
-using Atilen.Domain.Privacy;
 using FluentValidation;
 
 namespace Atilen.Application.Auth.Login;
@@ -26,12 +23,7 @@ internal sealed class LoginValidator : AbstractValidator<LoginCommand>
     }
 }
 
-internal sealed class LoginHandler(
-    IIdentityService identity,
-    AccountStores stores,
-    ITokenService tokens,
-    IAuthSessions sessions,
-    IAccountDeletionStore deletions) : ICommandHandler<LoginCommand, AuthResponse>
+internal sealed class LoginHandler(IIdentityService identity, AccountSignIn signIn) : ICommandHandler<LoginCommand, AuthResponse>
 {
     public async Task<AuthResponse> Handle(LoginCommand command, CancellationToken cancellationToken)
     {
@@ -40,16 +32,6 @@ internal sealed class LoginHandler(
         var userId = await identity.ValidateCredentialsAsync(email, command.Password, cancellationToken)
             ?? throw new InvalidCredentialsException();
 
-        // Con la baja pedida no se entra: el frontal ofrece cancelarla (con el mismo email y contraseña).
-        if (await deletions.GetPendingAsync(userId, cancellationToken) is { } pending)
-            throw new ConflictException(ErrorCode.PrivacyDeletionPending, AccountDeletionEmails.Day(pending.DueAt));
-
-        var (type, profileId) = await AccountResolver.IdentifyAsync(userId, stores.Players, stores.Coaches, stores.Clubs, cancellationToken);
-        var stamp = await identity.GetSessionStampAsync(userId, cancellationToken);
-        var session = await sessions.OpenAsync(userId, command.RememberMe, cancellationToken);
-        var token = tokens.CreateToken(userId, email, type, profileId, stamp, session.SessionId);
-        var account = await AccountResolver.ForUserAsync(userId, stores, cancellationToken);
-
-        return new AuthResponse(token.AccessToken, token.ExpiresAt, account, session.Refresh);
+        return await signIn.OpenAsync(userId, email, command.RememberMe, cancellationToken);
     }
 }

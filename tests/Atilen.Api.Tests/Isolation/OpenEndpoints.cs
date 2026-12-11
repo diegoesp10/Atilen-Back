@@ -14,6 +14,7 @@ internal static class OpenEndpoints
     private const string League = "Público: datos de la liga (equipos, partidos, clasificaciones y actas oficiales)";
     private const string Catalog = "Público: catálogo de la aplicación, igual para todos";
     private const string License = "Propio: la licencia del club o de la cuenta que llama";
+    private const string Passkeys = "Propio: las passkeys de la cuenta que llama; la de la ruta se busca solo entre las suyas (lo prueba Each_account_manages_only_its_own_devices)";
     private const string Push = "Propio: los avisos push de la cuenta; los dispositivos se buscan por su dirección y su clave, que solo conoce su navegador, y solo entre los de la cuenta";
     private const string Door = "Credencial: el enlace de la taquilla de la puerta es la llave que el club da a quien cobra; que otro club no pueda crearlo ni quitarlo lo prueban CreateBoxOfficeDoorLink y RemoveBoxOfficeDoorLink";
 
@@ -39,6 +40,13 @@ internal static class OpenEndpoints
         ["RequestAccountDeletion"] = "Propio: la baja de la cuenta que llama, sacada del token y confirmada con su contraseña (lo prueba Privacy/AccountDeletionTests)",
         ["CancelAccountDeletion"] = "Público: cancelar la baja con el correo y la contraseña de la cuenta, como al entrar (lo prueba Privacy/AccountDeletionTests)",
         ["ChangePassword"] = "Propio: pide la contraseña actual",
+        ["BeginPasskeySignIn"] = "Público: el reto para entrar con huella o cara, sin cuenta ni datos de nadie",
+        ["PasskeySignIn"] = "Credencial: la firma del dispositivo con la passkey, como el email y la contraseña al entrar (lo prueba Auth/PasskeyTests)",
+        ["ListPasskeys"] = Passkeys,
+        ["BeginPasskeyRegistration"] = Passkeys,
+        ["RegisterPasskey"] = "Propio: el reto del alta es de la cuenta que lo pidió (lo prueba A_registration_challenge_belongs_to_the_account_that_asked)",
+        ["RenamePasskey"] = Passkeys,
+        ["DeletePasskey"] = Passkeys,
         ["GetInvite"] = "Credencial: el código de invitación a una plantilla",
         ["GetClubInvitation"] = "Credencial: el código de invitación de un club",
 

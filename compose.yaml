@@ -20,6 +20,9 @@ services:
       Licensing__Stripe__CancelUrl: "${TT_PUBLIC_URL:-http://127.0.0.1:8180}/licencias"
       # Los enlaces de los correos (poner una contraseña nueva) llevan a la web pública.
       Email__WebUrl: "${TT_PUBLIC_URL:-http://127.0.0.1:8180}"
+      # Entrar con huella o cara (passkeys): el dominio de la web en el que valen. Vacío, el de cada petición (localhost
+      # o el túnel); nunca una IP: en http://127.0.0.1:8180 el navegador no deja usarlas.
+      Passkeys__ServerDomain: "${TT_PASSKEYS_DOMAIN:-}"
       # Correo por el SMTP de Zoho (servidor, remitente y a quién sale, en la sección Email de appsettings): el buzón y su
       # contraseña de aplicación, del .env del entorno. Sin ellos, en desarrollo y datos falsos los correos se quedan en
       # la carpeta; en piloto y publicación no sale ninguno.

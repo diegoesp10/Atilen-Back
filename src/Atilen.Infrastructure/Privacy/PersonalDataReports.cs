@@ -1,3 +1,4 @@
+using Atilen.Application.Auth.Passkeys;
 using Atilen.Application.Privacy.Export;
 using Atilen.Domain.Alerts;
 using Atilen.Domain.Push;
@@ -58,6 +59,7 @@ internal sealed partial class PersonalDataReports(AppDbContext db) : IPersonalDa
             await AlertsAsync(subject, cancellationToken),
             await SessionsAsync(subject, cancellationToken),
             await PushDevicesAsync(subject, cancellationToken),
+            await PasskeysAsync(subject, cancellationToken),
             await CookieConsentsAsync(subject, cancellationToken),
             await ActivityAsync(subject, cancellationToken));
 
@@ -94,6 +96,14 @@ internal sealed partial class PersonalDataReports(AppDbContext db) : IPersonalDa
             .OrderBy(d => d.CreatedAt)
             .Select(d => new ExportedPushDevice(d.Label, d.CreatedAt, d.LastPushAt))
             .ToListAsync(cancellationToken);
+
+    private async Task<List<ExportedPasskey>> PasskeysAsync(PersonalDataSubject subject, CancellationToken cancellationToken) =>
+        (await db.UserPasskeys.AsNoTracking()
+            .Where(p => p.UserId == subject.UserId)
+            .ToListAsync(cancellationToken))
+        .Select(p => new ExportedPasskey(p.Data.Name ?? PasskeyPolicy.DefaultName, p.Data.CreatedAt, p.Data.IsBackedUp))
+        .OrderBy(p => p.CreatedAt)
+        .ToList();
 
     private async Task<List<ExportedCookieConsent>> CookieConsentsAsync(PersonalDataSubject subject, CancellationToken cancellationToken) =>
         (await db.CookieConsents.AsNoTracking()

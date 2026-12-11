@@ -133,7 +133,7 @@ public class ExportMyDataTests
         Now,
         new ExportedAccount("ana@club.test", AccountType.Player, Now.AddDays(-30), Now.AddDays(-29), null),
         player, null, null, null,
-        [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
+        [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []);
 
     private static async Task<ZipArchive> ZipOf(PersonalDataArchiveFile file)
     {

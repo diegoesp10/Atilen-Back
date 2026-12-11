@@ -69,6 +69,12 @@ public static class ErrorCode
     public const string AuthAlreadyVerified = "auth.already_verified";
     public const string AuthVerificationTooSoon = "auth.verification_too_soon";
     public const string AuthResetTooMany = "auth.reset_too_many";
+    public const string AuthPasskeyInvalid = "auth.passkey_invalid";
+    public const string AuthPasskeyExpired = "auth.passkey_expired";
+    public const string AuthPasskeyRejected = "auth.passkey_rejected";
+    public const string AuthPasskeyLimit = "auth.passkey_limit";
+    public const string AuthPasskeyNotFound = "auth.passkey_not_found";
+    public const string AuthPasskeyTooMany = "auth.passkey_too_many";
     public const string EmailUnavailable = "email.unavailable";
     public const string AuthClubNotInCatalog = "auth.club_not_in_catalog";
     public const string AuthClubAlreadyRegistered = "auth.club_already_registered";

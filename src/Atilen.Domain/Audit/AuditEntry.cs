@@ -16,6 +16,8 @@ public enum AuditAction
     DeletionRequested = 13,
     DeletionCancelled = 14,
     AccountDeleted = 15,
+    PasskeyAdded = 16,
+    PasskeyRemoved = 17,
 
     LicenseCheckoutStarted = 20,
     LicensePaid = 21,

@@ -54,6 +54,15 @@ internal static class AccountResolver
         throw new NotFoundException(ErrorCode.AccountNotFound, userId);
     }
 
+    // El nombre con el que se ve la cuenta (jugador, técnico o club); null si aún no tiene perfil.
+    public static async Task<string?> DisplayNameAsync(
+        Guid userId, IPlayerStore players, ICoachStore coaches, IClubStore clubs, CancellationToken cancellationToken)
+    {
+        if (await players.GetByUserIdAsync(userId, cancellationToken) is { } player) return player.DisplayName;
+        if (await coaches.GetByUserIdAsync(userId, cancellationToken) is { } coach) return coach.DisplayName;
+        return (await clubs.GetByUserIdAsync(userId, cancellationToken))?.Name;
+    }
+
     public static async Task<AccountDto> ForUserAsync(Guid userId, AccountStores stores, CancellationToken cancellationToken)
     {
         if (await stores.Players.GetByUserIdAsync(userId, cancellationToken) is { } player)

@@ -14,3 +14,9 @@ huellas y el avance que la web consulta cada pocos segundos (`/api/squads/{id}/s
 deja `UseForwardedHeaders` con
 `ReverseProxy:ForwardLimit` proxies de confianza delante (1 con Nginx solo, 2 con un túnel o un Caddy delante).
 Es por proceso: con varias instancias haría falta compartir los contadores (Redis).
+
+Aparte, los formularios públicos tienen su propio límite por IP (`Hosting/PublicRateLimits.cs`, el limitador de
+ASP.NET Core con ventana fija; 429 con `Retry-After` y el código de cada uno): recuperar la contraseña, 5 enlaces cada
+15 minutos (`auth.reset_too_many`) y 20 comprobaciones del enlace o intentos de ponerla; entrar con huella o cara, 60
+pasos cada 15 minutos entre pedir el reto y entrar (`auth.passkey_too_many`; cada visita a «Entrar» pide un reto para el
+autocompletado); pedir el piloto, 3 por hora.
