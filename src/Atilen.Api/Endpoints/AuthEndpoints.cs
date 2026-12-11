@@ -117,7 +117,7 @@ internal static class AuthEndpoints
                 return Results.Accepted();
             })
             .AllowAnonymous()
-            .RequireRateLimiting(PasswordResetRateLimits.Forgot)
+            .RequireRateLimiting(PublicRateLimits.Forgot)
             .WithName("RequestPasswordReset")
             .WithSummary("Pedir el enlace para poner una contraseña nueva")
             .WithDescription("Sin sesión. Si el email es de una cuenta de club, cuerpo técnico o jugador, le llega un correo con un enlace para poner una contraseña nueva, que vale 1 hora y una sola vez (el del administrador no: su contraseña es la de la configuración). Responde siempre 202, exista o no la cuenta: el correo sale por detrás, sin esperar al servidor de correo. A una misma cuenta le llega como mucho un enlace cada 2 minutos y 5 al día (lo demás no se manda, con la misma respuesta); desde una misma dirección IP se pueden pedir 5 cada 15 minutos (429 y Retry-After después). 503 si el envío de correo no está configurado.")
@@ -129,7 +129,7 @@ internal static class AuthEndpoints
         group.MapPost("/password/reset/check", (VerifyPasswordResetQuery query, IAuthRepository auth, CancellationToken ct) =>
                 auth.VerifyPasswordResetAsync(query, ct))
             .AllowAnonymous()
-            .RequireRateLimiting(PasswordResetRateLimits.Reset)
+            .RequireRateLimiting(PublicRateLimits.Reset)
             .WithName("CheckPasswordReset")
             .WithSummary("Comprobar el enlace de la contraseña nueva")
             .WithDescription("Sin sesión. token: lo que va detrás de # en el enlace del correo, en el cuerpo (nunca en la dirección, que acaba en los registros). Si el enlace aún vale, devuelve el email de su cuenta sin gastarlo. 409 si ha caducado, ya se ha usado (o la contraseña ha cambiado después de pedirlo) o no es un enlace de la app. 20 intentos cada 15 minutos por dirección IP, contando también los de poner la contraseña.")
@@ -145,7 +145,7 @@ internal static class AuthEndpoints
                 return Results.NoContent();
             })
             .AllowAnonymous()
-            .RequireRateLimiting(PasswordResetRateLimits.Reset)
+            .RequireRateLimiting(PublicRateLimits.Reset)
             .WithName("ResetPassword")
             .WithSummary("Poner la contraseña nueva con el enlace del correo")
             .WithDescription("Sin sesión, con el token del enlace. La contraseña nueva, escrita dos veces, con las mismas reglas que al darse de alta: al menos 10 caracteres con mayúscula, minúscula, número y símbolo, 5 caracteres distintos, sin el email y sin palabras o series fáciles de adivinar. Gasta el enlace, desbloquea la cuenta si estaba bloqueada y cierra todas sus sesiones, también las que se renovaban solas en otros dispositivos; no abre ninguna: se entra después con la contraseña nueva. Cuenta como cambio de contraseña (el siguiente desde la cuenta, a las 24 horas). Al correo llega el aviso del cambio. 409 si el enlace ya no vale; 20 intentos cada 15 minutos por dirección IP.")
@@ -165,7 +165,7 @@ internal static class AuthEndpoints
 
         group.MapPost("/verify", (VerifyAccountCommand command, IAuthRepository auth, CancellationToken ct) => auth.VerifyAccountAsync(command, ct))
             .AllowAnonymous()
-            .RequireRateLimiting(PasswordResetRateLimits.Reset)
+            .RequireRateLimiting(PublicRateLimits.Reset)
             .WithName("VerifyAccount")
             .WithSummary("Verificar la cuenta con el enlace del correo")
             .WithDescription("Sin sesión (el enlace se abre desde el programa de correo). token: lo que va detrás de # en el enlace, en el cuerpo (nunca en la dirección, que acaba en los registros). La cuenta queda verificada desde ahora y su nombre sale con la insignia de verificado en el buscador, en Equipos y en las fichas; si ya lo estaba, conserva su fecha. Devuelve el tipo de cuenta, su nombre y desde cuándo está verificada. 409 si el enlace ha caducado (7 días), la contraseña ha cambiado después de mandarlo o no es un enlace de la app. 20 intentos cada 15 minutos por dirección IP.")

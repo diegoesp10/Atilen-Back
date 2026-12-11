@@ -19,4 +19,7 @@ public static class RetentionPeriods
 
     // Elecciones de cookies: cada una vale un año y se guarda otro más para poder demostrarla.
     public static readonly TimeSpan CookieConsents = TimeSpan.FromDays(731);
+
+    // Solicitudes de piloto: un año desde su último cambio (de un club que no llega a darse de alta no hace falta más).
+    public static readonly TimeSpan PilotRequests = TimeSpan.FromDays(366);
 }

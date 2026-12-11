@@ -58,6 +58,17 @@ internal sealed class SquadStore(AppDbContext db) : ISquadStore
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyDictionary<Guid, int>> CountActivePlayersAsync(IEnumerable<Guid> squadIds, CancellationToken cancellationToken = default)
+    {
+        var ids = squadIds.Distinct().ToList();
+        if (ids.Count == 0) return new Dictionary<Guid, int>();
+        return await db.SquadPlayers.AsNoTracking()
+            .Where(p => ids.Contains(p.SquadId) && p.Status == SquadPlayerStatus.Active)
+            .GroupBy(p => p.SquadId)
+            .Select(g => new { SquadId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.SquadId, x => x.Count, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Squad>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default)
     {
         var list = ids.Distinct().ToList();

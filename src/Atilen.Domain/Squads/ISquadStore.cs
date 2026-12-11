@@ -42,6 +42,9 @@ public interface ISquadStore
     // Los nombres de los jugadores en activo de todas las plantillas, sin cargarlas: para buscar fichas repetidas.
     Task<IReadOnlyList<SquadPlayerName>> GetActivePlayerNamesAsync(CancellationToken cancellationToken = default);
 
+    // Cuántos jugadores en activo tiene cada plantilla, sin cargarlas; una plantilla sin ninguno no sale.
+    Task<IReadOnlyDictionary<Guid, int>> CountActivePlayersAsync(IEnumerable<Guid> squadIds, CancellationToken cancellationToken = default);
+
     // Qué es esa cuenta en la plantilla (cuerpo técnico vigente, jugador en activo o el club del equipo) sin cargarla:
     // para la puerta de licencia y las huellas que se preguntan cada pocos segundos. Mismas reglas que Squad.IsStaff,
     // Squad.IsMember y Club.Manages; null si la plantilla no existe.

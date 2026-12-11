@@ -58,6 +58,8 @@ public sealed record ClubTeamDto(
     DateOnly? SeasonEndsOn,
     Guid? SquadId,
     int ActiveAppointments,
+    [property: Description("Jugadores en activo en la plantilla de esta temporada (0 sin plantilla).")]
+    int ActivePlayers,
     [property: Description("Estado de la licencia del club, que cubre a este equipo: Trial, Active o Expired.")]
     Domain.Licensing.LicenseStatus License,
     [property: Description("Último día con acceso a los datos privados del equipo.")]
@@ -108,6 +110,7 @@ internal static class ClubMapper
             : (await stores.Squads.GetRefsAsync(seasonByTeam.Keys, seasonByTeam.Values.Select(s => s.Id), cancellationToken))
                 .Where(s => seasonByTeam.TryGetValue(s.TeamId, out var season) && season.Id == s.SeasonId)
                 .ToList();
+        var playersBySquad = await stores.Squads.CountActivePlayersAsync(squads.Select(s => s.Id), cancellationToken);
 
         var teamsDto = new List<ClubTeamDto>();
         foreach (var clubTeam in clubTeams)
@@ -123,6 +126,7 @@ internal static class ClubMapper
                 competition?.Id, competition?.Name, season?.Id, season?.Label, season?.EndsOn,
                 squad?.Id,
                 appointments.Count(a => a.TeamId == team.Id && season is not null && a.SeasonId == season.Id && a.IsActiveOn(today)),
+                squad is null ? 0 : playersBySquad.GetValueOrDefault(squad.Id),
                 license.StatusOn(today), license.ValidUntil));
         }
 

@@ -26,6 +26,7 @@ public static class EndpointExtensions
         app.MapAdminEndpoints();
         app.MapLicensingEndpoints();
         app.MapPrivacyEndpoints();
+        app.MapPilotRequestEndpoints();
         app.MapSearchEndpoints();
         app.MapPresenceEndpoints();
         app.MapTrainingEndpoints();

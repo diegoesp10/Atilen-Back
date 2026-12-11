@@ -1,4 +1,5 @@
 using Atilen.Application.Licensing;
+using Atilen.Infrastructure.Alerts;
 using Atilen.Infrastructure.Backups;
 using Atilen.Infrastructure.Licensing;
 using Atilen.Infrastructure.Persistence;
@@ -50,6 +51,7 @@ public static class DependencyInjection
         services.AddPersistence(configuration);
         services.AddIdentity(configuration);
         services.AddEmail(configuration);
+        services.AddAdminAlerts(configuration);
         services.AddFootballData(configuration);
         services.AddOfficialSheets(configuration);
         services.AddVideos(configuration);

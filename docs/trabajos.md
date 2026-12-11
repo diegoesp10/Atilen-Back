@@ -18,11 +18,11 @@ Todo lo que se hace solo son trabajos (la lista, en `Infrastructure/Jobs/JobCata
 | `preview-accuracy` | 6 horas, al arrancar y en cuanto `real-data` trae resultados | Aciertos de la previa de cada partido jugado, guardados partido a partido en la base del entorno (ver *Aciertos de la previa*) |
 | `license-alerts` | 6 horas | Aviso al club cuando su licencia va a acabar sin renovarse y cuando los vídeos de un equipo pasan del 80 % o del 95 % de su espacio |
 | `license-renewals` | 1 día | Solo con la pasarela simulada: cobra (sin cobro real) las renovaciones que tocan |
-| `data-retention` | 1 día | Plazos de conservación: cumple las bajas de cuenta que han llegado a sus 30 días; borra las plantillas de los clubes cerrados hace un año (cuando el servicio de vídeo ha quitado ya sus vídeos, cada 6 horas) con su taquilla y sus nombramientos, el registro de actividad que ya pasó su plazo (2 años; lo de las bajas, 5), lo que acredita cada baja (5 años), las elecciones de cookies (2) y las compras, licencias y cobros de cuentas borradas y clubes cerrados (6). Ver [*Datos personales*](datos-personales.md) |
+| `data-retention` | 1 día | Plazos de conservación: cumple las bajas de cuenta que han llegado a sus 30 días; borra las plantillas de los clubes cerrados hace un año (cuando el servicio de vídeo ha quitado ya sus vídeos, cada 6 horas) con su taquilla y sus nombramientos, el registro de actividad que ya pasó su plazo (2 años; lo de las bajas, 5), lo que acredita cada baja (5 años), las elecciones de cookies (2), las compras, licencias y cobros de cuentas borradas y clubes cerrados (6) y las solicitudes de piloto (1). Ver [*Datos personales*](datos-personales.md) |
 | `pass-payouts` | 5 min | Cobros de los clubes (ver [*Licencias, pases y cobros*](licencias-pases-y-cobros.md)) |
 | `real-data` | `RealData:CopyMinutes` (5 min) | Trae a la base del entorno lo nuevo de la base de datos reales |
 | `backup` | `Backup:IntervalHours` (6 h; a la hora si falla) | Copia de seguridad cifrada de las bases y los ficheros, en R2 o en otra carpeta; solo con `Backup:Enabled` (piloto y publicación). Ver [*Copias de seguridad*](copias-de-seguridad.md) |
-| `backup-restore-test` | Semanal (`Backup:RestoreTest`: domingos a las 5:00, hora de España) | Restaura la última copia en una base aparte, la comprueba y lo borra todo; avisa por correo si falla |
+| `backup-restore-test` | Semanal (`Backup:RestoreTest`: domingos a las 5:00, hora de España) | Restaura la última copia en una base aparte, la comprueba y lo borra todo; si falla, avisa por correo (como todos los trabajos) |
 | `video-transcode`, `video-analysis` | Externos | La compresión la ejecuta el servicio de vídeo y el análisis el trabajador de análisis desde el equipo con la GPU (el servicio abre y cierra su ejecución): una por vídeo comprimido o analizado; aquí solo se enseña su historial (sin horario ni lanzamiento a mano) |
 
 Los que descargan de webs (`football-data`, `official-sheets`, `weekly-sheets`, `match-officials`, `league-zones`,
@@ -36,6 +36,17 @@ marcan como interrumpidas. Un trabajo puede pedir otro (`JobScheduler.Chain`): s
 y queda en el historial como automático (lo lanzado desde /jobs, como a mano). Se guardan 30 días de
 llamadas y 180 de ejecuciones. Los errores de una ejecución se marcan como vistos o solucionados (dejan de salir en
 ámbar) y una ejecución terminada se puede borrar del historial.
+
+**Avisos al administrador.** Si un trabajo falla o termina con errores, el planificador manda un correo a
+`Alerts:Email` (`TT_ALERT_EMAIL`; vacío, solo queda en /jobs) con los errores y el enlace a /jobs; una pausa por la
+federación o una parada no son fallos. El primero sale en el momento y, mientras siga pasando, uno al día por trabajo
+como mucho; la siguiente ejecución correcta lo rearma. Lo mismo para un aviso de la pasarela de pago que agota sus
+reintentos (por evento) y un cobro rechazado (por factura e intento; ver
+[*Licencias, pases y cobros*](licencias-pases-y-cobros.md)). Cuándo se avisó de cada cosa queda en la tabla
+`AdminAlertStates` de la base del entorno (también dentro de una descarga de datos reales), para que un reinicio no lo
+repita. Los textos están en `Application/Admin/Alerts` (`AdminAlertCatalog`, `AdminAlertEmails`) y sus muestras, en la
+pestaña *Correo* de /jobs. Los trabajos del servicio de vídeo (compresión y análisis) no mandan correo: ese proceso no
+tiene la cola de correo; sus fallos se ven en /jobs y en el aviso del vídeo.
 
 La página oculta `/jobs` del frontal (sin enlace en el menú) muestra todo eso y permite lanzar cada trabajo a mano.
 Lanzar un trabajo abre «Descargas en directo» (`GET /api/admin/live-downloads`) en su apartado: ahí están todos los

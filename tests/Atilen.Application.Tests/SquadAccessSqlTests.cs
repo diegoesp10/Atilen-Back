@@ -78,6 +78,11 @@ public class SquadAccessSqlTests
 
             Assert.True((await Access(coachId: head.Id)).IsManager);
             Assert.False((await Access(coachId: expired.Id)).IsInsider);
+
+            // El panel del club cuenta los jugadores en activo sin cargar la plantilla: el que se fue no cuenta y una
+            // plantilla que no existe no sale.
+            var players = await squads.CountActivePlayersAsync([squad.Id, Guid.NewGuid()]);
+            Assert.Equal(squad.ActivePlayers.Count(), Assert.Single(players).Value);
             Assert.True((await Access(playerId: pelayo.Id)).IsInsider);
             Assert.False((await Access(playerId: pelayo.Id)).IsManager);
             Assert.Null(await squads.GetAccessAsync(Guid.NewGuid(), head.Id, null, null, today));

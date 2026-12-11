@@ -1,4 +1,6 @@
+using Atilen.Application.Abstractions.Alerts;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Admin.Alerts;
 using Atilen.Application.Licensing;
 using Atilen.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -149,6 +151,7 @@ internal sealed class PaymentEventSignal : IPaymentEventSignal
 internal sealed class PaymentEventWorker(
     IServiceScopeFactory scopes,
     PaymentEventSignal signal,
+    IAdminAlerts alerts,
     TimeProvider clock,
     ILogger<PaymentEventWorker> logger) : BackgroundService
 {
@@ -253,5 +256,9 @@ internal sealed class PaymentEventWorker(
             }
         }
         await markDb.SaveChangesAsync(cancellationToken);
+
+        // Lo que decía el evento (un cobro, una baja) se queda sin aplicar: el administrador puede reintentarlo en /jobs.
+        if (mark.Status == PaymentEventStatus.Failed)
+            await alerts.RaiseAsync(AdminAlertCatalog.PaymentEventFailed(mark.Id, mark.Provider, mark.Type, mark.Attempts, mark.Error), cancellationToken);
     }
 }

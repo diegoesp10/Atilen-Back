@@ -13,8 +13,6 @@ services:
       # Clave de cifrado de las copias (32 bytes en base64). Sin ella no se puede leer ninguna: guárdala también fuera del
       # equipo, en el gestor de contraseñas.
       Backup__EncryptionKey: "${TT_BACKUP_KEY:?Falta TT_BACKUP_KEY: arranca con Start-Docker.ps1 (la genera la primera vez)}"
-      # A quién se avisa por correo si una copia o su prueba fallan (vacío: solo queda en /jobs).
-      Backup__AlertEmail: "${TT_BACKUP_ALERT_EMAIL:-}"
       # r2 con la clave del token del bucket de las copias (TT_BACKUP_R2_*); si no, folder (/backups/almacen, en el mismo
       # equipo: no sirve si se pierde el equipo). Publicación solo arranca con r2.
       Backup__Store__Provider: "${TT_BACKUP_STORE:-folder}"

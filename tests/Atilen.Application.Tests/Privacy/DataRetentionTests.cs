@@ -24,14 +24,16 @@ public class DataRetentionTests
         var applied = await new ApplyDataRetentionHandler(
             Stub<IAuditStore>(Record(1)), Stub<IAccountDeletionStore>(Record(2)), Stub<ICookieStore>(Record(3)), Stub<IExpiredDataEraser>((method, args) =>
                 Record(method == nameof(IExpiredDataEraser.EraseClosedClubsAsync) ? 4 : 5)(method, args)),
+            Stub<Atilen.Domain.Pilot.IPilotRequestStore>(Record(6)),
             new FakeTimeProvider(Now)).Handle(new ApplyDataRetentionCommand(), default);
 
-        Assert.Equal(new DataRetentionApplied(1, 2, 3, 4, 5), applied);
+        Assert.Equal(new DataRetentionApplied(1, 2, 3, 4, 5, 6), applied);
         Assert.Equal(Now, cutoffs[nameof(IAuditStore.PurgeExpiredAsync)]);
         Assert.Equal(Now.AddDays(-1827), cutoffs[nameof(IAccountDeletionStore.PurgeSettledBeforeAsync)]);
         Assert.Equal(Now.AddDays(-731), cutoffs[nameof(ICookieStore.PurgeConsentsBeforeAsync)]);
         Assert.Equal(Now.AddDays(-366), cutoffs[nameof(IExpiredDataEraser.EraseClosedClubsAsync)]);
         Assert.Equal(Now.AddDays(-2192), cutoffs[nameof(IExpiredDataEraser.ErasePaymentsAsync)]);
+        Assert.Equal(Now.AddDays(-366), cutoffs[nameof(Atilen.Domain.Pilot.IPilotRequestStore.PurgeBeforeAsync)]);
     }
 
     [Fact]

@@ -1,6 +1,11 @@
 using System.Net;
+using Atilen.Application.Abstractions.Alerts;
+using Atilen.Application.Abstractions.Email;
+using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Admin.Alerts;
 using Atilen.Application.Common;
 using Atilen.Application.Jobs;
+using Atilen.Infrastructure.Alerts;
 using Atilen.Infrastructure.FootballData;
 using Atilen.Infrastructure.Jobs;
 using Atilen.Infrastructure.OfficialSheets.Asturfutbol;
@@ -9,6 +14,7 @@ using Atilen.Infrastructure.RealData;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Atilen.Application.Tests;
 
@@ -163,6 +169,25 @@ public class JobSchedulerTests(JobSqlFixture fixture) : IClassFixture<JobSqlFixt
     }
 
     [LocalSqlFact]
+    public async Task The_admin_hears_of_a_failed_or_partial_run_and_a_good_one_rearms_the_alert()
+    {
+        using var realData = RealDataAmbient.Enter();
+        await fixture.Reset();
+        var alerts = new RecordedAdminAlerts();
+        var scheduler = fixture.Scheduler(alerts);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => scheduler.RunAsync(
+            JobNames.FootballData, manual: false, _ => throw new InvalidOperationException("sin red"), default));
+        await scheduler.RunAsync(JobNames.FootballData, false, _ => Task.FromResult(new JobOutcome("1 liga", ["3ª RFEF: 0 partidos"])), default);
+        await scheduler.RunAsync(JobNames.FootballData, false, _ => Task.FromResult(new JobOutcome("ok", [])), default);
+
+        Assert.Collection(alerts.Raised,
+            failed => Assert.Equal(("job:football-data", "Atilen: ha fallado «Datos de las ligas»", "sin red"), (failed.Key, failed.Subject, Assert.Single(failed.Details))),
+            partial => Assert.Equal(("job:football-data", "Atilen: «Datos de las ligas» ha terminado con errores"), (partial.Key, partial.Subject)));
+        Assert.Equal(["job:football-data"], alerts.Resolved);
+    }
+
+    [LocalSqlFact]
     public async Task Launching_by_hand_wakes_the_job_before_its_time_but_not_twice_while_running()
     {
         await fixture.Reset();
@@ -298,12 +323,14 @@ public sealed class JobSqlFixture : IAsyncLifetime
     private DbContextOptions<AppDbContext> _environment = null!;
     private DbContextOptions<AppDbContext> _realData = null!;
     private string _realDataConnection = null!;
+    private string _environmentConnection = null!;
 
     public async Task InitializeAsync()
     {
         if (Environment.GetEnvironmentVariable("TT_RUN_LOCAL_SQL_TESTS") != "1") return;
         var suffix = Guid.NewGuid().ToString("N");
         var environment = $"Server=localhost;Database=Atilen_JobsVerification_{suffix};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10";
+        _environmentConnection = environment;
         _realDataConnection = $"Server=localhost;Database=Atilen_JobsVerificationReal_{suffix};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10";
         var realData = _realDataConnection;
         _environment = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(environment).Options;
@@ -321,10 +348,22 @@ public sealed class JobSqlFixture : IAsyncLifetime
 
     internal RealDataDbContext RealDb() => new(new DbContextOptionsBuilder<RealDataDbContext>().UseSqlServer(_realDataConnection).Options);
 
-    internal JobScheduler Scheduler() => TestJobs.Scheduler(
+    internal JobScheduler Scheduler(IAdminAlerts? alerts = null) => TestJobs.Scheduler(
         _services.GetRequiredService<IServiceScopeFactory>(),
         new FootballDataOptions { SyncIntervalMinutes = 60 },
-        new OfficialSheetOptions { BackgroundScanMinutes = 60, BackgroundStartDelaySeconds = 5 });
+        new OfficialSheetOptions { BackgroundScanMinutes = 60, BackgroundStartDelaySeconds = 5 },
+        alerts: alerts);
+
+    // Los avisos al administrador de verdad (su estado en la base del entorno), con el correo en la cola de la prueba.
+    internal AdminAlerts Alerts(FakeOutbox outbox, TimeProvider clock, string email = "diego@atilen.test") => new(
+        new ServiceCollection()
+            .AddScoped<DatabaseTarget>()
+            .AddDbContext<AppDbContext>((sp, o) => o.UseSqlServer(sp.GetRequiredService<DatabaseTarget>().RealData ? _realDataConnection : _environmentConnection))
+            .AddSingleton<IEmailOutbox>(outbox)
+            .AddScoped<ICommandHandler<SendAdminAlertCommand, bool>, SendAdminAlertHandler>()
+            .BuildServiceProvider()
+            .GetRequiredService<IServiceScopeFactory>(),
+        Options.Create(new AdminAlertOptions { Email = email }), clock, NullLogger<AdminAlerts>.Instance);
 
     internal JobRunHistory RunHistory() => new(_services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System);
 
@@ -350,6 +389,7 @@ public sealed class JobSqlFixture : IAsyncLifetime
         }
         await using var db = new AppDbContext(_environment);
         await db.Set<JobRun>().ExecuteDeleteAsync();
+        await db.Set<AdminAlertState>().ExecuteDeleteAsync();
     }
 
     public async Task DisposeAsync()

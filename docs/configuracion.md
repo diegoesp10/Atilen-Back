@@ -103,6 +103,9 @@ dotnet user-secrets set "Jwt:Key" "una-clave-larga-y-aleatoria" --project src/At
   de la sesión llegue a `/api/auth` desde otro puerto.
 - `Email:*` (el correo: carpeta de pruebas o SMTP) y `DataProtection:KeysDirectory` (las claves que firman el enlace de
   la contraseña nueva): ver [*Correo*](correo.md).
+- `Alerts:Email` (`TT_ALERT_EMAIL`): a quién se avisa por correo de un trabajo que falla, un aviso de la pasarela que
+  no se aplica o un cobro rechazado (vacío, a nadie; mal escrita, la API no arranca). Ver *Avisos al administrador* en
+  [*Trabajos*](trabajos.md).
 - `Backup:*` (las copias de seguridad: cada cuánto, las carpetas, qué ficheros, la prueba semanal y el almacén) y
   `ConnectionStrings:Backup` (opcional, un login aparte para copiar y restaurar): ver [*Copias de seguridad*](copias-de-seguridad.md).
   Encendidas en Pilot y Production; mal configuradas la API no arranca, y Production no arranca sin ellas ni fuera de

@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using Atilen.Application.Abstractions.Alerts;
 using Atilen.Application.Abstractions.Email;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Admin.Alerts;
 using Atilen.Application.Auth;
 using Atilen.Application.Auth.PasswordReset;
 using Atilen.Application.Auth.Verification;
-using Atilen.Application.Backups;
+using Atilen.Application.Jobs;
 using Atilen.Application.Reschedules;
 using FluentValidation;
 
@@ -68,9 +70,18 @@ internal static class EmailSamples
         ("Contraseña nueva", Sample(PasswordResetEmails.Link(to, link($"{PasswordResetEmails.ResetPath}#prueba"), PasswordPolicy.ResetLinkLifetime))),
         ("Contraseña cambiada", Sample(PasswordResetEmails.Changed(to, now, link(PasswordResetEmails.ForgotPath), withLink: true))),
         ("Cambio de horario a la federación", Sample(RescheduleEmails.Sample(to, now))),
-        ("Copia de seguridad fallida (al administrador)", Sample(BackupEmails.Failed(to, BackupFailureKind.Backup, now,
-            ["atilen_Piloto: no se ha podido hacer la copia (el disco del servidor está lleno)."], link(NotifyBackupFailureHandler.JobsPath)))),
+        ("Copia de seguridad fallida (al administrador)", Alert(to, link, now, AdminAlertCatalog.JobFailed(JobNames.Backup, "Copia de seguridad",
+            JobRunStatus.Failed, ["atilen_Piloto: no se ha podido hacer la copia (el disco del servidor está lleno)."]))),
+        ("Trabajo con errores (al administrador)", Alert(to, link, now, AdminAlertCatalog.JobFailed(JobNames.FootballData, "Datos de las ligas",
+            JobRunStatus.Partial, ["3ª RFEF Grupo 2: la página ha devuelto 0 partidos y había 380 guardados; no se ha tocado nada."]))),
+        ("Cobro rechazado (al administrador)", Alert(to, link, now, AdminAlertCatalog.LicensePaymentFailed("in_prueba#1", "CD Vallobín",
+            "Cobro rechazado (intento 1, 9,90 €): tarjeta caducada", now.AddDays(3)))),
+        ("Solicitud de piloto (al administrador)", Alert(to, link, now, AdminAlertCatalog.PilotRequested(Atilen.Domain.Pilot.PilotRequest.Submit(
+            "CD Vallobín", "Marta Suárez", "Coordinadora", "coordinacion@vallobin.es", null, "Infantil A y Cadete B", "Queremos probar el acta en el campo.", now)))),
     ];
 
     private static EmailMessage Sample(EmailMessage message) => message with { Subject = "Prueba · " + message.Subject };
+
+    private static EmailMessage Alert(string to, Func<string, string> link, DateTimeOffset now, AdminAlert alert) =>
+        Sample(AdminAlertEmails.Build(to, alert, now, link(alert.LinkPath)));
 }

@@ -1,4 +1,6 @@
+using Atilen.Application.Abstractions.Alerts;
 using Atilen.Application.Abstractions.OfficialSheets;
+using Atilen.Application.Admin.Alerts;
 using Atilen.Application.Jobs;
 using Atilen.Application.Licensing;
 using Atilen.Infrastructure.FootballData;
@@ -25,6 +27,7 @@ internal sealed class JobScheduler
     private readonly IServiceScopeFactory _scopes;
     private readonly IJobProgress _progress;
     private readonly IRealDataLease _lease;
+    private readonly IAdminAlerts _alerts;
     private readonly string _environment;
     private readonly TimeProvider _clock;
     private readonly ILogger<JobScheduler> _logger;
@@ -38,6 +41,7 @@ internal sealed class JobScheduler
         IOptions<Atilen.Infrastructure.Grounds.GroundOptions> grounds,
         IOptions<Atilen.Infrastructure.Backups.BackupOptions> backup,
         IRealDataLease lease,
+        IAdminAlerts alerts,
         IHostEnvironment environment,
         IServiceScopeFactory scopes,
         IJobProgress progress,
@@ -47,6 +51,7 @@ internal sealed class JobScheduler
         _scopes = scopes;
         _progress = progress;
         _lease = lease;
+        _alerts = alerts;
         _environment = environment.EnvironmentName;
         _clock = clock;
         _logger = logger;
@@ -295,11 +300,21 @@ internal sealed class JobScheduler
             await FinishAsync(run.Id, status, summary, errors, quiet);
             lock (_lock) slot.Running = false;
             _progress.Finish(job);
+            await AlertAsync(slot.Definition, status, errors);
 
             // Lo que acaba de bajar a la base de datos reales llega enseguida a la de este entorno.
             if (slot.Definition.RealData) Launch(JobNames.RealDataCopy);
         }
     }
+
+    // El administrador se entera por correo de lo que falla (uno al día por trabajo como mucho) y lo que vuelve a ir bien
+    // rearma el aviso. Una pausa por la federación o una parada no son fallos.
+    private Task AlertAsync(JobDefinition job, string status, IReadOnlyList<string> errors) => status switch
+    {
+        JobRunStatus.Succeeded => _alerts.ResolveAsync(AdminAlertCatalog.JobKey(job.Name), CancellationToken.None),
+        JobRunStatus.Failed or JobRunStatus.Partial => _alerts.RaiseAsync(AdminAlertCatalog.JobFailed(job.Name, job.Title, status, errors), CancellationToken.None),
+        _ => Task.CompletedTask,
+    };
 
     // Cada ejecución se cierra en la base de su trabajo: las descargas en la de los datos reales (junto con su registro de
     // llamadas), los demás en la del entorno.

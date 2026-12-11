@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminRepository, AdminRepository>();
         services.AddScoped<Privacy.IPrivacyRepository, Privacy.PrivacyRepository>();
         services.AddScoped<Privacy.IMyDataRepository, Privacy.MyDataRepository>();
+        services.AddScoped<Pilot.IPilotRequestsRepository, Pilot.PilotRequestsRepository>();
         services.AddScoped<Licensing.ILicensingRepository, Licensing.LicensingRepository>();
         services.AddScoped<Alerts.IAlertsRepository, Alerts.AlertsRepository>();
         services.AddScoped<Push.IPushRepository, Push.PushRepository>();

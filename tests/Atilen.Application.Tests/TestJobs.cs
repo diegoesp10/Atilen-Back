@@ -1,3 +1,4 @@
+using Atilen.Application.Abstractions.Alerts;
 using Atilen.Application.Jobs;
 using Atilen.Application.Licensing;
 using Atilen.Infrastructure.Backups;
@@ -22,7 +23,8 @@ internal static class TestJobs
         OfficialSheetOptions sheets,
         bool ingest = true,
         LicensingOptions? licensing = null,
-        BackupOptions? backup = null) => new(
+        BackupOptions? backup = null,
+        IAdminAlerts? alerts = null) => new(
         Options.Create(football),
         Options.Create(sheets),
         Options.Create(licensing ?? new LicensingOptions()),
@@ -31,6 +33,7 @@ internal static class TestJobs
         Options.Create(new Atilen.Infrastructure.Grounds.GroundOptions()),
         Options.Create(backup ?? new BackupOptions()),
         new Lease(ingest, ingest),
+        alerts ?? new RecordedAdminAlerts(),
         new TestEnvironment(),
         scopes,
         new JobProgress(TimeProvider.System),
@@ -47,6 +50,7 @@ internal static class TestJobs
         Options.Create(new Atilen.Infrastructure.Grounds.GroundOptions()),
         Options.Create(new BackupOptions()),
         new Lease(true, false),
+        new RecordedAdminAlerts(),
         new TestEnvironment(),
         scopes,
         new JobProgress(TimeProvider.System),

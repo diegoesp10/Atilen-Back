@@ -78,6 +78,7 @@ internal static class PersistenceRegistration
         services.AddScoped<IPerformanceSuggestionStore, SuggestionStore>();
         services.AddScoped<IClubStore, ClubStore>();
         services.AddScoped<IClubInvitationStore, ClubInvitationStore>();
+        services.AddScoped<Atilen.Domain.Pilot.IPilotRequestStore, PilotRequestStore>();
         services.AddScoped<ICoachAppointmentStore, CoachAppointmentStore>();
         services.AddScoped<IOfficialSheetStore, OfficialSheetStore>();
         services.AddScoped<Atilen.Domain.Sanctions.ICommitteeSanctionStore, Atilen.Infrastructure.Sanctions.CommitteeSanctionStore>();

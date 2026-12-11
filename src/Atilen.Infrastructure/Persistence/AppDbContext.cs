@@ -30,6 +30,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Club> Clubs => Set<Club>();
     public DbSet<ClubTeam> ClubTeams => Set<ClubTeam>();
     public DbSet<ClubInvitation> ClubInvitations => Set<ClubInvitation>();
+    public DbSet<Atilen.Domain.Pilot.PilotRequest> PilotRequests => Set<Atilen.Domain.Pilot.PilotRequest>();
     public DbSet<CoachAppointment> CoachAppointments => Set<CoachAppointment>();
     public DbSet<CoachQualification> CoachQualifications => Set<CoachQualification>();
     public DbSet<Squad> Squads => Set<Squad>();

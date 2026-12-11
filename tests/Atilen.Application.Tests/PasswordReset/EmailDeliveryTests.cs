@@ -99,14 +99,14 @@ public class EmailDeliveryTests
             var result = await handler.Handle(new SendTestEmailsCommand(" soporte@atilen.com "), default);
 
             Assert.Equal("soporte@atilen.com", result.To);
-            Assert.Equal(5, result.Results.Count);
+            Assert.Equal(8, result.Results.Count);
             Assert.All(result.Results, sample =>
             {
                 Assert.Equal(EmailOutcome.Saved, sample.Outcome);
                 Assert.StartsWith("Prueba · ", sample.Subject);
                 Assert.Contains("TT_SMTP_USER", sample.Detail);
             });
-            Assert.Equal(5, Directory.GetFiles(folder, "*.eml").Length);
+            Assert.Equal(8, Directory.GetFiles(folder, "*.eml").Length);
 
             var broken = Delivery(Options.Create(new EmailOptions { WebUrl = "https://atilen.com" }));
             var failed = await broken.SendNowAsync(new EmailMessage("soporte@atilen.com", "Asunto", "Texto", "<p>Texto</p>"), default);

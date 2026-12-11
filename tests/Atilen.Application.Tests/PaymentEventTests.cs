@@ -118,13 +118,41 @@ public class PaymentEventTests
         Assert.Equal((LicensePaymentKind.StoragePacks, PaymentStatus.Failed, 1), (payment.Kind, payment.Status, payment.StoragePacks));
     }
 
-    private static ApplyLicenseEventHandler Handler(Store store) => new(
+    [Fact]
+    public async Task A_refused_charge_alerts_the_admin_with_who_and_when_it_is_retried()
+    {
+        var store = new Store();
+        var license = store.Subscribed();
+        var alerts = new RecordedAdminAlerts();
+
+        await Handler(store, alerts).Handle(new ApplyLicenseEventCommand(
+            new InvoicePaymentFailedEvent("in_9", "sub_1", license.Id, 990, "EUR", 2, Now.AddDays(3), "Tarjeta caducada", "subscription_cycle", null)), default);
+
+        var alert = Assert.Single(alerts.Raised);
+        Assert.Equal("license-payment:in_9#2", alert.Key);
+        Assert.Equal("Atilen: cobro rechazado a CD Vallobín", alert.Subject);
+        Assert.Contains("Tarjeta caducada", Assert.Single(alert.Details));
+        Assert.Contains("lo volverá a intentar el 28/10", alert.Lead);
+    }
+
+    private static ApplyLicenseEventHandler Handler(Store store, RecordedAdminAlerts? alerts = null) => new(
         store.Proxy(),
         new MockGateway(),
         null!,
+        Describer(),
         new RecordedAudit(),
+        alerts ?? new RecordedAdminAlerts(),
         Stub<Atilen.Domain.Common.IUnitOfWork>((_, _) => Task.FromResult(1)),
         new FakeTimeProvider(Now));
+
+    // Solo se le pide el nombre del club de la licencia.
+    private static LicenseDescriber Describer() => new(
+        Stub<Atilen.Domain.Clubs.IClubStore>((method, _) => method switch
+        {
+            "GetByIdAsync" => Task.FromResult<Atilen.Domain.Clubs.Club?>(Atilen.Domain.Clubs.Club.Register(Guid.NewGuid(), "CD Vallobín", Now)),
+            _ => throw new NotSupportedException(method),
+        }),
+        null!, null!, null!, null!, null!, null!, null!, null!, null!, new FakeTimeProvider(Now));
 
     private sealed class Store
     {

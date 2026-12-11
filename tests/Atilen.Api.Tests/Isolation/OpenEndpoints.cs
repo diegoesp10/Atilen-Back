@@ -27,6 +27,7 @@ internal static class OpenEndpoints
         ["RefreshSession"] = "Propio: renueva la sesión de la cookie de quien llama",
         ["Register"] = "Público: darse de alta",
         ["GetRegistrationOptions"] = Catalog,
+        ["SubmitPilotRequest"] = "Público: un club sin cuenta pide el piloto; solo guarda la solicitud y responde siempre igual",
         ["ResendVerification"] = "Público: reenvía el correo de verificación a la dirección indicada, sin decir si existe",
         ["VerifyAccount"] = "Credencial: el código del correo de verificación",
         ["RequestPasswordReset"] = "Público: manda el correo para cambiar la contraseña, sin decir si la cuenta existe",

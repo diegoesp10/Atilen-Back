@@ -11,7 +11,7 @@ public static class ApiServiceExtensions
         services.AddWebHost(configuration);
         services.Replace(ServiceDescriptor.Scoped<Atilen.Application.Seasons.ISeasonRequest, SeasonRequest>());
         services.AddOpenApiDocs(configuration, ApiDocs.Info);
-        services.AddPasswordResetRateLimits();
+        services.AddPublicRateLimits();
 
         return services;
     }

@@ -1,15 +1,15 @@
 # Correo
 
 Lo que la app manda por correo (el enlace para poner una contraseña nueva, el aviso de que ha cambiado, los cambios de
-horario acordados, a la federación con copia a los dos clubes y con `Reply-To` a ellos, y el aviso al administrador de
-que ha fallado una copia de seguridad o su prueba, a `Backup:AlertEmail`) se
+horario acordados, a la federación con copia a los dos clubes y con `Reply-To` a ellos, y los avisos al administrador
+de un trabajo que falla, un aviso de la pasarela que no se aplica o un cobro rechazado, a `Alerts:Email`) se
 encola con `IEmailOutbox` (Application) y sale por detrás: quien lo pide no espera al servidor de correo. La cola
 (`EmailOutbox`, `Infrastructure/Email`) es un canal en memoria de `Email:QueueCapacity` (500) correos; la vacía
 `EmailOutboxWorker`, solo en la API, de uno en uno. Un fallo pasajero (el servidor no responde, un 4xx) se reintenta a
 los 10 s, al minuto y a los 5 minutos; uno definitivo (dirección o remitente rechazados, usuario o contraseña del
 servidor mal, un certificado que no vale) se descarta. El registro nunca guarda la dirección entera (`d***@ejemplo.com`)
 ni el contenido, que lleva el token. Los textos están junto a cada función (`PasswordResetEmails`,
-`AccountVerificationEmails`, `RescheduleEmails`), cada uno en texto y en HTML diciendo lo mismo.
+`AccountVerificationEmails`, `RescheduleEmails`, `AdminAlertEmails`), cada uno en texto y en HTML diciendo lo mismo.
 
 **El diseño de los correos** es uno para todos: `Application/Common/Email/EmailLayout.cs` (`Page`, con `Paragraph`,
 `Button`, `Note`, `Facts` y `LinkFallback`). Cabecera azul con el degradado de la web, el logotipo y el lema, una línea
@@ -55,7 +55,8 @@ pruebas, el buzón), la API arranca igual, lo avisa en el log y no manda nada: `
 (`folder`, `test` o `live`, servidor, remitente, respuestas, la lista de pruebas, si el buzón está puesto y, si no puede
 salir ninguno, por qué) y `POST /api/admin/email/test` (`SendTestEmailsCommand`, `EmailSamples`) manda en el momento,
 sin la cola ni reintentos (`IEmailDelivery`), un ejemplo de cada correo (verificar la cuenta, contraseña nueva,
-contraseña cambiada, cambio de horario a la federación y copia de seguridad fallida) a la dirección que se elija, con «Prueba ·» en el asunto y
+contraseña cambiada, cambio de horario a la federación y los avisos al administrador: copia de seguridad fallida, trabajo
+con errores, cobro rechazado y solicitud de piloto) a la dirección que se elija, con «Prueba ·» en el asunto y
 enlaces que no valen; de cada uno dice si el servidor lo aceptó, si se quedó en la carpeta (y por qué) o qué falló
 (`EmailErrors`: remitente que no es un alias, usuario o contraseña que no valen, servidor que no responde, el límite de
 envíos). Para probarlo en FakeDatos: el buzón y su contraseña de aplicación en `.env.fakedatos`, volver a arrancar la
@@ -83,6 +84,6 @@ el del entorno con `-keys` en vez de `-data`), para que reiniciar o reconstruir 
 mandados; en Windows, además, cifradas con DPAPI. En Docker van sin cifrar (.NET lo avisa en el log al arrancar): las
 protege que solo la API monte el volumen y que solo pueda leerlo su usuario. Sin ese ajuste, donde las deja .NET (en
 Visual Studio, el perfil del usuario de Windows). Límites: por IP, con el limitador de ASP.NET Core
-(`PasswordResetRateLimits`: 5 peticiones del enlace cada 15 minutos y 20 comprobaciones o cambios), y por cuenta
+(`PublicRateLimits`: 5 peticiones del enlace cada 15 minutos y 20 comprobaciones o cambios), y por cuenta
 (`PasswordResetLimiter`: un correo cada 2 minutos y 5 al día, sin que la respuesta cambie); los dos, en memoria: un
 reinicio de la API los pone a cero. La cuenta del administrador no se recupera así.

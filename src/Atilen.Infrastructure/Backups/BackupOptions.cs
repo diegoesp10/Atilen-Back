@@ -40,10 +40,6 @@ public sealed class BackupOptions
     // también fuera del servidor (en el gestor de contraseñas).
     public string EncryptionKey { get; set; } = "";
 
-    // A quién se avisa por correo si una copia o su prueba fallan (TT_BACKUP_ALERT_EMAIL); vacío, sin correo. El fallo
-    // queda siempre en /jobs.
-    public string AlertEmail { get; set; } = "";
-
     public BackupRestoreTestOptions RestoreTest { get; set; } = new();
 
     public BackupStoreOptions Store { get; set; } = new();
@@ -61,7 +57,6 @@ public sealed class BackupOptions
         if (string.IsNullOrWhiteSpace(SqlDirectory)) return "falta Backup:SqlDirectory, la carpeta de las copias vista por SQL Server";
         if (string.IsNullOrWhiteSpace(WorkDirectory)) return "falta Backup:WorkDirectory, la carpeta de las copias vista por la API";
         if (!ValidKey()) return "Backup:EncryptionKey tiene que ser una clave de 32 bytes en base64 (TT_BACKUP_KEY)";
-        if (!string.IsNullOrWhiteSpace(AlertEmail) && !AlertEmail.Contains('@')) return "Backup:AlertEmail no es una dirección de correo";
         if (!TimeOnly.TryParse(RestoreTest.At, CultureInfo.InvariantCulture, out _)) return "Backup:RestoreTest:At tiene que ser una hora («05:00»)";
         if (production && Store.Provider != R2Store) return "en Production las copias van fuera del servidor: Backup:Store:Provider = r2";
         return Store.Provider switch

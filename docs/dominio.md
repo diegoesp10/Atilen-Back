@@ -48,7 +48,9 @@
   (`PUT /api/clubs/me/teams/{teamId}/pitch`) y las usa el analizador de vídeo en los partidos que se juegan en ese campo.
 - **Club**: solo puede haber una cuenta por club (`NormalizedName` único) y, en la beta cerrada
   (`Registration:ClubInviteRequired`), solo se da de alta con una invitación del administrador (`ClubInvitation`), que
-  fija para qué club es. Darse de alta (con o sin invitación) no lo **verifica**: lo hace aceptar el correo que le
+  fija para qué club es. Un club sin invitación la pide desde el formulario público `/piloto` (`PilotRequest`: nueva,
+  contactada, invitada o descartada; al invitarla se crea la invitación de siempre para el equipo que elige el
+  administrador y la solicitud ya no cambia). Darse de alta (con o sin invitación) no lo **verifica**: lo hace aceptar el correo que le
   llega al terminar el alta (*Verificar la cuenta*, igual que a técnicos y jugadores). Desde cuándo está verificado
   (`Club.VerifiedAt`) sale con su nombre en el buscador, en la lista y la ficha de sus equipos (`clubVerifiedAt`), en
   el catálogo y en su panel, y el frontal lo enseña con una insignia. Al darse de alta elige su nombre del

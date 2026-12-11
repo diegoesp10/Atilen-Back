@@ -29,4 +29,5 @@ public sealed record DataRetentionApplied(
     int DeletionProofs,
     int CookieConsents,
     int ClosedClubRecords,
-    int PaymentRecords);
+    int PaymentRecords,
+    int PilotRequests);

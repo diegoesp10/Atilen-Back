@@ -69,6 +69,8 @@
   `stripe`, las claves y las URL de vuelta.
 - Los avisos de la pasarela van a una cola (`PaymentEvents`) y `PaymentEventWorker` los aplica en orden de llegada;
   si uno falla se reintenta a 1, 5 y 15 minutos, 1 y 6 horas y después queda fallido, para reintentarlo desde `/jobs`.
+  Al quedar fallido, y ante un cobro rechazado (con quién, el motivo y si la pasarela lo volverá a intentar), se avisa
+  por correo al administrador (`Alerts:Email`; ver *Avisos al administrador* en [*Trabajos*](trabajos.md)).
 
 ## Pases
 

@@ -1038,6 +1038,30 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Code = "pilot_request.not_found",
+                            Language = "es",
+                            Message = "La solicitud '{0}' no existe."
+                        },
+                        new
+                        {
+                            Code = "pilot_request.already_invited",
+                            Language = "es",
+                            Message = "Esta solicitud ya tiene su invitación: no se puede cambiar."
+                        },
+                        new
+                        {
+                            Code = "pilot_request.invite_with_team",
+                            Language = "es",
+                            Message = "Para invitar al club, elige su equipo y crea la invitación."
+                        },
+                        new
+                        {
+                            Code = "pilot_request.too_many",
+                            Language = "es",
+                            Message = "Has mandado varias solicitudes seguidas. Vuelve a intentarlo dentro de {0} minutos."
+                        },
+                        new
+                        {
                             Code = "auth.player_account_required",
                             Language = "es",
                             Message = "Esta acción requiere una cuenta de jugador."
@@ -8061,6 +8085,65 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.ToTable("TeamMatchStats", (string)null);
                 });
 
+            modelBuilder.Entity("Atilen.Domain.Pilot.PilotRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ClubName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("ContactName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<DateTimeOffset?>("HandledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("InvitationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Teams")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvitationId");
+
+                    b.HasIndex("Email", "CreatedAt");
+
+                    b.ToTable("PilotRequests", (string)null);
+                });
+
             modelBuilder.Entity("Atilen.Domain.Players.Player", b =>
                 {
                     b.Property<Guid>("Id")
@@ -10604,6 +10687,20 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                     b.ToTable("VideoUploads", (string)null);
                 });
 
+            modelBuilder.Entity("Atilen.Infrastructure.Alerts.AdminAlertState", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset>("LastSentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("AdminAlertStates", (string)null);
+                });
+
             modelBuilder.Entity("Atilen.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -12096,6 +12193,14 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SquadId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Atilen.Domain.Pilot.PilotRequest", b =>
+                {
+                    b.HasOne("Atilen.Domain.Clubs.ClubInvitation", null)
+                        .WithMany()
+                        .HasForeignKey("InvitationId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Atilen.Domain.Push.PushDevice", b =>

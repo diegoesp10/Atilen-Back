@@ -11,29 +11,37 @@ using Microsoft.Net.Http.Headers;
 
 namespace Atilen.Hosting;
 
-// Lo que puede pedir cada dirección IP para recuperar la contraseña, aparte del límite general (Throttling): 5 enlaces
-// cada 15 minutos, y 20 comprobaciones del enlace o intentos de poner la contraseña. Lo que llega a una misma cuenta lo
-// limita aparte PasswordResetLimiter. Detrás del proxy la IP es la del visitante (UseForwardedHeaders).
-public static class PasswordResetRateLimits
+// Lo que puede pedir cada dirección IP en los formularios públicos, aparte del límite general (Throttling): para
+// recuperar la contraseña, 5 enlaces cada 15 minutos y 20 comprobaciones del enlace o intentos de poner la contraseña
+// (lo que llega a una misma cuenta lo limita aparte PasswordResetLimiter); para pedir el piloto, 3 solicitudes por hora.
+// Detrás del proxy la IP es la del visitante (UseForwardedHeaders).
+public static class PublicRateLimits
 {
     public const string Forgot = "password-forgot";
     public const string Reset = "password-reset";
+    public const string PilotRequest = "pilot-request";
 
-    private static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
+    private sealed record Rule(int Permits, TimeSpan Window, string TooMany);
 
-    public static IServiceCollection AddPasswordResetRateLimits(this IServiceCollection services) =>
+    private static readonly Dictionary<string, Rule> Rules = new()
+    {
+        [Forgot] = new(5, TimeSpan.FromMinutes(15), ErrorCode.AuthResetTooMany),
+        [Reset] = new(20, TimeSpan.FromMinutes(15), ErrorCode.AuthResetTooMany),
+        [PilotRequest] = new(3, TimeSpan.FromHours(1), ErrorCode.PilotRequestTooMany),
+    };
+
+    public static IServiceCollection AddPublicRateLimits(this IServiceCollection services) =>
         services.AddRateLimiter(options =>
         {
-            options.AddPolicy(Forgot, http => PerIp(http, permits: 5));
-            options.AddPolicy(Reset, http => PerIp(http, permits: 20));
+            foreach (var (policy, rule) in Rules) options.AddPolicy(policy, http => PerIp(http, rule));
             options.OnRejected = RejectAsync;
         });
 
-    private static RateLimitPartition<string> PerIp(HttpContext http, int permits) =>
+    private static RateLimitPartition<string> PerIp(HttpContext http, Rule rule) =>
         RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress?.ToString() ?? "desconocida", _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = permits,
-            Window = Window,
+            PermitLimit = rule.Permits,
+            Window = rule.Window,
             QueueLimit = 0,
             AutoReplenishment = true,
         });
@@ -41,7 +49,9 @@ public static class PasswordResetRateLimits
     private static async ValueTask RejectAsync(OnRejectedContext context, CancellationToken cancellationToken)
     {
         var http = context.HttpContext;
-        var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait) ? wait : Window;
+        var policy = http.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+        var rule = policy is not null && Rules.TryGetValue(policy, out var found) ? found : Rules[Forgot];
+        var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait) ? wait : rule.Window;
         var minutes = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalMinutes));
 
         http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -53,9 +63,9 @@ public static class PasswordResetRateLimits
         {
             Status = StatusCodes.Status429TooManyRequests,
             Title = await messages.ResolveAsync(ErrorCode.TitleTooManyRequests, language, [], cancellationToken),
-            Detail = await messages.ResolveAsync(ErrorCode.AuthResetTooMany, language, [minutes], cancellationToken),
+            Detail = await messages.ResolveAsync(rule.TooMany, language, [minutes], cancellationToken),
         };
-        problem.Extensions["code"] = ErrorCode.AuthResetTooMany;
+        problem.Extensions["code"] = rule.TooMany;
 
         await http.RequestServices.GetRequiredService<IProblemDetailsService>()
             .WriteAsync(new ProblemDetailsContext { HttpContext = http, ProblemDetails = problem });

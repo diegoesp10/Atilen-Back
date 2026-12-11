@@ -25,6 +25,9 @@ services:
       # la carpeta; en piloto y publicación no sale ninguno.
       Email__Smtp__UserName: "${TT_SMTP_USER:-}"
       Email__Smtp__Password: "${TT_SMTP_PASSWORD:-}"
+      # A quién se avisa por correo de lo que necesita al administrador: un trabajo que falla (también las copias), un
+      # aviso de la pasarela que no se aplica, un cobro rechazado. Vacío: solo queda en /jobs.
+      Alerts__Email: "${TT_ALERT_EMAIL:-}"
       # Claves de Data Protection (firman esos enlaces): en su volumen, para que un reinicio no los deje sin valor.
       DataProtection__KeysDirectory: /app/keys
       # Si la API admite pedir análisis lo dice su appsettings.{Entorno}.json (Analysis:Enabled: Development y FakeDatos

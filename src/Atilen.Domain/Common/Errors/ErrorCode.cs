@@ -77,6 +77,10 @@ public static class ErrorCode
     public const string AuthClubInviteOtherClub = "auth.club_invite_other_club";
     public const string ClubInvitationNotFound = "club_invitation.not_found";
     public const string ClubInvitationAlreadyUsed = "club_invitation.already_used";
+    public const string PilotRequestNotFound = "pilot_request.not_found";
+    public const string PilotRequestAlreadyInvited = "pilot_request.already_invited";
+    public const string PilotRequestInviteWithTeam = "pilot_request.invite_with_team";
+    public const string PilotRequestTooMany = "pilot_request.too_many";
     public const string AuthPlayerAccountRequired = "auth.player_account_required";
     public const string AuthCoachAccountRequired = "auth.coach_account_required";
     public const string AuthClubAccountRequired = "auth.club_account_required";

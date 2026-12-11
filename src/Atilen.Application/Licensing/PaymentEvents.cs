@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using Atilen.Application.Abstractions.Alerts;
 using Atilen.Application.Abstractions.Messaging;
+using Atilen.Application.Admin.Alerts;
 using Atilen.Application.Audit;
 using Atilen.Application.Common;
 using Atilen.Domain.Audit;
@@ -102,7 +104,9 @@ internal sealed class ApplyLicenseEventHandler(
     ILicenseStore licenses,
     ILicensePaymentGateway gateway,
     LicenseCheckoutCompletion completion,
+    LicenseDescriber describer,
     IAuditLog audit,
+    IAdminAlerts alerts,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : ICommandHandler<ApplyLicenseEventCommand, LicenseEventOutcome>
 {
@@ -190,6 +194,8 @@ internal sealed class ApplyLicenseEventHandler(
                 var rejected = $"Cobro rechazado (intento {failed.AttemptCount}, {Money(failed.AmountCents, failed.Currency)}): {failed.Reason}{next}";
                 Audit(AuditAction.LicensePaymentFailed, license, rejected);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
+                var holder = await describer.HolderNameAsync(license, cancellationToken);
+                await alerts.RaiseAsync(AdminAlertCatalog.LicensePaymentFailed(reference, holder, rejected, failed.NextAttemptAt), cancellationToken);
                 return new LicenseEventOutcome(true, license.Id, rejected);
             }
 

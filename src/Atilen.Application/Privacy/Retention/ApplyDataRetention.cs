@@ -10,7 +10,8 @@ namespace Atilen.Application.Privacy.Retention;
 // - las elecciones de cookies, a los 2 años;
 // - de un club cerrado hace más de un año, la taquilla, sus partidos y sus nombramientos (sus plantillas, una a una, en
 //   PurgeClosedSquad);
-// - compras, licencias, cobros y movimientos de cuentas borradas y clubes cerrados, a los 6 años.
+// - compras, licencias, cobros y movimientos de cuentas borradas y clubes cerrados, a los 6 años;
+// - las solicitudes de piloto, al año de su último cambio.
 public sealed record ApplyDataRetentionCommand : ICommand<DataRetentionApplied>;
 
 internal sealed class ApplyDataRetentionHandler(
@@ -18,6 +19,7 @@ internal sealed class ApplyDataRetentionHandler(
     IAccountDeletionStore deletions,
     ICookieStore cookies,
     IExpiredDataEraser eraser,
+    Atilen.Domain.Pilot.IPilotRequestStore pilotRequests,
     TimeProvider clock) : ICommandHandler<ApplyDataRetentionCommand, DataRetentionApplied>
 {
     public async Task<DataRetentionApplied> Handle(ApplyDataRetentionCommand command, CancellationToken cancellationToken)
@@ -28,6 +30,7 @@ internal sealed class ApplyDataRetentionHandler(
             DeletionProofs: await deletions.PurgeSettledBeforeAsync(now - RetentionPeriods.DeletionProof, cancellationToken),
             CookieConsents: await cookies.PurgeConsentsBeforeAsync(now - RetentionPeriods.CookieConsents, cancellationToken),
             ClosedClubRecords: await eraser.EraseClosedClubsAsync(now - RetentionPeriods.ClosedClub, cancellationToken),
-            PaymentRecords: await eraser.ErasePaymentsAsync(now - RetentionPeriods.Payments, cancellationToken));
+            PaymentRecords: await eraser.ErasePaymentsAsync(now - RetentionPeriods.Payments, cancellationToken),
+            PilotRequests: await pilotRequests.PurgeBeforeAsync(now - RetentionPeriods.PilotRequests, cancellationToken));
     }
 }

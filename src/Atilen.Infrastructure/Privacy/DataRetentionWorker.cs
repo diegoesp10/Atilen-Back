@@ -110,6 +110,7 @@ internal static class DataRetentionSummary
         Add(parts, retention.DeletionProofs, "constancia de una baja caducada, borrada", "constancias de bajas caducadas, borradas");
         Add(parts, retention.CookieConsents, "elección de cookies caducada, borrada", "elecciones de cookies caducadas, borradas");
         Add(parts, retention.PaymentRecords, "dato de compras o cobros de una cuenta borrada, eliminado", "datos de compras y cobros de cuentas borradas, eliminados");
+        Add(parts, retention.PilotRequests, "solicitud de piloto caducada, borrada", "solicitudes de piloto caducadas, borradas");
         return parts.Count == 0 ? "Nada caducado" : string.Join("; ", parts);
     }
 

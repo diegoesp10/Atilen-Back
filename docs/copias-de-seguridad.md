@@ -90,9 +90,9 @@ copia del almacén** —la que se usaría si se perdiera el servidor— lo mismo
 - Cada ejecución queda en **/jobs** con su resumen («Copia semanal: 2 bases (…); 1.234 ficheros (…); 95 MB cifrado en
   Cloudflare R2…») y lo que va haciendo se ve en directo. Un fichero que no se pudo leer (lo estaba escribiendo otro
   proceso) no para la copia: la deja como parcial con el aviso.
-- Si una copia o su prueba fallan, correo a `Backup:AlertEmail` (`TT_BACKUP_ALERT_EMAIL`): el primer fallo tras uno
-  correcto avisa en el momento y, mientras siga fallando, uno al día como mucho. Su muestra está en la administración,
-  *Correo*.
+- Si una copia o su prueba fallan, correo a `Alerts:Email` (`TT_ALERT_EMAIL`), el aviso de todos los trabajos con su
+  texto propio (lo que supone quedarse sin copia): el primer fallo tras uno correcto avisa en el momento y, mientras
+  siga fallando, uno al día como mucho (ver [*Trabajos*](trabajos.md)). Su muestra está en la administración, *Correo*.
 - **`/api/health`** dice `Degraded` (sin dejar de responder 200: el contenedor sigue sano) si no hay copia correcta en
   dos intervalos y una hora, o si la última prueba falló, lleva más de 8 días sin hacerse o no se ha hecho nunca con
   copias de hace más de 8 días. Es lo que debe vigilar un monitor externo.

@@ -143,7 +143,9 @@ bisiestos: el registro de actividad, `AuditEntry.RetentionOf`, también los toma
      licencia de un técnico o un jugador borrado, contados desde la baja; y lo que compró una cuenta borrada en un club
      que sigue, contado desde cada compra: la venta se borra y el movimiento del saldo y el pase se quedan con «Cuenta
      borrada» en vez del nombre (`AccountDeletion.ErasedAccountName`), porque el saldo es la suma de los movimientos y el
-     pase sigue contando como canjeado.
+     pase sigue contando como canjeado;
+   - las solicitudes de piloto (nombre, cargo, correo y teléfono de quien escribe), al año de su último cambio de estado
+     o, si nadie la ha tocado, de llegar.
 
 El club cerrado se queda (su nombre no es un dato personal y lo necesitan sus compras y cobros hasta su plazo). El
 historial de /jobs dice cuántas cosas de cada tipo se han borrado (`DataRetentionSummary`), y un fallo en una baja o en

@@ -26,11 +26,11 @@ public static class BackupRegistration
         return services;
     }
 
-    // Solo en la API: los dos trabajos (la copia y su prueba semanal), el aviso por correo y el estado en /api/health.
+    // Solo en la API: los dos trabajos (la copia y su prueba semanal) y el estado en /api/health (el aviso por correo de un
+    // fallo es el de todos los trabajos: Alerts:Email).
     internal static IServiceCollection AddBackups(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddBackupTools(configuration);
-        services.AddSingleton<BackupAlerts>();
         services.AddHostedService<BackupWorker>();
         services.AddHostedService<BackupRestoreTestWorker>();
         if (configuration.GetValue<bool>($"{BackupOptions.SectionName}:Enabled"))
