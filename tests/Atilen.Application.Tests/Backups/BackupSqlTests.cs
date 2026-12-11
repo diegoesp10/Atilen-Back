@@ -12,11 +12,11 @@ namespace Atilen.Application.Tests.Backups;
 
 // El ciclo entero contra el SQL Server local, con una base y unas carpetas creadas solo para la prueba: copia, prueba de
 // restauración, restauración al lado y encima, y una copia dañada que la prueba descubre.
-public sealed class BackupSqlTests : IDisposable
+public sealed class BackupSqlTests : IAsyncLifetime
 {
     private const int Rows = 25;
 
-    private readonly string _database = $"Atilen_Copias_{Guid.NewGuid():N}";
+    private readonly string _database = TestSql.NewName("Copias");
     private readonly string _root = Directory.CreateTempSubdirectory("atilen-copias-").FullName;
 
     [LocalSqlFact]
@@ -27,6 +27,7 @@ public sealed class BackupSqlTests : IDisposable
         WriteFile("api/data/crests/1.png", "escudo");
         WriteFile("api/data/videos/trabajo.mp4", "vídeo a medio comprimir");
         WriteFile("api/keys/key-1.xml", "clave");
+        await TestSql.SweepOrphansAsync();
         await ExecuteAsync("master", $"CREATE DATABASE [{_database}];");
         await ExecuteAsync(_database, $"""
             CREATE TABLE dbo.__EFMigrationsHistory (MigrationId nvarchar(150) NOT NULL PRIMARY KEY, ProductVersion nvarchar(32) NOT NULL);
@@ -114,25 +115,16 @@ public sealed class BackupSqlTests : IDisposable
                 new Dictionary<string, long> { ["dbo.Partidos"] = 0, ["dbo.Correos"] = 3 }, "20261201_Anterior")));
     }
 
-    public void Dispose()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    // La base de la prueba y las dos que restaura a partir de ella. Sin SQL Server local la prueba se salta y no hay nada
+    // que borrar.
+    public async Task DisposeAsync()
     {
-        foreach (var name in new[] { _database, _database + "_Al_lado", _database + BackupRestorer.TestSuffix })
+        if (TestSql.LocalEnabled)
         {
-            try
-            {
-                ExecuteAsync("master", $"""
-                    IF DB_ID(N'{name}') IS NOT NULL
-                    BEGIN
-                        ALTER DATABASE [{name}] SET ONLINE;
-                        ALTER DATABASE [{name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-                        DROP DATABASE [{name}];
-                    END
-                    """).GetAwaiter().GetResult();
-            }
-            catch (SqlException)
-            {
-                // Sin SQL Server local (la prueba se salta), no hay nada que borrar.
-            }
+            foreach (var name in new[] { _database, _database + "_Al_lado", _database + BackupRestorer.TestSuffix })
+                await TestSql.DropAsync(name);
         }
         Directory.Delete(_root, recursive: true);
     }
@@ -158,8 +150,7 @@ public sealed class BackupSqlTests : IDisposable
         Assert.Equal(0, icacls.ExitCode);
     }
 
-    private static string Connection(string database) =>
-        $"Server=localhost;Database={database};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10;Pooling=False";
+    private static string Connection(string database) => new SqlConnectionStringBuilder(TestSql.For(database)) { Pooling = false }.ConnectionString;
 
     private static async Task ExecuteAsync(string database, string sql)
     {

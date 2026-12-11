@@ -180,10 +180,12 @@ public class AdminMfaTests
     {
         private readonly ServiceProvider _provider;
         private readonly AsyncServiceScope _scope;
+        private readonly TestDatabase _database;
 
-        private IdentityFixture(ServiceProvider provider)
+        private IdentityFixture(ServiceProvider provider, TestDatabase database)
         {
             _provider = provider;
+            _database = database;
             Provider = provider;
             _scope = provider.CreateAsyncScope();
             Users = _scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -208,13 +210,12 @@ public class AdminMfaTests
 
         public static async Task<IdentityFixture> CreateAsync(Action<AdminOptions>? admin = null)
         {
-            var database = $"Atilen_AdminMfaVerification_{Guid.NewGuid():N}";
+            var database = await TestDatabase.CreateAsync("AdminMfaVerification");
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddMemoryCache();
             services.AddSingleton(TimeProvider.System);
-            services.AddDbContext<AppDbContext>(o => o.UseSqlServer(
-                $"Server=localhost;Database={database};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10"));
+            services.AddDbContext<AppDbContext>(o => o.UseSqlServer(database.ConnectionString));
             services.AddIdentityCore<ApplicationUser>(IdentitySetup.Configure)
                 .AddRoles<IdentityRole<Guid>>()
                 .AddEntityFrameworkStores<AppDbContext>()
@@ -230,16 +231,14 @@ public class AdminMfaTests
             services.AddScoped<AdminSecondFactor>();
 
             var provider = services.BuildServiceProvider();
-            await using (var scope = provider.CreateAsyncScope())
-                await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
-            return new IdentityFixture(provider);
+            return new IdentityFixture(provider, database);
         }
 
         public async ValueTask DisposeAsync()
         {
-            await _scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureDeletedAsync();
             await _scope.DisposeAsync();
             await _provider.DisposeAsync();
+            await _database.DisposeAsync();
         }
     }
 }

@@ -17,10 +17,9 @@ public sealed class ApiHost : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public ApiHost()
     {
-        var id = Guid.NewGuid().ToString("N")[..12];
-        Database = $"Atilen_Api_{id}";
-        RealDataDatabase = $"Atilen_ApiReal_{id}";
-        Folder = Path.Combine(Path.GetTempPath(), "atilen-api-tests", id);
+        Database = TestSql.NewName("Api");
+        RealDataDatabase = TestSql.NewName("ApiReal");
+        Folder = Path.Combine(Path.GetTempPath(), "atilen-api-tests", Database);
         AdminPassword = $"Ad-{Convert.ToHexString(RandomNumberGenerator.GetBytes(12))}!";
         foreach (var (key, value) in Settings())
             Environment.SetEnvironmentVariable(key.Replace(":", "__", StringComparison.Ordinal), value);
@@ -88,18 +87,24 @@ public sealed class ApiHost : WebApplicationFactory<Program>, IAsyncLifetime
 
     public EndpointRecorder Recorder => Services.GetRequiredService<EndpointRecorder>();
 
-    public Task InitializeAsync()
+    public async Task InitializeAsync()
     {
+        // Sin SQL Server para las pruebas se saltan todas, pero xUnit crea igual sus clases compartidas: la API no arranca
+        // y no se crea ninguna base.
+        if (!TestSql.Available) return;
+        await TestSql.SweepOrphansAsync();
         // Arranca la API: aplica las migraciones de las dos bases (las crea) y da de alta al administrador.
         _ = Server;
-        return Task.CompletedTask;
     }
 
     async Task IAsyncLifetime.DisposeAsync()
     {
         await base.DisposeAsync();
-        await TestSql.DropAsync(Database);
-        await TestSql.DropAsync(RealDataDatabase);
+        if (TestSql.Available)
+        {
+            await TestSql.DropAsync(Database);
+            await TestSql.DropAsync(RealDataDatabase);
+        }
         try
         {
             if (Directory.Exists(Folder)) Directory.Delete(Folder, recursive: true);

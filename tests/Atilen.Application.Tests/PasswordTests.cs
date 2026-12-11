@@ -209,10 +209,12 @@ public class PasswordTests
     {
         private readonly ServiceProvider _provider;
         private readonly AsyncServiceScope _scope;
+        private readonly TestDatabase _database;
 
-        private IdentityFixture(ServiceProvider provider)
+        private IdentityFixture(ServiceProvider provider, TestDatabase database)
         {
             _provider = provider;
+            _database = database;
             _scope = provider.CreateAsyncScope();
             Clock = (FakeTimeProvider)provider.GetRequiredService<TimeProvider>();
             Sessions = provider.GetRequiredService<SessionStamps>();
@@ -242,13 +244,12 @@ public class PasswordTests
 
         public static async Task<IdentityFixture> CreateAsync()
         {
-            var database = $"Atilen_PasswordVerification_{Guid.NewGuid():N}";
+            var database = await TestDatabase.CreateAsync("PasswordVerification");
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddMemoryCache();
             services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 12, 0, 0, TimeSpan.Zero)));
-            services.AddDbContext<AppDbContext>(o => o.UseSqlServer(
-                $"Server=localhost;Database={database};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10"));
+            services.AddDbContext<AppDbContext>(o => o.UseSqlServer(database.ConnectionString));
             services.AddIdentityCore<ApplicationUser>(IdentitySetup.Configure)
                 .AddRoles<IdentityRole<Guid>>()
                 .AddEntityFrameworkStores<AppDbContext>()
@@ -257,16 +258,14 @@ public class PasswordTests
             services.AddSingleton<SessionStamps>();
 
             var provider = services.BuildServiceProvider();
-            await using (var scope = provider.CreateAsyncScope())
-                await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
-            return new IdentityFixture(provider);
+            return new IdentityFixture(provider, database);
         }
 
         public async ValueTask DisposeAsync()
         {
-            await _scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureDeletedAsync();
             await _scope.DisposeAsync();
             await _provider.DisposeAsync();
+            await _database.DisposeAsync();
         }
     }
 }

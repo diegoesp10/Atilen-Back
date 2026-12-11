@@ -287,20 +287,19 @@ public class FederationHttpSqlTests(FederationSqlFixture fixture) : IClassFixtur
 // El control de peticiones de la federación vive en la base de datos reales: la base de la prueba es una de esas.
 public sealed class FederationSqlFixture : IAsyncLifetime
 {
+    private TestDatabase _database = null!;
     private ServiceProvider _services = null!;
     private DbContextOptions<AppDbContext> _options = null!;
     public async Task InitializeAsync()
     {
-        if (Environment.GetEnvironmentVariable("TT_RUN_LOCAL_SQL_TESTS") != "1") return;
-        var name = $"Atilen_FederationVerification_{Guid.NewGuid():N}";
-        var connection = $"Server=localhost;Database={name};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10";
+        if (!TestSql.LocalEnabled) return;
+        _database = await TestDatabase.CreateRealDataAsync("Federation");
+        var connection = _database.ConnectionString;
         _options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(connection, sql => sql.EnableRetryOnFailure()).Options;
         _services = new ServiceCollection()
             .AddScoped<DatabaseTarget>()
             .AddDbContext<AppDbContext>(o => o.UseSqlServer(connection, sql => sql.EnableRetryOnFailure()))
             .BuildServiceProvider();
-        await using var realData = new RealDataDbContext(new DbContextOptionsBuilder<RealDataDbContext>().UseSqlServer(connection).Options);
-        await realData.Database.MigrateAsync();
     }
     public AppDbContext Db() => new(_options);
     internal SqlAsturfutbolRequestStore Store() => new(_services.GetRequiredService<IServiceScopeFactory>());
@@ -334,9 +333,7 @@ public sealed class FederationSqlFixture : IAsyncLifetime
     }
     public async Task DisposeAsync()
     {
-        if (_options is null) return;
-        await using var db = Db();
-        await db.Database.EnsureDeletedAsync();
-        await _services.DisposeAsync();
+        if (_services is not null) await _services.DisposeAsync();
+        if (_database is not null) await _database.DisposeAsync();
     }
 }

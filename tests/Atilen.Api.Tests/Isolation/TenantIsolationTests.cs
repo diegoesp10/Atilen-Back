@@ -15,7 +15,7 @@ public sealed class IsolationFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await ((IAsyncLifetime)Host).InitializeAsync();
-        World = await WorldSeeder.SeedAsync(Host);
+        if (TestSql.Available) World = await WorldSeeder.SeedAsync(Host);
     }
 
     public Task DisposeAsync() => ((IAsyncLifetime)Host).DisposeAsync();

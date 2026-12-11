@@ -53,3 +53,5 @@ El flujo es `Endpoint → Repository → Application → Domain`, con `Infrastru
   (`Trainings/Alerts/...`), con el montaje común (*fixture*) en un archivo aparte.
 - Lo que comparten varios tests (relojes falsos, cuentas de prueba, almacenes en memoria) va en `Support/`, una sola vez.
 - Los tests que necesitan SQL Server local se omiten en la CI (`TT_RUN_LOCAL_SQL_TESTS=1` los activa).
+- Sus bases, siempre con `TestDatabase` o `TestSql` (`tests/Atilen.Testing`): se borran solas, también las de una
+  ejecución cortada (ver [*Migraciones y tests*](migraciones-y-tests.md)).

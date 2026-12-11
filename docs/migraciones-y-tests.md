@@ -23,6 +23,24 @@ copias de seguridad (`tests/Atilen.Application.Tests/Backups`) prueban el cifrad
 bucket, el archivo de ficheros y la configuración; `BackupSqlTests`, con SQL Server local, el ciclo entero en una base
 y unas carpetas solo suyas (da permiso a la cuenta de servicio de SQL Server en la carpeta temporal con `icacls`).
 
+**Bases de las pruebas.** Toda prueba que necesita SQL Server crea sus bases con `tests/Atilen.Testing`, el proyecto
+común de los dos proyectos de pruebas (no tiene pruebas propias):
+
+- `TestDatabase.CreateAsync("ParaQué")` (o `CreateRealDataAsync`, para la de datos reales) crea la base con sus
+  migraciones y la borra al liberarla con `await using`. Si las migraciones fallan a medias, la borra antes de que el
+  error llegue a la prueba.
+- Las que crean la base por su cuenta (`BackupSqlTests` y la API de `Atilen.Api.Tests`) toman el nombre de
+  `TestSql.NewName` y la borran con `TestSql.DropAsync`.
+- Todas se llaman `Atilen_Test_<proceso>_<para qué>_<id>`. Si una ejecución se corta (se cierra a medias, se para la
+  depuración) y deja alguna, la primera prueba de la siguiente borra las de procesos que ya no existen, sin tocar las de
+  otra ejecución en marcha.
+- Sin SQL Server para las pruebas (ni `TT_TEST_SQL` ni `TT_RUN_LOCAL_SQL_TESTS=1`) no se crea ninguna: `ApiHost` ni
+  siquiera arranca la API.
+
+Nunca una cadena de conexión escrita en la prueba ni una base con otro nombre: el 11-12-2026 quedaban ocho en el SQL
+Server del equipo. Para ver si queda alguna:
+`sqlcmd -S localhost -E -C -Q "SELECT name FROM sys.databases WHERE name LIKE 'Atilen[_]Test[_]%'"`.
+
 **Versiones de los paquetes**: todas en `Directory.Packages.props` (gestión central de NuGet) y fijas; los `.csproj`
 solo dicen qué paquete usan, sin versión. Los de .NET 10 comparten `DotNetPackagesVersion`. Nada de versiones flotantes
 («10.0.*»): el día que Microsoft publica la versión nueva (el segundo martes de cada mes) la sube a trozos, y la

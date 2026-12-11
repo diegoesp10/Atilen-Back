@@ -91,51 +91,41 @@ public class ClubSocialLinksTests
     [LocalSqlFact]
     public async Task The_links_are_saved_replaced_and_cleared_in_sql()
     {
-        // Base creada solo para esta prueba; nunca usa ni borra la base de desarrollo.
-        var database = $"Atilen_ClubSocialLinks_{Guid.NewGuid():N}";
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(
-            $"Server=localhost;Database={database};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10").Options;
-        await using var setup = new AppDbContext(options);
-        try
+        await using var database = await TestDatabase.CreateAsync("ClubSocialLinks");
+        var options = database.Options;
+        await using var setup = database.Context();
+        var club = Club.Register(Guid.NewGuid(), "CD Vallobín", Now);
+        setup.Clubs.Add(club);
+        await setup.SaveChangesAsync();
+
+        await using (var read = new AppDbContext(options))
+            Assert.True((await read.Clubs.SingleAsync(c => c.Id == club.Id)).SocialLinks.IsEmpty);
+
+        await using (var write = new AppDbContext(options))
         {
-            await setup.Database.MigrateAsync();
-            var club = Club.Register(Guid.NewGuid(), "CD Vallobín", Now);
-            setup.Clubs.Add(club);
-            await setup.SaveChangesAsync();
-
-            await using (var read = new AppDbContext(options))
-                Assert.True((await read.Clubs.SingleAsync(c => c.Id == club.Id)).SocialLinks.IsEmpty);
-
-            await using (var write = new AppDbContext(options))
-            {
-                var stored = await write.Clubs.SingleAsync(c => c.Id == club.Id);
-                stored.SetSocialLinks(ClubSocialLinks.Create("cdvallobin.es", "@cdvallobin", null, "cdvallobin", null, null));
-                await write.SaveChangesAsync();
-            }
-
-            await using (var write = new AppDbContext(options))
-            {
-                var stored = await write.Clubs.SingleAsync(c => c.Id == club.Id);
-                Assert.Equal("https://www.instagram.com/cdvallobin", stored.SocialLinks.Instagram);
-                stored.SetSocialLinks(ClubSocialLinks.Create(null, null, "@CDVallobin", "cdvallobin", null, null));
-                await write.SaveChangesAsync();
-            }
-
-            await using (var read = new AppDbContext(options))
-            {
-                var links = (await read.Clubs.SingleAsync(c => c.Id == club.Id)).SocialLinks;
-                Assert.Equal(new ClubSocialLinksDto(null, null, "https://x.com/CDVallobin", "https://www.facebook.com/cdvallobin", null, null), ClubSocialLinksDto.From(links));
-                read.Clubs.Single(c => c.Id == club.Id).SetSocialLinks(ClubSocialLinks.Empty());
-                await read.SaveChangesAsync();
-            }
-
-            await using (var check = new AppDbContext(options))
-                Assert.True((await check.Clubs.SingleAsync(c => c.Id == club.Id)).SocialLinks.IsEmpty);
+            var stored = await write.Clubs.SingleAsync(c => c.Id == club.Id);
+            stored.SetSocialLinks(ClubSocialLinks.Create("cdvallobin.es", "@cdvallobin", null, "cdvallobin", null, null));
+            await write.SaveChangesAsync();
         }
-        finally
+
+        await using (var write = new AppDbContext(options))
         {
-            await setup.Database.EnsureDeletedAsync();
+            var stored = await write.Clubs.SingleAsync(c => c.Id == club.Id);
+            Assert.Equal("https://www.instagram.com/cdvallobin", stored.SocialLinks.Instagram);
+            stored.SetSocialLinks(ClubSocialLinks.Create(null, null, "@CDVallobin", "cdvallobin", null, null));
+            await write.SaveChangesAsync();
         }
+
+        await using (var read = new AppDbContext(options))
+        {
+            var links = (await read.Clubs.SingleAsync(c => c.Id == club.Id)).SocialLinks;
+            Assert.Equal(new ClubSocialLinksDto(null, null, "https://x.com/CDVallobin", "https://www.facebook.com/cdvallobin", null, null), ClubSocialLinksDto.From(links));
+            read.Clubs.Single(c => c.Id == club.Id).SetSocialLinks(ClubSocialLinks.Empty());
+            await read.SaveChangesAsync();
+        }
+
+        await using (var check = new AppDbContext(options))
+            Assert.True((await check.Clubs.SingleAsync(c => c.Id == club.Id)).SocialLinks.IsEmpty);
     }
 
     private static IClubStore Clubs(params Club[] clubs) => Stub<IClubStore>((method, args) => method switch

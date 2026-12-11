@@ -16,10 +16,12 @@ internal sealed class PasswordResetFixture : IAsyncDisposable
 
     private readonly ServiceProvider _provider;
     private readonly AsyncServiceScope _scope;
+    private readonly TestDatabase _database;
 
-    private PasswordResetFixture(ServiceProvider provider)
+    private PasswordResetFixture(ServiceProvider provider, TestDatabase database)
     {
         _provider = provider;
+        _database = database;
         _scope = provider.CreateAsyncScope();
         Clock = (FakeTimeProvider)provider.GetRequiredService<TimeProvider>();
         Sessions = provider.GetRequiredService<SessionStamps>();
@@ -51,13 +53,12 @@ internal sealed class PasswordResetFixture : IAsyncDisposable
 
     public static async Task<PasswordResetFixture> CreateAsync(TimeSpan linkLifetime)
     {
-        var database = $"Atilen_PasswordReset_{Guid.NewGuid():N}";
+        var database = await TestDatabase.CreateAsync("PasswordReset");
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddMemoryCache();
         services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
-        services.AddDbContext<AppDbContext>(o => o.UseSqlServer(
-            $"Server=localhost;Database={database};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10"));
+        services.AddDbContext<AppDbContext>(o => o.UseSqlServer(database.ConnectionString));
         services.AddDataProtection();
         services.AddIdentityCore<ApplicationUser>(IdentitySetup.Configure)
             .AddRoles<IdentityRole<Guid>>()
@@ -70,15 +71,13 @@ internal sealed class PasswordResetFixture : IAsyncDisposable
         services.AddSingleton<SessionStamps>();
 
         var provider = services.BuildServiceProvider();
-        await using (var scope = provider.CreateAsyncScope())
-            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
-        return new PasswordResetFixture(provider);
+        return new PasswordResetFixture(provider, database);
     }
 
     public async ValueTask DisposeAsync()
     {
-        await _scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureDeletedAsync();
         await _scope.DisposeAsync();
         await _provider.DisposeAsync();
+        await _database.DisposeAsync();
     }
 }

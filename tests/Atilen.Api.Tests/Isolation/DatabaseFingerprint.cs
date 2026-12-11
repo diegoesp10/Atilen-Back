@@ -1,4 +1,3 @@
-using Atilen.Api.Tests.Support;
 using Microsoft.Data.SqlClient;
 
 namespace Atilen.Api.Tests.Isolation;

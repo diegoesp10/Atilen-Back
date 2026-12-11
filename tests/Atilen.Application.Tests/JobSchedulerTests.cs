@@ -319,34 +319,25 @@ public class RunJobHandlerTests
 // Como en la API: una base del entorno y otra de datos reales, y el AppDbContext va a una u otra según RealDataAmbient.
 public sealed class JobSqlFixture : IAsyncLifetime
 {
+    private TestDatabase _environment = null!;
+    private TestDatabase _realData = null!;
     private ServiceProvider _services = null!;
-    private DbContextOptions<AppDbContext> _environment = null!;
-    private DbContextOptions<AppDbContext> _realData = null!;
-    private string _realDataConnection = null!;
-    private string _environmentConnection = null!;
 
     public async Task InitializeAsync()
     {
-        if (Environment.GetEnvironmentVariable("TT_RUN_LOCAL_SQL_TESTS") != "1") return;
-        var suffix = Guid.NewGuid().ToString("N");
-        var environment = $"Server=localhost;Database=Atilen_JobsVerification_{suffix};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10";
-        _environmentConnection = environment;
-        _realDataConnection = $"Server=localhost;Database=Atilen_JobsVerificationReal_{suffix};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10";
-        var realData = _realDataConnection;
-        _environment = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(environment).Options;
-        _realData = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(realData).Options;
+        if (!TestSql.LocalEnabled) return;
+        _environment = await TestDatabase.CreateAsync("Jobs");
+        _realData = await TestDatabase.CreateRealDataAsync("JobsReal");
+        var (environment, realData) = (_environment.ConnectionString, _realData.ConnectionString);
         _services = new ServiceCollection()
             .AddScoped<DatabaseTarget>()
             .AddDbContext<AppDbContext>((sp, o) => o.UseSqlServer(sp.GetRequiredService<DatabaseTarget>().RealData ? realData : environment))
             .BuildServiceProvider();
-
-        await using (var db = new AppDbContext(_environment)) await db.Database.MigrateAsync();
-        await using (var real = RealDb()) await real.Database.MigrateAsync();
     }
 
-    public AppDbContext Db() => new(RealDataAmbient.Active ? _realData : _environment);
+    public AppDbContext Db() => (RealDataAmbient.Active ? _realData : _environment).Context();
 
-    internal RealDataDbContext RealDb() => new(new DbContextOptionsBuilder<RealDataDbContext>().UseSqlServer(_realDataConnection).Options);
+    internal RealDataDbContext RealDb() => new(new DbContextOptionsBuilder<RealDataDbContext>().UseSqlServer(_realData.ConnectionString).Options);
 
     internal JobScheduler Scheduler(IAdminAlerts? alerts = null) => TestJobs.Scheduler(
         _services.GetRequiredService<IServiceScopeFactory>(),
@@ -358,7 +349,7 @@ public sealed class JobSqlFixture : IAsyncLifetime
     internal AdminAlerts Alerts(FakeOutbox outbox, TimeProvider clock, string email = "diego@atilen.test") => new(
         new ServiceCollection()
             .AddScoped<DatabaseTarget>()
-            .AddDbContext<AppDbContext>((sp, o) => o.UseSqlServer(sp.GetRequiredService<DatabaseTarget>().RealData ? _realDataConnection : _environmentConnection))
+            .AddDbContext<AppDbContext>((sp, o) => o.UseSqlServer(sp.GetRequiredService<DatabaseTarget>().RealData ? _realData.ConnectionString : _environment.ConnectionString))
             .AddSingleton<IEmailOutbox>(outbox)
             .AddScoped<ICommandHandler<SendAdminAlertCommand, bool>, SendAdminAlertHandler>()
             .BuildServiceProvider()
@@ -382,22 +373,21 @@ public sealed class JobSqlFixture : IAsyncLifetime
 
     public async Task Reset()
     {
-        await using (var real = new AppDbContext(_realData))
+        await using (var real = _realData.Context())
         {
             await real.Set<ScrapeRequest>().ExecuteDeleteAsync();
             await real.Set<JobRun>().ExecuteDeleteAsync();
         }
-        await using var db = new AppDbContext(_environment);
+        await using var db = _environment.Context();
         await db.Set<JobRun>().ExecuteDeleteAsync();
         await db.Set<AdminAlertState>().ExecuteDeleteAsync();
     }
 
     public async Task DisposeAsync()
     {
-        if (_environment is null) return;
-        await using (var db = new AppDbContext(_environment)) await db.Database.EnsureDeletedAsync();
-        await using (var real = new AppDbContext(_realData)) await real.Database.EnsureDeletedAsync();
-        await _services.DisposeAsync();
+        if (_services is not null) await _services.DisposeAsync();
+        if (_environment is not null) await _environment.DisposeAsync();
+        if (_realData is not null) await _realData.DisposeAsync();
     }
 
     private sealed class OkHandler : HttpMessageHandler

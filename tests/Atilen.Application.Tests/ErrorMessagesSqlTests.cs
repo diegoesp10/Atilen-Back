@@ -1,5 +1,4 @@
 using Atilen.Domain.Common.Errors;
-using Atilen.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Atilen.Application.Tests;
@@ -13,27 +12,16 @@ public class ErrorMessagesSqlTests
     [LocalSqlFact]
     public async Task The_migrations_leave_exactly_the_error_catalog_in_the_database()
     {
-        // Base creada solo para esta prueba; nunca usa ni borra la base de desarrollo.
-        var database = $"Atilen_ErrorMessages_{Guid.NewGuid():N}";
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(
-            $"Server=localhost;Database={database};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10").Options;
-        await using var db = new AppDbContext(options);
-        try
-        {
-            await db.Database.MigrateAsync();
+        await using var database = await TestDatabase.CreateAsync("ErrorMessages");
+        await using var db = database.Context();
 
-            var stored = await db.ErrorMessages.AsNoTracking()
-                .Select(m => new { m.Code, m.Language, m.Message })
-                .ToListAsync();
-            var expected = ErrorCatalog.Messages.Select(m => new { m.Code, m.Language, m.Message });
+        var stored = await db.ErrorMessages.AsNoTracking()
+            .Select(m => new { m.Code, m.Language, m.Message })
+            .ToListAsync();
+        var expected = ErrorCatalog.Messages.Select(m => new { m.Code, m.Language, m.Message });
 
-            Assert.Equal(
-                expected.OrderBy(m => m.Code, StringComparer.Ordinal).ThenBy(m => m.Language, StringComparer.Ordinal),
-                stored.OrderBy(m => m.Code, StringComparer.Ordinal).ThenBy(m => m.Language, StringComparer.Ordinal));
-        }
-        finally
-        {
-            await db.Database.EnsureDeletedAsync();
-        }
+        Assert.Equal(
+            expected.OrderBy(m => m.Code, StringComparer.Ordinal).ThenBy(m => m.Language, StringComparer.Ordinal),
+            stored.OrderBy(m => m.Code, StringComparer.Ordinal).ThenBy(m => m.Language, StringComparer.Ordinal));
     }
 }

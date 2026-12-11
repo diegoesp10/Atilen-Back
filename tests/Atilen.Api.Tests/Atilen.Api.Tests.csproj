@@ -18,10 +18,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Atilen.Api\Atilen.Api.csproj" />
+    <ProjectReference Include="..\Atilen.Testing\Atilen.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="Atilen.Testing" />
   </ItemGroup>
 
 </Project>

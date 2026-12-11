@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\src\Atilen.Hosting\Atilen.Hosting.csproj" />
     <!-- Para comprobar qué repositorios necesitan el almacén de vídeo (VideoStorageBoundaryTests). -->
     <ProjectReference Include="..\..\src\Atilen.Repository\Atilen.Repository.csproj" />
+    <ProjectReference Include="..\Atilen.Testing\Atilen.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,6 +29,8 @@
     <Using Include="Atilen.Application.Tests.Support" />
     <Using Include="Atilen.Application.Tests.Support.Stubs" Static="true" />
     <Using Include="Microsoft.Extensions.Time.Testing" />
+    <!-- Las bases de SQL Server de las pruebas (TestDatabase, TestSql). -->
+    <Using Include="Atilen.Testing" />
   </ItemGroup>
 
   <ItemGroup>

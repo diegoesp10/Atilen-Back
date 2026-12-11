@@ -148,19 +148,18 @@ public class RealDataCopierTests(RealDataSqlFixture fixture) : IClassFixture<Rea
 // Una base de entorno y otra de datos reales, cada una con sus migraciones.
 public sealed class RealDataSqlFixture : IAsyncLifetime
 {
-    private string _environment = null!;
-    private string _realData = null!;
+    private TestDatabase _environment = null!;
+    private TestDatabase _realData = null!;
     private string _crests = null!;
     private ServiceProvider _services = null!;
 
     public async Task InitializeAsync()
     {
-        if (System.Environment.GetEnvironmentVariable("TT_RUN_LOCAL_SQL_TESTS") != "1") return;
-        var suffix = Guid.NewGuid().ToString("N");
-        _environment = $"Server=localhost;Database=Atilen_CopyVerification_{suffix};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10";
-        _realData = $"Server=localhost;Database=Atilen_CopyVerificationReal_{suffix};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10";
-        _crests = Path.Combine(Path.GetTempPath(), $"atilen-crests-{suffix}");
-        var realData = _realData;
+        if (!TestSql.LocalEnabled) return;
+        _environment = await TestDatabase.CreateAsync("Copy");
+        _realData = await TestDatabase.CreateRealDataAsync("CopyReal");
+        _crests = Path.Combine(Path.GetTempPath(), $"atilen-crests-{Guid.NewGuid():N}");
+        var realData = _realData.ConnectionString;
         _services = new ServiceCollection()
             .AddSingleton(TimeProvider.System)
             .AddLogging()
@@ -168,30 +167,25 @@ public sealed class RealDataSqlFixture : IAsyncLifetime
             .AddSingleton<PublicDataCache>()
             .AddDbContext<RealDataDbContext>(o => o.UseSqlServer(realData))
             .BuildServiceProvider();
-
-        await using (var db = Environment()) await db.Database.MigrateAsync();
-        await using (var real = new RealDataDbContext(new DbContextOptionsBuilder<RealDataDbContext>().UseSqlServer(_realData).Options))
-            await real.Database.MigrateAsync();
     }
 
-    public AppDbContext Environment() => new(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(_environment).Options);
+    public AppDbContext Environment() => _environment.Context();
 
-    public AppDbContext Real() => new(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(_realData).Options);
+    public AppDbContext Real() => _realData.Context();
 
     internal FileSystemCrestStorage CrestFiles() => new(Options.Create(new CrestOptions { Directory = _crests }));
 
     internal RealDataCopier Copier() => new(
-        new RealDataConnections(_environment, _realData),
+        new RealDataConnections(_environment.ConnectionString, _realData.ConnectionString),
         _services.GetRequiredService<IServiceScopeFactory>(),
         CrestFiles(),
         NullLogger<RealDataCopier>.Instance);
 
     public async Task DisposeAsync()
     {
-        if (_environment is null) return;
-        await using (var db = Environment()) await db.Database.EnsureDeletedAsync();
-        await using (var real = Real()) await real.Database.EnsureDeletedAsync();
-        await _services.DisposeAsync();
+        if (_services is not null) await _services.DisposeAsync();
+        if (_environment is not null) await _environment.DisposeAsync();
+        if (_realData is not null) await _realData.DisposeAsync();
         if (Directory.Exists(_crests)) Directory.Delete(_crests, recursive: true);
     }
 }

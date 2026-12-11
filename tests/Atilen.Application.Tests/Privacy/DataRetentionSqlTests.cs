@@ -353,18 +353,9 @@ public class DataRetentionSqlTests
 
     private static async Task WithDatabaseAsync(Func<DbContextOptions<AppDbContext>, Task> test)
     {
-        var database = $"Atilen_Retention_{Guid.NewGuid():N}";
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(
-            $"Server=localhost;Database={database};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10").Options;
-        await using var setup = new AppDbContext(options);
-        try
-        {
-            await setup.Database.MigrateAsync();
-            await test(options);
-        }
-        finally
-        {
-            await setup.Database.EnsureDeletedAsync();
-        }
+        await using var database = await TestDatabase.CreateAsync("Retention");
+        var options = database.Options;
+        await using var setup = database.Context();
+        await test(options);
     }
 }

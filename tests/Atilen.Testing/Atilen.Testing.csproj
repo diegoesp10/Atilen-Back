@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lo común de los proyectos de pruebas: las bases de SQL Server que crean, con un solo nombre, un solo borrado y un
+       solo barrido de las que deja una ejecución cortada (docs/migraciones-y-tests.md). No tiene pruebas propias. -->
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Atilen.Infrastructure\Atilen.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

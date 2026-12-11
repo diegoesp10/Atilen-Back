@@ -90,35 +90,26 @@ public class SheetVersionSqlTests
 
     private static async Task WithSheetAsync(Func<DbContextOptions<AppDbContext>, Seeded, Task> test)
     {
-        var database = $"Atilen_SheetVersion_{Guid.NewGuid():N}";
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(
-            $"Server=localhost;Database={database};Integrated Security=True;TrustServerCertificate=True;Connect Timeout=10").Options;
-        await using var setup = new AppDbContext(options);
-        try
-        {
-            await setup.Database.MigrateAsync();
-            var today = Squad.Today(Now);
-            var competition = Competition.Create("Liga del acta", "Primera", CompetitionLevel.Regional, 1, null, "Asturias", null);
-            var year = SeasonYear.Create("Temporada del acta", today.AddMonths(-3), today.AddMonths(6));
-            var season = competition.AddSeason("Temporada del acta", year.StartsOn, year.EndsOn, null, year.Id);
-            var team = Team.Create("CD Acta", "ACT", null);
-            var rival = Team.Create("Rival del acta", "RAC", null);
-            var coach = Coach.Register(Guid.NewGuid(), "Primer entrenador", Now);
-            var editor = SquadEditor.Coach(coach.Id);
-            var squad = Squad.Create(team.Id, season.Id, coach.Id, Now);
-            var player = squad.AddPlayer("Jugador del acta", Position.Forward, 9, null, Now);
-            var match = Match.Schedule(season.Id, 1, team.Id, rival.Id, Now.AddDays(-3), "Campo", null);
-            match.RecordResult(2, 1, Now.AddDays(-3).AddHours(2));
-            setup.AddRange(competition, year, team, rival, coach, squad, match,
-                PlayerMatchPerformance.Record(squad, player, match, editor, Stats(goals: 1), Now),
-                TeamMatchStats.Record(squad, match, editor, TeamData(corners: 3), Now));
-            await setup.SaveChangesAsync();
+        await using var database = await TestDatabase.CreateAsync("SheetVersion");
+        var options = database.Options;
+        await using var setup = database.Context();
+        var today = Squad.Today(Now);
+        var competition = Competition.Create("Liga del acta", "Primera", CompetitionLevel.Regional, 1, null, "Asturias", null);
+        var year = SeasonYear.Create("Temporada del acta", today.AddMonths(-3), today.AddMonths(6));
+        var season = competition.AddSeason("Temporada del acta", year.StartsOn, year.EndsOn, null, year.Id);
+        var team = Team.Create("CD Acta", "ACT", null);
+        var rival = Team.Create("Rival del acta", "RAC", null);
+        var coach = Coach.Register(Guid.NewGuid(), "Primer entrenador", Now);
+        var editor = SquadEditor.Coach(coach.Id);
+        var squad = Squad.Create(team.Id, season.Id, coach.Id, Now);
+        var player = squad.AddPlayer("Jugador del acta", Position.Forward, 9, null, Now);
+        var match = Match.Schedule(season.Id, 1, team.Id, rival.Id, Now.AddDays(-3), "Campo", null);
+        match.RecordResult(2, 1, Now.AddDays(-3).AddHours(2));
+        setup.AddRange(competition, year, team, rival, coach, squad, match,
+            PlayerMatchPerformance.Record(squad, player, match, editor, Stats(goals: 1), Now),
+            TeamMatchStats.Record(squad, match, editor, TeamData(corners: 3), Now));
+        await setup.SaveChangesAsync();
 
-            await test(options, new Seeded(squad, player, match, editor));
-        }
-        finally
-        {
-            await setup.Database.EnsureDeletedAsync();
-        }
+        await test(options, new Seeded(squad, player, match, editor));
     }
 }
