@@ -34,6 +34,8 @@ internal static class RealDataCopySummary
             yield return result.CompletedPositions == 1 ? "1 jugador con posición de la federación" : $"{result.CompletedPositions} jugadores con posición de la federación";
         if (result.OfficialRatings > 0)
             yield return result.OfficialRatings == 1 ? "1 nota con los goles encajados en el campo" : $"{result.OfficialRatings} notas con los goles encajados en el campo";
+        if (result.ResultRatings > 0)
+            yield return result.ResultRatings == 1 ? "1 nota con el resultado que faltaba" : $"{result.ResultRatings} notas con el resultado que faltaba";
     }
 
     public static string Join(IReadOnlyList<string> parts) =>

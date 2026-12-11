@@ -74,7 +74,7 @@ public sealed class PlayerMatchPerformance : AggregateRoot
     public static PlayerMatchPerformance Record(
         Squad squad, SquadPlayer player, Match match, SquadEditor editor, PerformanceStats stats, DateTimeOffset now)
     {
-        PerformancePolicy.EnsureCanRecord(squad, editor, match, Squad.Today(now));
+        PerformancePolicy.EnsureCanRecord(squad, editor, match, now);
 
         if (player.SquadId != squad.Id)
             throw new DomainException(ErrorCode.SquadPlayerNotMember);
@@ -149,8 +149,12 @@ public sealed class PlayerMatchPerformance : AggregateRoot
         return true;
     }
 
+    // Sin resultado no hay nota: la parte del resultado y la de los goles encajados no se saben. El acta interna se escribe
+    // desde la hora del partido y la nota sale tras la copia de los datos reales que trae el resultado.
     public RatingBreakdown? Breakdown(Position? position, Match match) =>
-        PerformanceRating.Calculate(RatedStats(), position, match.GoalsFor(TeamId) ?? 0, match.GoalsAgainst(TeamId) ?? 0, GoalsConcededOnPitch);
+        match.GoalsFor(TeamId) is { } goalsFor && match.GoalsAgainst(TeamId) is { } goalsAgainst
+            ? PerformanceRating.Calculate(RatedStats(), position, goalsFor, goalsAgainst, GoalsConcededOnPitch)
+            : null;
 
     private PerformanceStats RatedStats() => ActionsFromVideo
         ? ToStats() with { Shots = 0, ShotsOnTarget = 0, Saves = 0, BallLosses = 0, Recoveries = 0, PassesCompleted = 0, PassesAttempted = 0 }

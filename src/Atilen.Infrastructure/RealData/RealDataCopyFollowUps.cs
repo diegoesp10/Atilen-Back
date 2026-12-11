@@ -13,6 +13,10 @@ internal static class RealDataCopyFollowUps
         if (copy.Changed("CommitteeResolutions", "CommitteeSanctions"))
             scheduler.Launch(JobNames.SuspensionAlerts);
 
+        // Actas oficiales nuevas o cerradas: el aviso a los dos equipos de cada partido sale ya.
+        if (copy.Changed("OfficialSheets"))
+            scheduler.Launch(JobNames.OfficialSheetAlerts);
+
         // Lo mismo con las lesiones que cuentan las crónicas: las propuestas salen ya.
         if (copy.Changed("MatchInjuryMentions"))
             scheduler.Launch(JobNames.InjuryProposals);

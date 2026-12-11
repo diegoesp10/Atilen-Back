@@ -26,6 +26,29 @@ public class MatchTests
     }
 
     [Fact]
+    public void A_match_has_started_from_its_kickoff_unless_postponed_or_cancelled()
+    {
+        var kickoff = TestData.Now;
+        var match = Match.Schedule(TestData.SeasonId, 1, TestData.HomeTeamId, TestData.AwayTeamId, kickoff, null, null);
+
+        Assert.False(match.HasStarted(kickoff.AddMinutes(-1)));
+        Assert.True(match.HasStarted(kickoff));
+
+        // En juego según la liga, aunque el reloj diga que aún no es la hora; jugado, siempre.
+        match.MarkInProgress();
+        Assert.True(match.HasStarted(kickoff.AddMinutes(-5)));
+        match.RecordResult(1, 0, kickoff.AddHours(2));
+        Assert.True(match.HasStarted(kickoff.AddMinutes(-5)));
+
+        var postponed = Match.Schedule(TestData.SeasonId, 2, TestData.HomeTeamId, TestData.AwayTeamId, kickoff, null, null);
+        postponed.Postpone();
+        var cancelled = Match.Schedule(TestData.SeasonId, 3, TestData.HomeTeamId, TestData.AwayTeamId, kickoff, null, null);
+        cancelled.Cancel();
+        Assert.False(postponed.HasStarted(kickoff.AddHours(3)));
+        Assert.False(cancelled.HasStarted(kickoff.AddHours(3)));
+    }
+
+    [Fact]
     public void Outcome_and_points_are_relative_to_team()
     {
         var match = TestData.PlayedMatch(home: 2, away: 1);

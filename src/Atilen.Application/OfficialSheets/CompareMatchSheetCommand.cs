@@ -60,7 +60,8 @@ internal sealed class CompareMatchSheetHandler(
         var teamMap = (await teams.GetByIdsAsync([match.HomeTeamId, match.AwayTeamId], cancellationToken)).ToDictionary(t => t.Id);
         var matchDto = MatchMapper.ToDto(match, teamMap);
         var side = match.IsHome(squad.TeamId) ? MatchSide.Home : MatchSide.Away;
-        var canEdit = match.Status == MatchStatus.Played && SquadAccess.IsStaff(squad, currentUser, clock);
+        // Como el acta interna: el cuerpo técnico la corrige desde aquí en cuanto se abre, a la hora del partido.
+        var canEdit = match.HasStarted(clock.GetUtcNow()) && SquadAccess.IsStaff(squad, currentUser, clock);
 
         var recorded = (await performances.GetBySquadAndMatchAsync(squad.Id, match.Id, cancellationToken))
             .ToDictionary(p => p.SquadPlayerId);
@@ -71,43 +72,19 @@ internal sealed class CompareMatchSheetHandler(
         var sheet = official.Status == OfficialSheetAvailability.Available
             ? await sheets.GetByMatchAsync(match.Id, cancellationToken)
             : null;
+        var comparison = SheetComparison.Of(squad, match, sheet, recorded);
 
-        var officialLines = sheet?.LinesOf(side).ToList() ?? [];
-        var candidates = squad.Players.Where(p => p.WasMemberAt(match.KickoffAt) || recorded.ContainsKey(p.Id)).ToList();
-        var matched = SheetMatcher.Match(candidates, officialLines);
-
-        var rows = SquadMapper.Ordered(candidates)
-            .Select(p =>
-            {
-                recorded.TryGetValue(p.Id, out var coach);
-                matched.TryGetValue(p.Id, out var line);
-
-                // Sin acta oficial no hay nada que comparar; sin línea en ninguna de las dos, tampoco.
-                var differences = sheet is null || (coach is null && line is null)
-                    ? []
-                    : SheetMatcher.Differences(coach, line);
-
-                return new SheetComparisonRowDto(
-                    SquadMapper.ToPlayerDto(p, linkedMap),
-                    coach is null ? null : PerformanceMapper.ToDto(coach, p),
-                    line is null ? null : OfficialSheetMapper.ToDto(line),
-                    differences);
-            })
+        var rows = comparison.Rows
+            .Select(r => new SheetComparisonRowDto(
+                SquadMapper.ToPlayerDto(r.Player, linkedMap),
+                r.Coach is null ? null : PerformanceMapper.ToDto(r.Coach, r.Player),
+                r.Official is null ? null : OfficialSheetMapper.ToDto(r.Official),
+                r.Differences))
             .ToList();
-
-        var matchedLineIds = matched.Values.Select(l => l.Id).ToHashSet();
-        var unmatched = officialLines
-            .Where(l => !matchedLineIds.Contains(l.Id))
-            .OrderBy(l => l.ShirtNumber ?? int.MaxValue)
-            .Select(OfficialSheetMapper.ToDto)
-            .ToList();
+        var unmatched = comparison.Unmatched.Select(OfficialSheetMapper.ToDto).ToList();
 
         var summaryDto = new SheetComparisonSummaryDto(
-            recorded.Count,
-            officialLines.Count,
-            matched.Count,
-            rows.Count(r => r.Differences.Count > 0),
-            rows.Sum(r => r.Differences.Count) + unmatched.Count(l => l.Played));
+            recorded.Count, comparison.OfficialLines, comparison.Matched, comparison.RowsWithDifferences, comparison.Differences);
 
         return new SheetComparisonDto(summary, matchDto, side, canEdit, official, rows, unmatched, summaryDto);
     }

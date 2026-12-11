@@ -9,12 +9,13 @@ using Atilen.Domain.Teams;
 
 namespace Atilen.Application.Squads;
 
-public sealed record SquadReconciliationResult(int MergedPlayers, int CompletedPositions, int OfficialRatings = 0);
+public sealed record SquadReconciliationResult(int MergedPlayers, int CompletedPositions, int OfficialRatings = 0, int ResultRatings = 0);
 
 // Tras cada copia de los datos reales, las plantillas se ponen al día con lo que publica la federación: las fichas
 // repetidas de una misma persona se juntan, a quien entró sin posición se le pone la que publique después y las notas
-// toman los goles que se encajaron con cada uno en el campo según el acta oficial cerrada. El resto de posiciones las
-// elige el club: es obligatoria al dar de alta, editar o hacer ficha.
+// toman los goles que se encajaron con cada uno en el campo según el acta oficial cerrada. Las líneas apuntadas antes de
+// que llegara el resultado (el acta interna se abre a la hora del partido) toman su nota en cuanto llega. El resto de
+// posiciones las elige el club: es obligatoria al dar de alta, editar o hacer ficha.
 public sealed class SquadRosterReconciliation(
     ISquadStore squads,
     ITeamStore teams,
@@ -29,9 +30,20 @@ public sealed class SquadRosterReconciliation(
     {
         var merged = await MergeDuplicatesAsync(cancellationToken);
         var completed = await CompletePositionsAsync(cancellationToken);
+        var rated = await RateAwaitingResultAsync(cancellationToken);
         var ratings = await officialRatings.SyncAllAsync(cancellationToken);
-        if (ratings > 0) await unitOfWork.SaveChangesAsync(cancellationToken);
-        return new SquadReconciliationResult(merged, completed, ratings);
+        if (rated + ratings > 0) await unitOfWork.SaveChangesAsync(cancellationToken);
+        return new SquadReconciliationResult(merged, completed, ratings, rated);
+    }
+
+    // Las líneas sin nota (con minutos) son las de partidos que no tenían resultado al apuntarlas: se recalculan y cuentan
+    // las que ya la tienen.
+    private async Task<int> RateAwaitingResultAsync(CancellationToken cancellationToken)
+    {
+        var pending = await performances.GetWithoutRatingAsync(cancellationToken);
+        if (pending.Count == 0) return 0;
+        await RatingRecalculator.RecalculateAsync(pending, [], matches, cancellationToken, squads);
+        return pending.Count(l => l.Rating is not null);
     }
 
     private async Task<int> MergeDuplicatesAsync(CancellationToken cancellationToken)

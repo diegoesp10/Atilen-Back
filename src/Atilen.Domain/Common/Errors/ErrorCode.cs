@@ -304,7 +304,7 @@ public static class ErrorCode
     public const string SheetStaffOnly = "sheet.staff_only";
     public const string SheetMatchOtherSeason = "sheet.match_other_season";
     public const string SheetTeamNotInvolved = "sheet.team_not_involved";
-    public const string SheetMatchNotPlayed = "sheet.match_not_played";
+    public const string SheetMatchNotStarted = "sheet.match_not_started";
     public const string SheetShotsOnTarget = "sheet.shots_on_target";
     public const string SheetDuplicatePlayer = "sheet.duplicate_player";
     public const string SheetPassesCompleted = "sheet.passes_completed";

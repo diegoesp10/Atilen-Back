@@ -129,10 +129,15 @@ public class RealDataCopierTests(RealDataSqlFixture fixture) : IClassFixture<Rea
         Assert.True(scheduler.TryConsumeTrigger(JobNames.InjuryProposals));
         Assert.False(scheduler.TryConsumeTrigger(JobNames.PreviewAccuracy));
 
+        // Actas oficiales nuevas o cerradas: el aviso a los dos equipos de cada partido.
+        RealDataCopyFollowUps.Launch(scheduler, Copy("OfficialSheets"));
+        Assert.True(scheduler.TryConsumeTrigger(JobNames.OfficialSheetAlerts, out var sheets) && sheets);
+        Assert.False(scheduler.TryConsumeTrigger(JobNames.InjuryProposals));
+
         // Sin cambios, nada.
         RealDataCopyFollowUps.Launch(scheduler, RealDataCopy.Unchanged(new JobOutcome("Sin cambios", [], Quiet: true)));
         Assert.All(
-            new[] { JobNames.SuspensionAlerts, JobNames.InjuryProposals, JobNames.MatchReschedules, JobNames.PreviewAccuracy },
+            new[] { JobNames.SuspensionAlerts, JobNames.InjuryProposals, JobNames.OfficialSheetAlerts, JobNames.MatchReschedules, JobNames.PreviewAccuracy },
             job => Assert.False(scheduler.TryConsumeTrigger(job)));
     }
 

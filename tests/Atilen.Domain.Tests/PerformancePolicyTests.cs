@@ -76,6 +76,45 @@ public class PerformancePolicyTests
     }
 
     [Fact]
+    public void The_sheet_opens_at_kickoff_and_the_rating_waits_for_the_result()
+    {
+        // Diego, 11-12-2026: el acta interna se va rellenando desde la hora del partido, sin esperar al resultado.
+        var (squad, coachId) = TestData.NewSquad();
+        var entry = squad.AddPlayer("Pelayo Fernández", Position.Forward, 9, null, TestData.Now);
+        var match = Match.Schedule(TestData.SeasonId, 1, TestData.HomeTeamId, TestData.AwayTeamId, TestData.Now.AddMinutes(-20), null, null);
+
+        var line = PlayerMatchPerformance.Record(squad, entry, match, SquadEditor.Coach(coachId), TestData.ValidStats(), TestData.Now);
+
+        // Sin resultado no se sabe la parte del resultado ni la de los goles encajados: todavía no hay nota.
+        Assert.Equal(1, line.Goals);
+        Assert.Null(line.Rating);
+
+        match.RecordResult(2, 1, TestData.Now.AddHours(2));
+        line.Recalculate(entry, match);
+
+        // La misma que con el resultado ya puesto (Staff_can_record_a_sheet_line_on_a_played_match).
+        Assert.Equal(8.0, line.Rating);
+    }
+
+    [Fact]
+    public void Before_kickoff_or_with_the_match_postponed_or_cancelled_the_sheet_stays_closed()
+    {
+        var (squad, coachId) = TestData.NewSquad();
+        var entry = squad.AddPlayer("Pelayo", Position.Forward, 9, null, TestData.Now);
+        var postponed = Match.Schedule(TestData.SeasonId, 2, TestData.HomeTeamId, TestData.AwayTeamId, TestData.Now.AddHours(-3), null, null);
+        postponed.Postpone();
+        var cancelled = Match.Schedule(TestData.SeasonId, 3, TestData.HomeTeamId, TestData.AwayTeamId, TestData.Now.AddHours(-3), null, null);
+        cancelled.Cancel();
+
+        foreach (var match in new[] { TestData.ScheduledMatch(), postponed, cancelled })
+        {
+            var refused = Assert.Throws<DomainException>(() =>
+                PlayerMatchPerformance.Record(squad, entry, match, SquadEditor.Coach(coachId), TestData.ValidStats(), TestData.Now));
+            Assert.Equal(ErrorCode.SheetMatchNotStarted, refused.Code);
+        }
+    }
+
+    [Fact]
     public void Cannot_record_for_a_match_the_team_does_not_play()
     {
         var (squad, coachId) = TestData.NewSquad(teamId: Guid.NewGuid());

@@ -23,7 +23,7 @@ internal sealed class MatchSheetWriter(IPerformanceStore performances, ITeamMatc
         Squad squad, Match match, SquadEditor editor, IReadOnlyList<MatchSheetEntryInput> entries, DateTimeOffset now, CancellationToken cancellationToken,
         IReadOnlySet<Guid>? videoActions = null)
     {
-        PerformancePolicy.EnsureCanRecord(squad, editor, match, Squad.Today(now));
+        PerformancePolicy.EnsureCanRecord(squad, editor, match, now);
 
         var existing = (await performances.GetBySquadAndMatchAsync(squad.Id, match.Id, cancellationToken))
             .ToDictionary(p => p.SquadPlayerId);

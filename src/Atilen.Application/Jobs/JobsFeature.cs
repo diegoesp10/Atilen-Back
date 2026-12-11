@@ -23,6 +23,10 @@ public static class JobNames
     // Avisos de esas sanciones en la campanita (no llama a nada de fuera).
     public const string SuspensionAlerts = "suspension-alerts";
 
+    // Aviso a los dos equipos de un partido de que ha llegado su acta oficial, con lo que dice el comparador (no llama a
+    // nada de fuera).
+    public const string OfficialSheetAlerts = "official-sheet-alerts";
+
     // Lesiones abiertas al cambiar de temporada, a la plantilla nueva (no llama a nada de fuera).
     public const string InjuryCarryOver = "injury-carry-over";
 

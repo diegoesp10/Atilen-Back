@@ -19,8 +19,10 @@ internal sealed class RecalculateMissingRatingsHandler(
 {
     public async Task<int> Handle(RecalculateMissingRatingsCommand command, CancellationToken cancellationToken)
     {
+        // Siguen sin nota las de partidos que aún esperan su resultado: solo cuentan las que la toman.
         var pending = await performances.GetWithoutRatingAsync(cancellationToken);
-        var recalculated = await RatingRecalculator.RecalculateAsync(pending, [], matches, cancellationToken, squads);
+        await RatingRecalculator.RecalculateAsync(pending, [], matches, cancellationToken, squads);
+        var recalculated = pending.Count(l => l.Rating is not null);
         // Los goles encajados con cada uno en el campo, por si el acta oficial llegó o cambió con la API parada.
         var fromSheets = await officialRatings.SyncAllAsync(cancellationToken);
         if (recalculated + fromSheets == 0) return 0;

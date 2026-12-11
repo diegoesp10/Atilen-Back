@@ -66,6 +66,11 @@ public enum AlertKind
     // Para el jugador que deja la plantilla (baja o se va él) sin seguir en otro equipo del club: las jugadas que le cubría
     // el club pasan a su cuenta. No se resuelve.
     HighlightCoverEnded = 17,
+
+    // Para el club y el cuerpo técnico de los dos equipos de un partido, por igual: ha llegado el acta oficial cerrada por
+    // el árbitro. Con el acta interna escrita, dice si coincide con ella y lleva al comparador; sin ella, lleva al acta
+    // interna, que se precarga con la oficial. No se resuelve.
+    OfficialSheetArrived = 18,
 }
 
 // Aviso dentro de la app: la campanita del panel. Cada aviso tiene un solo destinatario: una cuenta de club, un jugador

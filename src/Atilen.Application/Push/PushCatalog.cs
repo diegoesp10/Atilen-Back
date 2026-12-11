@@ -70,6 +70,9 @@ public static class PushKinds
     private static readonly Entry MatchReschedule = new(AlertKind.MatchReschedule, "Cambios de horario",
         "Cuando el otro equipo propone, acepta o rechaza un cambio de horario de un partido, te escribe sobre él, o la federación lo aplica.");
 
+    private static readonly Entry OfficialSheetArrived = new(AlertKind.OfficialSheetArrived, "Acta oficial",
+        "Cuando llega el acta de la federación de un partido del equipo, con lo que dice el comparador frente al acta interna.");
+
     private static readonly Entry HighlightReceived = new(AlertKind.HighlightReceived, "Jugadas recibidas",
         "Cuando tu cuerpo técnico te manda una jugada del vídeo de un partido.");
     private static readonly Entry HighlightCoverEnded = new(AlertKind.HighlightCoverEnded, "Jugadas al dejar el club",
@@ -78,8 +81,8 @@ public static class PushKinds
     public static IReadOnlyList<Entry> For(AccountType? type) => type switch
     {
         AccountType.Player => [MatchCallUp, MatchNotCalledUp, TrainingCall, LeagueSuspension, HighlightReceived, HighlightCoverEnded, PassReceived, PassRequestAnswered, LicenseExpiring],
-        AccountType.Coach => [TrainingAbsence, CallUpDue, CallUpShort, MatchReschedule, InjuryProposal, LeagueSuspension, PassReceived, PassRequestAnswered, LicenseExpiring],
-        AccountType.Club => [PassRequest, TrainingAbsence, CallUpDue, CallUpShort, MatchReschedule, InjuryProposal, LeagueSuspension, PassReceived, PassRequestAnswered, LicenseExpiring, VideoStorageLow],
+        AccountType.Coach => [TrainingAbsence, CallUpDue, CallUpShort, MatchReschedule, OfficialSheetArrived, InjuryProposal, LeagueSuspension, PassReceived, PassRequestAnswered, LicenseExpiring],
+        AccountType.Club => [PassRequest, TrainingAbsence, CallUpDue, CallUpShort, MatchReschedule, OfficialSheetArrived, InjuryProposal, LeagueSuspension, PassReceived, PassRequestAnswered, LicenseExpiring, VideoStorageLow],
         _ => [],
     };
 }

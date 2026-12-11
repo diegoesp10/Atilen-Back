@@ -11,7 +11,6 @@ using Atilen.Domain.Competitions;
 using Atilen.Domain.OfficialSheets;
 using Atilen.Domain.Performances;
 using Atilen.Domain.Players;
-using Atilen.Domain.Squads;
 using Atilen.Domain.Teams;
 using Atilen.Domain.Trainings;
 using Atilen.Domain.Videos;
@@ -182,7 +181,7 @@ internal sealed class ApplyVideoAnalysisHandler(
             await writer.WriteLinesAsync(squad, match, editor, lines, now, cancellationToken,
                 perPlayer.Where(p => p.Value.Actions.HasSheetData).Select(p => p.Key).ToHashSet());
         else
-            PerformancePolicy.EnsureCanRecord(squad, editor, match, Squad.Today(now));
+            PerformancePolicy.EnsureCanRecord(squad, editor, match, now);
 
         foreach (var (analysis, part, ourTeam) in applied)
             analysis.MarkApplied(

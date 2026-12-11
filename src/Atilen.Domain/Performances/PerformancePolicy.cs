@@ -7,9 +7,9 @@ namespace Atilen.Domain.Performances;
 
 public static class PerformancePolicy
 {
-    public static void EnsureCanRecord(Squad squad, SquadEditor editor, Match match, DateOnly today)
+    public static void EnsureCanRecord(Squad squad, SquadEditor editor, Match match, DateTimeOffset now)
     {
-        if (!editor.CanEdit(squad, today))
+        if (!editor.CanEdit(squad, Squad.Today(now)))
             throw new DomainException(ErrorCode.SheetStaffOnly);
 
         if (match.SeasonId != squad.SeasonId)
@@ -18,7 +18,8 @@ public static class PerformancePolicy
         if (!match.Involves(squad.TeamId))
             throw new DomainException(ErrorCode.SheetTeamNotInvolved);
 
-        if (match.Status != MatchStatus.Played)
-            throw new DomainException(ErrorCode.SheetMatchNotPlayed);
+        // El acta interna se abre a la hora del partido: se va rellenando mientras se juega, sin esperar al resultado.
+        if (!match.HasStarted(now))
+            throw new DomainException(ErrorCode.SheetMatchNotStarted);
     }
 }

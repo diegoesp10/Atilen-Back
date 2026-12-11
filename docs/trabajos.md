@@ -14,6 +14,7 @@ Todo lo que se hace solo son trabajos (la lista, en `Infrastructure/Jobs/JobCata
 | `committee-sanctions` | 3 horas | Sanciones del comité de competición en asturfutbol.es: una petición por grupo, solo si tiene una jornada jugada sin publicar (o una vez por semana) |
 | `match-reports` | 1 hora | Crónicas de futbolasturiano.es de los partidos con el acta cerrada, para encontrar lesionados; solo se guardan esas frases |
 | `suspension-alerts`, `injury-proposals`, `callup-reminders`, `injury-carry-over` | 1 hora | Avisos de sanciones, posibles lesiones, convocatoria sin enviar el día antes y lesiones abiertas a la temporada nueva; solo leen la base del entorno |
+| `official-sheet-alerts` | 1 hora y en cuanto `real-data` trae actas oficiales | Aviso al club y al cuerpo técnico de los dos equipos de cada partido cuya acta oficial se ha cerrado en los últimos 3 días, con lo que dice el comparador frente a su acta interna; una vez por partido y equipo; solo lee la base del entorno |
 | `match-reschedules` | 30 min | Pone al día los cambios de horario abiertos con el calendario de la liga (aplicados o sin aplicar; ver [*Cambios de horario*](cambios-de-horario.md)) |
 | `preview-accuracy` | 6 horas, al arrancar y en cuanto `real-data` trae resultados | Aciertos de la previa de cada partido jugado, guardados partido a partido en la base del entorno (ver *Aciertos de la previa*) |
 | `license-alerts` | 6 horas | Aviso al club cuando su licencia va a acabar sin renovarse y cuando los vídeos de un equipo pasan del 80 % o del 95 % de su espacio |

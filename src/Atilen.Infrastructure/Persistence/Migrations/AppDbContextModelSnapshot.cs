@@ -2310,9 +2310,9 @@ namespace Atilen.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Code = "sheet.match_not_played",
+                            Code = "sheet.match_not_started",
                             Language = "es",
-                            Message = "Solo se puede registrar el acta de partidos ya disputados."
+                            Message = "El partido todavía no ha empezado: el acta interna se abre a su hora de inicio."
                         },
                         new
                         {

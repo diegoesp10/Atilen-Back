@@ -49,6 +49,15 @@ internal sealed class OfficialSheetStore(AppDbContext db, IOptions<PublicSheetOp
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Guid>> GetClosedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken = default)
+    {
+        var found = await db.OfficialSheets.AsNoTracking()
+            .Where(s => s.Status == OfficialSheetStatus.Available && s.FetchedAt >= since)
+            .Select(s => new { s.MatchId, s.Provider })
+            .ToListAsync(cancellationToken);
+        return found.Where(s => options.Value.Allows(s.Provider)).Select(s => s.MatchId).ToList();
+    }
+
     public async Task<IReadOnlySet<Guid>> GetProvisionalMatchIdsAsync(IEnumerable<Guid> matchIds, CancellationToken cancellationToken = default)
     {
         var list = matchIds.Distinct().ToList();

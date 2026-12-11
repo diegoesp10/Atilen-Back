@@ -19,6 +19,9 @@ public interface IOfficialSheetStore
     Task<IReadOnlyList<OfficialMatchSheet>> GetAvailableLinesByMatchIdsAsync(IEnumerable<Guid> matchIds, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<OfficialSheetState>> GetStoredStatesAsync(IEnumerable<Guid> matchIds, CancellationToken cancellationToken = default);
 
+    // Los partidos cuya acta (de una web activa) está cerrada y se leyó desde esa fecha, sin cargarlas: las recién llegadas.
+    Task<IReadOnlyList<Guid>> GetClosedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken = default);
+
     // De esos partidos, los que tienen el acta (de una web activa) publicada y sin cerrar por el árbitro, sin cargarlas.
     Task<IReadOnlySet<Guid>> GetProvisionalMatchIdsAsync(IEnumerable<Guid> matchIds, CancellationToken cancellationToken = default);
 

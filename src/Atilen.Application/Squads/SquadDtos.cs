@@ -78,7 +78,9 @@ public sealed record MatchSheetDto(
     [property: System.ComponentModel.Description("Es el próximo partido del equipo y su convocatoria todavía no se ha enviado (solo para el club y el cuerpo técnico, que la preparan).")]
     bool CallUpDue = false,
     [property: System.ComponentModel.Description("Solo para quien escribe el acta y con el acta oficial cerrada: los que jugaron en nuestro lado según la federación y no se han podido cruzar con ninguna ficha de la plantilla (para darles ficha y que tengan su línea).")]
-    IReadOnlyList<OfficialUnmatchedPlayerDto>? OfficialUnmatched = null);
+    IReadOnlyList<OfficialUnmatchedPlayerDto>? OfficialUnmatched = null,
+    [property: System.ComponentModel.Description("Solo para el cuerpo técnico y con el partido por empezar: cuándo se abre el acta interna (la hora del partido). Hasta entonces canEdit es false, pero se puede preparar para el campo y, sin conexión, se abre sola a esa hora; null en los demás casos.")]
+    DateTimeOffset? OpensAt = null);
 
 // Lo que dice el acta oficial cerrada de un jugador de la plantilla, en los términos del acta interna: con ello se
 // precarga su línea (los goles incluyen los de penalti; con dos amarillas, la roja).

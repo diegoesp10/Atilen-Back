@@ -62,8 +62,9 @@ public sealed class PerformanceSuggestion : AggregateRoot
         if (!match.Involves(squad.TeamId))
             throw new DomainException(ErrorCode.SheetTeamNotInvolved);
 
-        if (match.Status != MatchStatus.Played)
-            throw new DomainException(ErrorCode.SheetMatchNotPlayed);
+        // Como el acta interna: se puede sugerir en cuanto se abre, a la hora del partido.
+        if (!match.HasStarted(now))
+            throw new DomainException(ErrorCode.SheetMatchNotStarted);
 
         stats = stats with { Notes = null };
         stats.EnsureValid();

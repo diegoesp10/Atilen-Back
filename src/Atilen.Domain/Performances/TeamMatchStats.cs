@@ -128,7 +128,7 @@ public sealed class TeamMatchStats : AggregateRoot
         if (squad.Id != SquadId || match.Id != MatchId)
             throw new DomainException(ErrorCode.SheetLineMismatch);
 
-        PerformancePolicy.EnsureCanRecord(squad, editor, match, Squad.Today(now));
+        PerformancePolicy.EnsureCanRecord(squad, editor, match, now);
         data.EnsureValid(match.GoalsFor(squad.TeamId), match.GoalsAgainst(squad.TeamId));
 
         PossessionPct = data.PossessionPct;

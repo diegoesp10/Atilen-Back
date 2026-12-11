@@ -196,7 +196,9 @@ con sus estadísticas, ni campos, ni escudos, porque bloquea la IP si se le pide
 - Comparador (`CompareMatchSheetCommand`, `SheetMatcher`): cada línea oficial del equipo de la plantilla se empareja
   con una ficha por las palabras del nombre (sin orden ni tildes) y, en caso de duda, por el dorsal; se comparan
   presencia, titularidad, minutos, goles y tarjetas (el acta oficial no recoge asistencias, tiros ni paradas) y se
-  listan las líneas oficiales sin ficha para que el cuerpo técnico las añada.
+  listan las líneas oficiales sin ficha para que el cuerpo técnico las añada. Está desde la hora del partido, como el
+  acta interna: mientras falta el acta oficial, la web lo dice. Al cerrarse, `official-sheet-alerts` avisa a los dos
+  equipos con lo que dice el comparador (ver [*Dominio*](dominio.md)).
 
 ### Fichas de la federación en la plantilla
 

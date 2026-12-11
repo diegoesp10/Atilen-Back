@@ -28,6 +28,7 @@ internal static class BackgroundWorkRegistration
         services.AddHostedService<Atilen.Infrastructure.Referees.MatchOfficialsWorker>();
         services.AddHostedService<Atilen.Infrastructure.Sanctions.CommitteeSanctionsWorker>();
         services.AddHostedService<Atilen.Infrastructure.Sanctions.SuspensionAlertsWorker>();
+        services.AddHostedService<Atilen.Infrastructure.OfficialSheets.OfficialSheetAlertsWorker>();
         services.AddHostedService<Atilen.Infrastructure.MatchReports.MatchReportsWorker>();
         services.AddHostedService<Atilen.Infrastructure.MatchReports.InjuryProposalsWorker>();
         services.AddHostedService<Atilen.Infrastructure.Alerts.CallUpRemindersWorker>();

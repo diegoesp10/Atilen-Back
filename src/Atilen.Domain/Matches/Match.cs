@@ -109,6 +109,11 @@ public sealed class Match : AggregateRoot
     // Jugado y con la fecha ya pasada: lo que exige todo lo que se apunta después del partido, como su vídeo.
     public bool IsOver(DateTimeOffset now) => Status == MatchStatus.Played && KickoffAt <= now;
 
+    // Empezado: jugado, en juego o con la hora de inicio ya pasada, sin aplazar ni cancelar. Desde entonces se escribe el
+    // acta interna, aunque ni la liga ni el acta oficial hayan traído todavía el resultado.
+    public bool HasStarted(DateTimeOffset now) =>
+        Status is MatchStatus.Played or MatchStatus.InProgress || (Status == MatchStatus.Scheduled && KickoffAt <= now);
+
     public bool IsHome(Guid teamId) => HomeTeamId == teamId;
 
     public Guid OpponentOf(Guid teamId)

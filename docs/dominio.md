@@ -153,15 +153,31 @@
   La administración puede retirar una (`HideClip`): se conserva, pero ya no se enseña ni se puede ver.
 - **PlayerMatchPerformance**: una línea del acta por ficha y partido, registrada por un miembro del cuerpo técnico
   (`RecordedByCoachId`). `PerformancePolicy` decide quién puede registrarla (staff de la plantilla, partido de su
-  temporada en el que juega su equipo, ya disputado) y `PerformanceStats.EnsureValid()` las reglas de los datos
+  temporada en el que juega su equipo, ya empezado) y `PerformanceStats.EnsureValid()` las reglas de los datos
   (minutos 0-120, coherencia tiros/tiros a puerta, dos amarillas ⇒ roja, sin minutos no hay acciones). Cada línea y
   los datos del equipo (`TeamMatchStats`) llevan `Revision`, que sube con cada cambio y es token de concurrencia en EF:
   `SheetVersion` («id».«revisión», `0` sin línea; con el id, porque una línea que se borra y se vuelve a crear empieza
   otra vez por la 1) es lo que lee y devuelve la web. `MatchSheetWriter` rechaza lo escrito sobre una versión que ya no
   es la de ahora si cambia lo guardado (409 `sheet.changed_meanwhile` / `team_stats.changed_meanwhile`), y dos guardados
   a la vez de la misma línea los separa la base (`DbUpdateConcurrencyException` → el mismo 409).
+  **Se abre a la hora del partido** (Diego, 11-12-2026): `Match.HasStarted` (jugado, en juego o con la hora de inicio
+  pasada, sin aplazar ni cancelar) y no el resultado, para ir rellenándola mientras se juega; antes,
+  `sheet.match_not_started`. Lo mismo vale para los datos del equipo, el volcado del vídeo y las sugerencias del jugador
+  (`PerformanceSuggestion`). Antes del partido, el acta del cuerpo técnico trae `OpensAt` (la hora de inicio): la web
+  la prepara para el campo y la abre sola a esa hora, también sin conexión.
+- **Aviso del acta oficial** (`AlertKind.OfficialSheetArrived`, `SyncOfficialSheetAlertsCommand`, trabajo
+  `official-sheet-alerts`): cuando la federación publica cerrada el acta de un partido (`IOfficialSheetStore.
+  GetClosedSinceAsync`, de los últimos 3 días y de las webs de actas permitidas), se avisa **por igual a los dos
+  equipos**, al club y al cuerpo técnico vigente de cada uno que tenga plantilla en la app (`StaffAlerts`), con lo que
+  dice el comparador (`SheetComparison`, la misma cuenta que el «Comparador»): coincide, tiene N discrepancias (enlace
+  a `?tab=comparador`) o el acta interna sigue sin rellenar (enlace a `?tab=interna`, que se precarga con la oficial).
+  Una vez por partido y equipo (clave `official-sheet:{partido}:{equipo}`); no se resuelve. En las notificaciones es
+  el tipo «Acta oficial» del club y del técnico.
 - **PerformanceRating**: la **nota** de cada línea se calcula solo con datos y se guarda al registrar el acta (también
-  se recalcula si cambia la posición del jugador). Parte de 6,0 y suma o resta por bloques, con pesos según la posición
+  se recalcula si cambia la posición del jugador). Sin resultado (el acta se rellena desde la hora del partido) no hay
+  nota: la línea se guarda con `Rating` null y la pone `SquadRosterReconciliation` tras la copia de los datos reales que
+  trae el resultado (de la liga o del acta oficial cerrada); el resumen de la copia lo cuenta («N notas con el resultado
+  que faltaba»). Parte de 6,0 y suma o resta por bloques, con pesos según la posición
   (un gol vale más a un defensa que a un delantero; la portería a cero, sobre todo a porteros y defensas):
 
   | Bloque | Qué cuenta |

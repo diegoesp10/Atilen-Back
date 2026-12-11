@@ -5,7 +5,11 @@ convención `área.motivo`) y sus argumentos; `DomainException`, `NotFoundExcept
 `ForbiddenException`, `UnauthenticatedException` e `InvalidCredentialsException` derivan de `CodedException`. El
 texto sale de la tabla **`ErrorMessages`** (código, idioma, plantilla con `{0}`, `{1}`...), cuya semilla es el
 catálogo embebido `ErrorCatalog` (hoy solo español): la configuración de EF la vuelca con `HasData`, así que cada
-migración que cambie el catálogo lleva las filas y al crear la base de datos desde cero quedan insertadas.
+migración que cambie el catálogo lleva las filas y al crear la base de datos desde cero quedan insertadas. Lo vigila
+`ErrorMessagesSqlTests` (con SQL Server local): tras aplicar todas las migraciones a una base nueva, la tabla es
+exactamente el catálogo. Una migración generada contra una instantánea que ya tenía el cambio sale vacía y el modelo
+coincide igual (`EfModelTests` no lo ve); así faltaban en toda base nueva `callup.player_injured` y
+`training.player_injured`, que `InternalSheetOpensAtKickoff` añade solo donde no están.
 
 `GlobalExceptionHandler` resuelve el mensaje con `IErrorMessageResolver` (tabla cacheada 10 minutos) en el idioma de
 `Accept-Language` (`es-ES,es;q=0.9` → `es`); si no hay traducción usa el español y, si el código no estuviera en la

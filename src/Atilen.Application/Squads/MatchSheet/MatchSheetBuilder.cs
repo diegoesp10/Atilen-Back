@@ -58,10 +58,13 @@ internal static class MatchSheetBuilder
         var official = await sheets.GetByMatchAsync(match.Id, cancellationToken);
         var officialLines = OfficialSheetRatings.LinesByPlayer(squad, match, official, recorded.Keys.ToHashSet());
 
-        // El acta interna la escribe solo el cuerpo técnico; el club la lee entera, con las notas. A quien la escribe se le
-        // da también lo que dice el acta oficial cerrada de cada uno, para precargar su línea.
+        // El acta interna la escribe solo el cuerpo técnico; el club la lee entera, con las notas. Se abre a la hora del
+        // partido, sin esperar al resultado, para irla rellenando mientras se juega. A quien la escribe se le da también lo
+        // que dice el acta oficial cerrada de cada uno, para precargar su línea.
+        var now = clock.GetUtcNow();
         var isStaff = SquadAccess.IsStaff(squad, currentUser, clock);
-        var canEdit = match.Status == MatchStatus.Played && isStaff;
+        var canEdit = isStaff && match.HasStarted(now);
+        DateTimeOffset? opensAt = isStaff && !canEdit && match.Status == MatchStatus.Scheduled ? match.KickoffAt : null;
         var prefill = canEdit && official is { IsAvailable: true };
 
         // Quien era del equipo ese día (también si causó baja después) y quien ya tiene línea.
@@ -86,11 +89,11 @@ internal static class MatchSheetBuilder
         var team = await teamStats.GetAsync(squad.Id, match.Id, cancellationToken);
         // Quien prepara la convocatoria ve en toda la página del próximo partido que todavía no la ha enviado (season: los
         // partidos del equipo; sin ellos, como tras guardar un acta, no se mira).
-        var callUpDue = isStaff && season is not null && callUp is not { IsPublished: true } && CallUps.NextToCallUp(season, clock.GetUtcNow())?.Id == match.Id;
+        var callUpDue = isStaff && season is not null && callUp is not { IsPublished: true } && CallUps.NextToCallUp(season, now)?.Id == match.Id;
 
         // Con el acta oficial publicada pero sin cerrar por el árbitro, la página lo dice: todavía no se precarga con ella.
         return new MatchSheetDto(summary, matchDto with { OfficialSheetProvisional = official is { IsProvisional: true } }, canEdit, entries,
             team is null ? null : TeamStats.TeamMatchStatsMapper.ToDto(team), called.Count > 0,
-            official is { IsAvailable: true }, callUpDue, unmatched);
+            official is { IsAvailable: true }, callUpDue, unmatched, opensAt);
     }
 }

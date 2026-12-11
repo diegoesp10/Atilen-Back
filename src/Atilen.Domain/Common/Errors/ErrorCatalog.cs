@@ -294,7 +294,7 @@ public static class ErrorCatalog
         (ErrorCode.SheetStaffOnly, "Solo el cuerpo técnico vigente de la plantilla puede registrar el acta."),
         (ErrorCode.SheetMatchOtherSeason, "El partido no pertenece a la temporada de esta plantilla."),
         (ErrorCode.SheetTeamNotInvolved, "El equipo de la plantilla no participa en este partido."),
-        (ErrorCode.SheetMatchNotPlayed, "Solo se puede registrar el acta de partidos ya disputados."),
+        (ErrorCode.SheetMatchNotStarted, "El partido todavía no ha empezado: el acta interna se abre a su hora de inicio."),
         (ErrorCode.SheetShotsOnTarget, "Los tiros a puerta no pueden superar los tiros totales."),
         (ErrorCode.SheetDuplicatePlayer, "Un jugador aparece dos veces en el acta: deja una sola línea por jugador."),
         (ErrorCode.SheetPassesCompleted, "Los pases completados no pueden superar los pases intentados."),
